@@ -1,4 +1,4 @@
-import OptimizedImg from '@/components/media/OptimizedImg'
+import StableSceneImage from '@/components/prints/StableSceneImage'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import styles from './WallArtStudio.module.css'
 
@@ -10,7 +10,7 @@ export default function WallArtMockup({ image, alt, variant, fit, borderMm = 0, 
     <div className={styles.print} style={{aspectRatio:ratio,width:`${Math.min(55,55*ratio)}%`,
       boxShadow:frameColor ? `0 0 0 ${frameWidth} ${frameColor}, 4px 6px 10px #23211b55` : undefined}}>
       <div className={styles.printImage} style={{inset:`${insetY}% ${insetX}%`}}>
-        <OptimizedImg src={image} alt={alt} sizes="(max-width: 660px) 50vw, 230px" style={{objectFit:fit}} />
+        <StableSceneImage src={image} alt={alt} sizes="(max-width: 660px) 50vw, 230px" style={{objectFit:fit}} />
       </div>
     </div>
   </div>
