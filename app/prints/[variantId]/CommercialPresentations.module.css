@@ -52,3 +52,7 @@
 .fixedChoice { display:grid; gap:.35rem; }
 .fixedChoice span:first-child { color:var(--cds-text-secondary); }
 .tile.adjusts input:not(:checked) + span { border-style:dashed; color:var(--cds-text-secondary); }
+
+.breadcrumbs { grid-column: 1 / -1; min-width: 0; }
+.breadcrumbs :global(.cds--breadcrumb) { display: flex; flex-wrap: wrap; row-gap: .25rem; }
+.breadcrumbs :global(.cds--link) { overflow-wrap: anywhere; }
