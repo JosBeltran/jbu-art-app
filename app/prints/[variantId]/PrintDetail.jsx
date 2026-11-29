@@ -108,9 +108,9 @@ export default function PrintDetail({ artwork, initialVariant, country, siteSett
 
   return <main className={styles.detail}>
     <Breadcrumb noTrailingSlash>
-      <BreadcrumbItem href="/">{t('Galería', 'Gallery')}</BreadcrumbItem>
-      <BreadcrumbItem href={'/prints' + (params.has('country') ? '?' + new URLSearchParams({ country: params.get('country') }) : '')}>Fine Art Prints</BreadcrumbItem>
-      <BreadcrumbItem isCurrentPage>{title}</BreadcrumbItem>
+      <BreadcrumbItem href="/">{t('Inicio', 'Home')}</BreadcrumbItem>
+      <BreadcrumbItem href={'/prints' + (params.has('country') ? '?' + new URLSearchParams({ country: params.get('country') }) : '')}>Prints</BreadcrumbItem>
+      <BreadcrumbItem isCurrentPage aria-current="page">{title}</BreadcrumbItem>
     </Breadcrumb>
     <section id="prints" className={styles.intro}>
       <PrintGallery variantId={variantKey} title={label || title} images={images}

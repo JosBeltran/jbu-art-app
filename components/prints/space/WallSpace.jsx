@@ -3,6 +3,8 @@ import {useEffect,useId,useMemo,useRef,useState} from 'react'
 import dynamic from 'next/dynamic'
 import {useRouter} from 'next/navigation'
 import RoomScene from '@/components/prints/RoomScene'
+import StableSceneImage from '@/components/prints/StableSceneImage'
+import useStageSize from '@/components/prints/useStageSize'
 import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import {supabase} from '@/lib/supabaseClient'
 import {ARTWORK_PLACEHOLDER} from '@/lib/artworkPlaceholder'
@@ -54,12 +56,13 @@ function Layer({row,projection,stage,active,label,onActive,onMove}) {
   const h=100*height/width
   return <button type="button" className={`${styles.layer} ${active ? styles.layerActive : ''}`} aria-label={label} aria-pressed={active}
     style={{width:100,height:h,border:0,background:appearance?.frameColor || 'white',touchAction:'none',
-      transform:roomPrintMatrix(projection.corners,...stage,100,h)}}
+      visibility:projection ? undefined : 'hidden',
+      transform:projection ? roomPrintMatrix(projection.corners,...stage,100,h) : undefined}}
     onClick={onActive} onPointerDown={event=>{onActive();event.currentTarget.setPointerCapture(event.pointerId)}}
     onPointerMove={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))onMove(event)}}>
     <span className={styles.paper} style={{inset:`${insetY}% ${insetX}%`}}>
       <span className={styles.paper} style={{inset:`${appearance?.insetY || 0}% ${appearance?.insetX || 0}%`}}>
-        <OptimizedImg src={row.image} alt="" className={styles.piece} style={{inset:0,objectFit:row.geometry.fit==='cover'?'cover':'contain'}} />
+        <StableSceneImage src={row.image} alt="" className={styles.piece} style={{inset:0,objectFit:row.geometry.fit==='cover'?'cover':'contain'}} />
       </span>
     </span>
   </button>
@@ -114,7 +117,6 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
   const [rectangle,setRectangle]=useState(restored?.rectangle || defaultRectangle)
   const [widthCm,setWidthCm]=useState(restored?.widthCm || '')
   const [heightCm,setHeightCm]=useState(restored?.heightCm || '')
-  const [stage,setStage]=useState(null)
   const [ar,setAr]=useState('checking')
   const [arStep,setArStep]=useState('')
   const [cartStatus,setCartStatus]=useState('')
@@ -178,13 +180,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
   const name=row=>t(row.title,row.titleEn || row.title)
   const priceLabel=price=>catalogMoney(price.amountMinor,price.currency,locale)
 
-  useEffect(()=>{
-    const node=stageRef.current
-    if(!node)return
-    const resize=new ResizeObserver(([{contentRect}])=>setStage([contentRect.width,contentRect.height]))
-    resize.observe(node)
-    return ()=>resize.disconnect()
-  },[sceneUrl,decorative])
+  const stage=useStageSize(stageRef,mode+'|'+(sceneUrl || '')+'|'+decorative)
 
   const seedImage=active?.image
   const seedId=active?.artworkId
@@ -341,7 +337,14 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
 
   function updateActive(row) {
     if(row.instanceId===active?.instanceId && (row.variant?.id!==active.variant?.id || row.artworkId!==active.artworkId))clearOutcome(row.instanceId)
-    setWallItems(previous=>previous.map(item=>item.instanceId===row.instanceId ? row : item))
+    setWallItems(previous=>{
+      const current=previous.find(item=>item.instanceId===row.instanceId)
+      if(!current)return previous
+      const sameCenter=current.center===row.center || (current.center && row.center &&
+        current.center.every((value,index)=>Math.abs(value-row.center[index])<1e-7))
+      if(sameCenter && Object.keys({...current,...row}).every(key=>key==='center' || current[key]===row[key]))return previous
+      return previous.map(item=>item===current ? row : item)
+    })
     setCartStatus('')
   }
   function insert(row,replace) {
@@ -525,7 +528,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
               </div>}
               {mode!=='product' && !sceneUrl && <div className={`${styles.canvas} ${styles.emptyCanvas}`}>{summary}</div>}
               {decorative && <div className={styles.canvas}>
-                {active ? <RoomScene key={scene.id} scene={scene} print={active.geometry}
+                {active ? <RoomScene scene={scene} print={active.geometry}
                   source={active.image} alt={name(active)} /> :
                   <OptimizedImg src={sceneUrl} alt={scene.name} />}
                 {summary}
@@ -533,11 +536,10 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
               {decorative && <p>{t('Vista decorativa sin escala calibrada. Para colocar varias piezas, elige un ambiente calibrado o usa Tu espacio.','Decorative preview without calibrated scale. To place several pieces, choose a calibrated room or use Your space.')}</p>}
               {sceneUrl && !decorative && <div className={styles.canvas}>
                 <div className={styles.stage} ref={stageRef} style={{aspectRatio:scene.width/scene.height}}>
-                  {/* A local blob is rendered directly. It is never sent to the image optimizer. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={sceneUrl} className={styles.wallImage} alt={scene.name || t('Foto de la sala','Room photo')} />
+                  {/* Local blobs stay local; remote backgrounds retain their decoded image during replacement. */}
+                  <StableSceneImage src={sceneUrl} className={styles.wallImage} alt={scene.name || t('Foto de la sala','Room photo')} />
                   {mode==='photo' && <PhotoCalibration rectangle={rectangle} onChange={setRectangle} />}
-                  {stage?.every(value=>value>0) && result.map(({row,projection})=>projection &&
+                  {stage?.every(value=>value>0) && result.map(({row,projection})=>
                     <Layer key={row.instanceId} row={row} projection={projection} stage={stage} active={row.instanceId===active?.instanceId}
                       label={name(row)} onActive={()=>setActiveInstanceId(row.instanceId)} onMove={event=>move(row,event)} />)}
                 </div>
@@ -572,7 +574,18 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
         {wall && <div className={styles.fields}>{[[0,t('Posición horizontal','Horizontal position')],[1,t('Posición vertical','Vertical position')]].map(([axis,label])=>
           <Slider key={axis} id={control+'-axis-'+axis} labelText={label} min={0} max={100}
             value={Math.round(centerFor(active)[axis]*100)} onChange={({value})=>{
-              if(Number.isFinite(value))updateActive({...active,center:centerFor(active).map((point,index)=>index===axis ? value/100 : point)})
+              if(!Number.isFinite(value))return
+              const instanceId=active.instanceId
+              setWallItems(previous=>{
+                const row=previous.find(item=>item.instanceId===instanceId)
+                if(!row)return previous
+                const center=centerFor(row)
+                // Carbon emits onChange for controlled prop synchronization too.
+                // A rounded display value must not overwrite the precise position.
+                if(Math.round(center[axis]*100)===value)return previous
+                const next={...row,center:center.map((point,index)=>index===axis ? value/100 : point)}
+                return previous.map(item=>item===row ? next : item)
+              })
             }} />)}</div>}
         {active.variant && <div className={styles.fields}>{printChoiceOrder.map(field=>{
           const current=customerPrintChoices(active.variant)[field]
