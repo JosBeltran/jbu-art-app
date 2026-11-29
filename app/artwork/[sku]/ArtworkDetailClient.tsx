@@ -568,12 +568,11 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
 
         <div className={styles.backRow}>
           <Breadcrumb noTrailingSlash>
-            {artwork.series && (
-              <BreadcrumbItem href={`/catalog?series=${encodeURIComponent(artwork.series)}${destination ? '&country=' + destination : ''}`}>
-                {seriesName}
-              </BreadcrumbItem>
-            )}
-            <BreadcrumbItem isCurrentPage>{artwork.title}</BreadcrumbItem>
+            <BreadcrumbItem href="/">{t('Inicio', 'Home')}</BreadcrumbItem>
+            <BreadcrumbItem href={`/catalog${destination ? '?country=' + encodeURIComponent(destination) : ''}`}>
+              {t('Obras', 'Artworks')}
+            </BreadcrumbItem>
+            <BreadcrumbItem isCurrentPage aria-current="page">{t(artwork.title, artwork.title_en || artwork.title)}</BreadcrumbItem>
           </Breadcrumb>
         </div>
 

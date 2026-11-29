@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation'
 import { ShoppingCart } from '@carbon/icons-react'
 import PrintShare from '@/components/share/PrintShare'
 import editorial from '@/components/catalog/Editorial.module.css'
-import { Button, Select, SelectItem } from '@carbon/react'
+import { Breadcrumb, BreadcrumbItem, Button, Select, SelectItem } from '@carbon/react'
 import { useI18n } from '@/components/I18nProvider'
 import { useMarket } from '@/components/market/MarketProvider'
 import { useCurrency } from '@/components/CurrencyProvider'
@@ -125,6 +125,11 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   </button>
 
   return <section className={styles.shell} aria-label={t('Presentaciones de arte mural','Wall art presentations')}>
+    {!preview && <Breadcrumb noTrailingSlash className={styles.breadcrumbs} aria-label={t('Ruta de navegación', 'Breadcrumb')}>
+      <BreadcrumbItem href="/">{t('Inicio', 'Home')}</BreadcrumbItem>
+      <BreadcrumbItem href={'/prints' + (activeCountry ? '?country=' + encodeURIComponent(activeCountry) : '')}>Prints</BreadcrumbItem>
+      <BreadcrumbItem isCurrentPage aria-current="page">{artworkTitle}</BreadcrumbItem>
+    </Breadcrumb>}
     <div className={styles.gallery}>
       {!canCurate && scene && <div className={styles.previewModes} role="group" aria-label={t('Vista del print','Print view')}>
         <Button kind="ghost" size="sm" aria-pressed={!useRoom} onClick={()=>setRoomView(false)}>{t('Vista del producto','Product view')}</Button>

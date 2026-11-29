@@ -691,3 +691,6 @@
 .artworkVersions { min-width: 0; }
 .artworkVersions .block { padding-top: 0; border: 0; }
 .provenanceFull { grid-template-columns: minmax(0, 1fr); }
+
+.backRow :global(.cds--breadcrumb-item) { min-width: 0; }
+.backRow :global(.cds--breadcrumb-item .cds--link) { overflow-wrap: anywhere; }

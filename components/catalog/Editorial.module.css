@@ -32,3 +32,6 @@
 
 /* Legacy print controls keep their desktop sizing and JBU button styling. */
 .identity > :global(.jbu-purchase-action-group) > button { width:min(100%,22rem); max-width:100%; }
+
+.detail :global(.cds--breadcrumb-item) { min-width: 0; }
+.detail :global(.cds--breadcrumb-item .cds--link) { overflow-wrap: anywhere; }
