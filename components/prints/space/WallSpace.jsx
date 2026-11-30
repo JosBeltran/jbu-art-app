@@ -11,7 +11,7 @@ import {ARTWORK_PLACEHOLDER} from '@/lib/artworkPlaceholder'
 import {draftKey,roomPhotoData,saveSpace,savedSpacesPath} from './savedSpace'
 import PhotoCalibration from './PhotoCalibration'
 import CompositionSummary from './CompositionSummary'
-import {Button,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,NumberInput,Select,SelectItem,Slider,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
+import {Button,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Slider,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
 import {useCart} from '@/context/CartContext'
@@ -20,7 +20,7 @@ import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
 import {catalogMoney,marketChoices,marketVariant} from '@/lib/productCatalog/commerce'
 import {roomPrintMatrix,roomSceneScope,visualFrameWidth,wallCoordinates,wallTransform} from '@/lib/productCatalog/roomScene'
-import {bundleWallPrints,calibratedWall,compositionRoomScenes,maxWallItems,photoWallPlacement,placeWallItem,wallInsertionPosition,wallItemDimensions} from '@/lib/productCatalog/wallSpace'
+import {bundleWallPrints,calibratedWall,compositionRoomScenes,maxWallItems,photoWallPlacement,placeWallItem,proportionalPhotoLength,wallInsertionPosition,wallItemDimensions} from '@/lib/productCatalog/wallSpace'
 import {resolveWallPrintSpecification,sameWallSeries,wallPrintAffinity,wallPrintFields,wallPrintMatches,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
 import styles from './WallSpace.module.css'
 
@@ -115,8 +115,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
   const [photoError,setPhotoError]=useState(false)
   const [camera,setCamera]=useState(false)
   const [rectangle,setRectangle]=useState(restored?.rectangle || defaultRectangle)
-  const [widthCm,setWidthCm]=useState(restored?.widthCm || '')
-  const [heightCm,setHeightCm]=useState(restored?.heightCm || '')
+  const [measurement,setMeasurement]=useState(null)
   const [ar,setAr]=useState('checking')
   const [arStep,setArStep]=useState('')
   const [cartStatus,setCartStatus]=useState('')
@@ -161,6 +160,12 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
     [sceneGroups,fallbackScenes,referenceScenes,sceneTarget])
   const chosen=(sceneChoice?.scope===sceneScope && availableScenes.find(scene=>scene.id===sceneChoice.id)) || availableScenes[0]
   const mode=viewMode || (curate ? 'product' : chosen ? 'room' : 'photo')
+  const calculatedLength=photo && measurement
+    ? proportionalPhotoLength(photo,rectangle,measurement.axis,measurement.value) : ''
+  const widthCm=measurement
+    ? (measurement.axis==='width' ? measurement.value : calculatedLength) : (restored?.widthCm || '')
+  const heightCm=measurement
+    ? (measurement.axis==='height' ? measurement.value : calculatedLength) : (restored?.heightCm || '')
   const photoPlacement=useMemo(()=>{
     if(!photo)return null
     const [left,top,right,bottom]=rectangle
@@ -383,7 +388,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
     if(photoUrl.current)URL.revokeObjectURL(photoUrl.current)
     const url=URL.createObjectURL(data.blob);photoUrl.current=url
     setPhoto({url,width:data.width,height:data.height})
-    setMode('photo');setCamera(false);setRectangle(defaultRectangle);setWidthCm('');setHeightCm('');setPhotoError(false)
+    setMode('photo');setCamera(false);setRectangle(defaultRectangle);setMeasurement({axis:'width',value:''});setPhotoError(false)
   }
   async function upload(event) {
     const file=event.target.files?.[0]
@@ -508,16 +513,20 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
                   title={t('Elige una foto JPEG, PNG o WebP de hasta 12 MB.','Choose a JPEG, PNG or WebP photo up to 12 MB.')} />}
                 {camera && <Camera onPhoto={putPhoto} onClose={()=>setCamera(false)} />}
                 {photo && <>
-                  <p>{t('Arrastra una marca para ajustar el área. Para moverla, arrastra desde una parte libre en su interior. Ingresa las medidas reales de esa área.','Drag a corner to resize the area. Drag from an uncovered spot inside it to move it. Enter the actual measurements of that area.')}</p>
+                  <p>{t('Arrastra una marca para ajustar el área. Para moverla, arrastra desde una parte libre en su interior. Ingresa el ancho o el alto real y la otra medida se calculará automáticamente.','Drag a corner to resize the area. Drag from an uncovered spot inside it to move it. Enter the actual width or height to calculate the other measurement automatically.')}</p>
                   <div className={styles.fields}>
-                    <NumberInput id={control+'-w'} label={t('Ancho medido (cm)','Measured width (cm)')} min={10} max={5000} hideSteppers value={widthCm} onChange={(_,data)=>setWidthCm(data.value)} />
-                    <NumberInput id={control+'-h'} label={t('Alto medido (cm)','Measured height (cm)')} min={10} max={5000} hideSteppers value={heightCm} onChange={(_,data)=>setHeightCm(data.value)} />
+                    <TextInput id={control+'-w'} labelText={t('Ancho medido (cm)','Measured width (cm)')} type="number"
+                      min={10} max={5000} step="any" value={widthCm}
+                      onChange={event=>setMeasurement({axis:'width',value:event.target.value})} />
+                    <TextInput id={control+'-h'} labelText={t('Alto medido (cm)','Measured height (cm)')} type="number"
+                      min={10} max={5000} step="any" value={heightCm}
+                      onChange={event=>setMeasurement({axis:'height',value:event.target.value})} />
                   </div>
                   <div className={styles.actions}>
                     <Button kind="ghost" size="sm" onClick={()=>setRectangle(defaultRectangle)}>{t('Restablecer área','Reset area')}</Button>
                     <Button kind="ghost" size="sm" onClick={()=>setRectangle(fullPhoto)}>{t('Usar foto completa de frente','Use the full front-facing photo')}</Button>
                   </div>
-                  {widthCm && heightCm && !photoPlacement && <InlineNotification kind="warning" lowContrast hideCloseButton
+                  {(widthCm!=='' || heightCm!=='') && !photoPlacement && <InlineNotification kind="warning" lowContrast hideCloseButton
                     title={t('Revisa las medidas del muro.','Check the wall dimensions.')} />}
                 </>}
               </div>}
@@ -538,7 +547,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
                 <div className={styles.stage} ref={stageRef} style={{aspectRatio:scene.width/scene.height}}>
                   {/* Local blobs stay local; remote backgrounds retain their decoded image during replacement. */}
                   <StableSceneImage src={sceneUrl} className={styles.wallImage} alt={scene.name || t('Foto de la sala','Room photo')} />
-                  {mode==='photo' && <PhotoCalibration rectangle={rectangle} onChange={setRectangle} />}
+                  {mode==='photo' && <PhotoCalibration rectangle={rectangle} onChange={setRectangle}
+                    empty={!stage?.every(value=>value>0) || !result.some(item=>item.projection)} />}
                   {stage?.every(value=>value>0) && result.map(({row,projection})=>
                     <Layer key={row.instanceId} row={row} projection={projection} stage={stage} active={row.instanceId===active?.instanceId}
                       label={name(row)} onActive={()=>setActiveInstanceId(row.instanceId)} onMove={event=>move(row,event)} />)}
