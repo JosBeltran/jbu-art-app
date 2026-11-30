@@ -25,10 +25,28 @@
 
 .calibrationMove,.calibrationCorner { position:absolute; background:transparent; border:0; padding:0; touch-action:none; }
 .calibrationMove { cursor:move; }
-.calibrationOutline { position:absolute; z-index:2; pointer-events:none; border:1px solid white; box-shadow:0 0 0 1px var(--cds-focus); }
-.calibrationCorner { translate:-50% -50%; z-index:3; inline-size:24px; block-size:24px; cursor:nwse-resize; }
-.calibrationCorner:nth-of-type(odd) { cursor:nesw-resize; }
-.calibrationCorner::after { content:''; position:absolute; inset:8px; border-radius:50%; background:white; border:1px solid var(--cds-focus); box-shadow:0 0 2px #161616; }
+.calibrationOutline {
+  position:absolute;
+  z-index:2;
+  pointer-events:none;
+  border:1px dashed white;
+  box-shadow:inset 0 0 0 1px var(--cds-focus);
+  opacity:0;
+}
+.calibrationOutline[data-empty='true'] { opacity:.65; }
+.calibrationOutline[data-adjusting='true'],
+.calibrationMove:focus-visible ~ .calibrationOutline,
+.calibrationCorner:focus-visible ~ .calibrationOutline { opacity:1; }
+@media (hover:hover) {
+  .calibrationMove:hover ~ .calibrationOutline[data-empty='true'],
+  .calibrationCorner:hover ~ .calibrationOutline[data-empty='true'] { opacity:1; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .calibrationOutline { transition:opacity 150ms ease; }
+}
+.calibrationCorner { translate:-50% -50%; z-index:3; inline-size:32px; block-size:32px; cursor:nwse-resize; }
+.calibrationCorner:is([data-corner='1'],[data-corner='3']) { cursor:nesw-resize; }
+.calibrationCorner::after { content:''; position:absolute; inset:9px; border-radius:50%; background:white; border:2px solid var(--cds-focus); box-shadow:0 0 0 1px #161616a0; }
 .calibrationMove:focus-visible,.calibrationCorner:focus-visible { outline:2px solid var(--cds-focus); outline-offset:-2px; }
 
 /* Scoped to the portaled modal so Carbon controls share the JBU theme. */
