@@ -291,9 +291,17 @@ function Inventory() {
   return <div className={styles.shell}>
     <header className={styles.header}>
       <h1>{t('Inventario de Obras', 'Artwork Inventory')}</h1>
+      <div className={styles.headerActions}>
+      <Button as={Link} href="/admin/artworks/versions" size="md" kind="secondary">
+        {t('Asignar fotos a versiones', 'Assign photos to versions')}
+      </Button>
+      <Button as={Link} href="/admin/prints?coverage=1" size="md" kind="tertiary">
+        {t('Cobertura de prints A4–A0', 'A4–A0 print coverage')}
+      </Button>
       <Button as={Link} href="/admin/artworks/new" renderIcon={Add} size="md">
         {t('Registrar Nueva Obra', 'Register New Artwork')}
       </Button>
+      </div>
     </header>
     {notice && <p className={styles.notice} role="status">{notice}</p>}
     {report && <section className={styles.notice} aria-label={t('Resultado del cambio', 'Change results')}>

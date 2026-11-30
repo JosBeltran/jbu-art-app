@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {artworkPrintSize,matchingArtworkPrint,normalizedPrintSize,PRINT_SIZE_CATALOG} from '../lib/artworkPrintSizes.js'
+import {artworkPrintCoverage,artworkPrintSize,matchingArtworkPrint,normalizedPrintSize,PRINT_SIZE_CATALOG} from '../lib/artworkPrintSizes.js'
 import {printForm,validatePrintForm,nextPrintForm} from '../lib/printManager.js'
 
 const active={id:'10000000-0000-4000-8000-000000000001',artwork_id:'20000000-0000-4000-8000-000000000001',size:'A2 · 42 × 59.4 cm',size_code:'A2',is_active:true}
@@ -41,3 +41,17 @@ test('editing and duplicating preserve the normalized code and validate the allo
   assert.equal(Object.keys(PRINT_SIZE_CATALOG).length,25)
 })
 
+
+test('coverage distinguishes missing sizes from unavailable fichas and includes versions without prints',()=>{
+  const [root,version]=artworkPrintCoverage([{id:active.artwork_id},{id:'version'}],[
+    active,
+    {...active,id:'a3',size_code:null,size:'A3 · 29.7 × 42 cm',is_available:false},
+    {...active,id:'a0',size_code:'A0',is_active:false},
+  ])
+  assert.deepEqual(root.sizes.map(({size,status})=>[size,status]), [
+    ['A4','missing'], ['A3','inactive'], ['A2','active'], ['A1','missing'], ['A0','inactive'],
+  ])
+  assert.equal(root.hasActivePrints,true)
+  assert.equal(version.hasActivePrints,false)
+  assert.ok(version.sizes.every(row=>row.status==='missing'))
+})

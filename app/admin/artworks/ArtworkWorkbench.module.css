@@ -1,0 +1,49 @@
+.page, .heading, .detail, .records { display:grid; gap:1rem; }
+.split { display:grid; grid-template-columns:minmax(15rem, 2fr) minmax(0, 3fr); gap:1rem; align-items:start; }
+.pane {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  min-width:0;
+  height:clamp(27rem, 71dvh, 58rem);
+  border:1px solid var(--cds-border-subtle);
+  background:var(--cds-layer);
+}
+.paneHeader { display:grid; gap:.5rem; padding:1rem; border-bottom:1px solid var(--cds-border-subtle); }
+.paneHeader h2, .detail h3 { font-size:1.125rem; }
+.scroll { min-height:0; overflow:auto; padding:1rem; }
+.scroll:focus-visible { outline:2px solid var(--cds-focus); outline-offset:-2px; }
+.photos { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(8rem,100%),1fr)); gap:.75rem; }
+.card, .group {
+  display:grid;
+  gap:.5rem;
+  width:100%;
+  background:var(--cds-layer);
+  color:var(--cds-text-primary);
+  font:inherit;
+  text-align:left;
+  overflow-wrap:anywhere;
+  border:1px solid var(--cds-border-subtle);
+  padding:.5rem;
+  cursor:pointer;
+}
+.card:hover, .group:hover { background:var(--cds-layer-hover); }
+.card:focus-visible, .group:focus-visible, .card[aria-pressed=true], .group[aria-pressed=true] {
+  outline:2px solid var(--cds-focus);
+  outline-offset:-2px;
+}
+.group { grid-template-columns:auto minmax(0,1fr); align-items:center; padding:.75rem; }
+.thumbnail { display:block; width:4rem; aspect-ratio:1; object-fit:cover; background:var(--cds-layer-accent); }
+.card .thumbnail { width:100%; aspect-ratio:4/3; }
+.groupImages, .record, .actions { display:flex; align-items:center; gap:.5rem; }
+.groupImages .thumbnail { width:clamp(2rem,5vw,3.5rem); }
+.record span, .record div { min-width:0; overflow-wrap:anywhere; }
+.recordTitle { flex:1; }
+.recordTitle small, .group small { display:block; color:var(--cds-text-secondary); }
+.actions { flex-wrap:wrap; }
+.records { gap:.6rem; }
+@media (max-width: 48rem) {
+  .split { grid-template-columns:minmax(0,1fr); }
+  .split > .pane:first-child { height:clamp(13rem,34dvh,21rem); }
+  .split > .pane:last-child { height:clamp(23rem,62dvh,40rem); }
+  .group .thumbnail { width:2.25rem; }
+}
