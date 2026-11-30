@@ -29,7 +29,7 @@ async function handle(request, context, action) {
 async function versionChildren(db, id) {
   const query = () => db.from('artworks').select(FIELDS).eq('version_parent_id', id)
   const ordered = await query().order('version_display_order', { nullsFirst: false }).order('created_at').order('id')
-  return ordered.error?.code === '42703' ? query().order('created_at').order('id') : ordered
+  return ['42703', 'PGRST204'].includes(ordered.error?.code) ? query().order('created_at').order('id') : ordered
 }
 
 export function GET(request, context) {

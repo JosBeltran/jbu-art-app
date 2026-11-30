@@ -127,7 +127,7 @@ export default function ArtworkVersionWorkbench() {
 
   function assign(event) {
     event.preventDefault()
-    if (!file || !selected?.current || !title.trim() || ordered || !canOrder || notice?.refreshFailed) return
+    if (!file || !selected?.current || !title.trim() || ordered || notice?.refreshFailed) return
     void perform('assign', async () => {
       const image = file.uploaded || await uploadArtworkImage(file.file, {
         pathPrefix: 'artwork-images/versions', strictImageTypes: true,
@@ -135,7 +135,8 @@ export default function ArtworkVersionWorkbench() {
       setFiles(previous => previous.map(row => row.id === file.id ? { ...row, uploaded: image } : row))
       await versionRequest(selected.current.id, {
         method: 'POST', body: JSON.stringify({
-          versionId: file.id, kind: 'SNAPSHOT', title, image, beforeVersionId: beforeId || null,
+          versionId: file.id, kind: 'SNAPSHOT', title, image,
+          ...(canOrder ? { beforeVersionId: beforeId || null } : {}),
         }),
       })
       removeFile(file)
@@ -192,7 +193,7 @@ export default function ArtworkVersionWorkbench() {
       onClose={()=>setNotice(null)} />}
     {inventory && !canOrder && <InlineNotification kind="warning" lowContrast hideCloseButton
       title={t('Falta aplicar la migración de versiones', 'Artwork version migration pending')}
-      subtitle={t('Puedes explorar las obras. El guardado desde esta vista estará disponible después de la migración.', 'You can browse artworks. Saving from this view becomes available after the migration.')} />}
+      subtitle={t('Puedes asignar fotos. Elegir la posición y reordenar las versiones requiere la migración.', 'You can assign photos. Choosing a position and reordering versions requires the migration.')} />}
     <div className={styles.split}>
       <section className={styles.pane} aria-labelledby="version-photos-heading">
         <header className={styles.paneHeader}>
@@ -262,7 +263,7 @@ export default function ArtworkVersionWorkbench() {
                 {historical.map(row=><SelectItem key={row.id} value={row.id} text={t('Antes de ', 'Before ') + row.title} />)}
               </Select>
               {ordered && <p>{t('Guarda o descarta los cambios de orden antes de asignar la foto.', 'Save or discard the order changes before assigning the photo.')}</p>}
-              <Button type="submit" size="sm" disabled={!canOrder || !file || !title.trim() || Boolean(busy) || Boolean(ordered) || notice?.refreshFailed}>
+              <Button type="submit" size="sm" disabled={!file || !title.trim() || Boolean(busy) || Boolean(ordered) || notice?.refreshFailed}>
                 {busy === 'assign' ? t('Guardando…', 'Saving…') : t('Asignar foto', 'Assign photo')}
               </Button>
             </form>}

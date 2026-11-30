@@ -11,7 +11,7 @@ export async function GET(request) {
     for (let start = 0; ; start += 200) {
       const page = columns => db.from('artworks').select(columns).order('id').range(start, start + 199)
       let result = await page(canOrder ? fields + ',version_display_order' : fields)
-      if (start === 0 && result.error?.code === '42703') {
+      if (start === 0 && ['42703', 'PGRST204'].includes(result.error?.code)) {
         canOrder = false
         result = await page(fields)
       }

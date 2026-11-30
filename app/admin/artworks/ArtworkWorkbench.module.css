@@ -32,7 +32,7 @@
   outline-offset:-2px;
 }
 .group { grid-template-columns:auto minmax(0,1fr); align-items:center; padding:.75rem; }
-.thumbnail { display:block; width:4rem; aspect-ratio:1; object-fit:cover; background:var(--cds-layer-accent); }
+.thumbnail { display:block; width:4rem; aspect-ratio:1; object-fit:contain; background:var(--cds-layer-accent); }
 .card .thumbnail { width:100%; aspect-ratio:4/3; }
 .groupImages, .record, .actions { display:flex; align-items:center; gap:.5rem; }
 .groupImages .thumbnail { width:clamp(2rem,5vw,3.5rem); }
