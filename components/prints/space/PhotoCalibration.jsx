@@ -3,7 +3,7 @@ import {useI18n} from '@/components/I18nProvider'
 import {adjustPhotoRectangle} from '@/lib/productCatalog/wallSpace'
 import styles from './WallSpace.module.css'
 
-export default function PhotoCalibration({rectangle,onChange}) {
+export default function PhotoCalibration({rectangle,onChange,empty}) {
   const {t}=useI18n()
   const drag=useRef(null)
   const [adjusting,setAdjusting]=useState(false)
@@ -55,9 +55,10 @@ export default function PhotoCalibration({rectangle,onChange}) {
   return <>
     <button type="button" className={styles.calibrationMove} style={position}
       aria-label={t('Mover área de calibración','Move calibration area')} {...controls} />
-    {adjusting && <span className={styles.calibrationOutline} aria-hidden style={position} />}
     {corners.map(([x,y],index)=><button key={index} type="button" data-corner={index} className={styles.calibrationCorner}
       style={{left:x*100+'%',top:y*100+'%'}} aria-label={t('Ajustar esquina','Resize corner')+' '+labels[index]}
       {...controls} />)}
+    <span className={styles.calibrationOutline} data-adjusting={adjusting} data-empty={empty}
+      aria-hidden style={position} />
   </>
 }
