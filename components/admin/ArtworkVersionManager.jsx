@@ -6,20 +6,8 @@ import { useRouter } from 'next/navigation'
 import { Button, Checkbox, InlineLoading, InlineNotification, Modal, Select, SelectItem, Tag, TextArea, TextInput, Tile } from '@carbon/react'
 import ImageUploader from '@/app/admin/artworks/components/ImageUploader'
 import { useI18n } from '@/components/I18nProvider'
-import { authHeaders } from '@/lib/authHeaders'
+import { versionRequest } from '@/lib/artworkVersionClient'
 import { cleanArtworkVersionTitle } from '@/lib/artworkVersionTitle'
-
-async function versionRequest(id, options = {}) {
-  const response = await fetch('/api/admin/artworks/' + encodeURIComponent(id) + '/versions', {
-    ...options, cache: 'no-store',
-    headers: { ...await authHeaders(), ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
-  })
-  const result = await response.json().catch(() => null)
-  if (!response.ok || !result) {
-    throw Object.assign(new Error(result?.error || 'versions_unavailable'), { reference: result?.reference })
-  }
-  return result
-}
 
 export default function ArtworkVersionManager({ artworkId, onDetached }) {
   const { t } = useI18n()

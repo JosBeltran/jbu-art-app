@@ -19,9 +19,10 @@ import { authHeaders } from '@/lib/authHeaders'
 import { firstFlaggedPrintImage } from '@/lib/printImages'
 import { nextPrintForm, printForm, PRINT_EDITIONS, PRINT_FINISHES } from '@/lib/printManager'
 import styles from './PrintManager.module.css'
-import { PRINT_SIZE_CATALOG } from '@/lib/artworkPrintSizes'
+import { artworkPrintCoverage, PRINT_SIZE_CATALOG } from '@/lib/artworkPrintSizes'
 import ArtworkPrintMasterUpload from '@/components/admin/ArtworkPrintMasterUpload'
 import {printBorderLabel} from '@/lib/printPresentation'
+import ArtworkPrintCoverage from './ArtworkPrintCoverage'
 
 async function requestPrints(query = '', options = {}) {
   const response = await fetch('/api/admin/prints' + query, {
@@ -209,10 +210,12 @@ function PrintForm({ editor, setEditor, artworks, byArtwork, onSave, onClose, bu
   )
 }
 
-export default function PrintManager({ initialArtwork, initialVariant }) {
+export default function PrintManager({ initialArtwork, initialVariant, initialCoverage = false }) {
   const { t } = useI18n()
   const [data, setData] = useState({ variants: [], artworks: [] })
   const [loading, setLoading] = useState(true)
+  const [coverage, setCoverage] = useState(initialCoverage)
+  const [coverageId, setCoverageId] = useState('')
   const [editor, setEditor] = useState(null)
   const [tab,setTab]=useState('details')
   const [generator, setGenerator] = useState(null)
@@ -228,6 +231,7 @@ export default function PrintManager({ initialArtwork, initialVariant }) {
   const [parentFilter, setParentFilter] = useState(initialArtwork)
   const [pagination, setPagination] = useState({ page: 1, pageSize: 12 })
   const byArtwork = useMemo(() => new Map(data.artworks.map(a => [a.id, a])), [data.artworks])
+  const coverageRows = useMemo(()=>coverage ? artworkPrintCoverage(data.artworks,data.variants) : [], [coverage,data])
   const sizes = [...new Set(data.variants.map(v => v.size).filter(Boolean))].sort()
   const editedVariant = editor && !editor.create && data.variants.find(row => row.id === editor.id)
   const filtered = data.variants.filter(v => {
@@ -258,9 +262,14 @@ export default function PrintManager({ initialArtwork, initialVariant }) {
 
   useEffect(() => { if (editor?.id) editorAnchor.current?.focus() }, [editor?.id])
 
-  function open(row, duplicate = false, section='details') {
+  function open(row, duplicate = false, section='details', artworkId=parentFilter, suggestedSize='') {
     setTab(section)
-    const fields = printForm(row, byArtwork.get(row?.artwork_id || parentFilter))
+    const parent = byArtwork.get(row?.artwork_id || artworkId)
+    const fields = printForm(row, parent)
+    if (coverage && !row) Object.assign(fields, {
+      title:parent?.title.slice(0,200) || '', size:suggestedSize, size_code:suggestedSize,
+      image_key:parent?.primary_image_url ? 'primary' : '',
+    })
     setNotice(null)
     setGenerator(null)
     setShowGenerator(false)
@@ -326,13 +335,13 @@ export default function PrintManager({ initialArtwork, initialVariant }) {
   const feedback=<>{notice?.saved && <InlineNotification lowContrast kind="success" title={t('Print guardado','Print saved')} onClose={()=>setNotice(null)} />}
     {notice?.error && <InlineNotification lowContrast kind="error" title={t('Revisa la operacion','Check this operation')} subtitle={errorText(notice.error,t)} onClose={()=>setNotice(null)} />}</>
   const draftBorder=()=>{try{return printBorderLabel(editor?.fields)}catch{return t('Borde por revisar','Check border')}}
-  if(editor) return <section className={styles.workspace} aria-label={t('Ficha del Artwork Print','Artwork Print editor')}>
+  const editorWorkspace = editor && <section className={styles.workspace} aria-label={t('Ficha del Artwork Print','Artwork Print editor')}>
     <header className={styles.workspaceHeader}>
-      <Button kind="ghost" disabled={busy} onClick={()=>setEditor(null)}>{t('Volver al listado','Back to list')}</Button>
+      {!coverage && <Button kind="ghost" disabled={busy} onClick={()=>setEditor(null)}>{t('Volver al listado','Back to list')}</Button>}
       <div><p className={styles.eyebrow}>{byArtwork.get(editor.fields.artwork_id)?.title}</p><h1>{editor.create ? t('Nueva presentacion','New presentation') : (editor.fields.size_code || editor.fields.size)+' · '+draftBorder()}</h1>
       <p>{t('Una presentacion por tamano, orientacion y borde. La venta se configura en Product Studio.','One presentation per size, orientation and border. Configure sales in Product Studio.')}</p></div>
     </header>
-    {feedback}
+    {!coverage && feedback}
     <div className={styles.tabs} role="tablist" aria-label={t('Secciones del print','Print sections')}>
       {[['details','Datos','Details'],['files','Preview y maestro','Preview and master'],['gallery','Galeria adicional','Additional gallery'],['production','Validacion','Validation']].filter(([id])=>id!=='production' || editedVariant?.production).map(([id,es,en])=><Button key={id} id={'print-tab-'+id} role="tab" aria-selected={tab===id} aria-controls="print-editor-panel" kind={tab===id?'primary':'ghost'} disabled={busy || (editor.create && id!=='details')} onClick={()=>setTab(id)}>{t(es,en)}</Button>)}
     </div>
@@ -343,6 +352,20 @@ export default function PrintManager({ initialArtwork, initialVariant }) {
       {tab==='production' && editedVariant && <PrintProductionPanel key={editor.id} variant={editor.id} artworkEdit={'/admin/artworks/'+editor.fields.artwork_id+'/edit#print-assets'} onChange={()=>requestPrints().then(setData).catch(error=>setNotice({error:error.message}))} />}
     </div>
   </section>
+  if (coverage) return <ArtworkPrintCoverage
+    rows={coverageRows}
+    selected={coverageRows.find(row=>row.artwork.id===(editor?.fields.artwork_id || coverageId))}
+    editor={editorWorkspace} loading={loading} busy={busy} feedback={feedback}
+    onRefresh={async()=>setData(await requestPrints())}
+    onSelect={(row, sizeFilter)=>{
+      setCoverageId(row.artwork.id)
+      const suggestion = row.sizes.find(item=>item.size===sizeFilter && item.status!=='active') ||
+        row.sizes.find(item=>item.status==='missing')
+      open(suggestion?.status==='inactive' ? suggestion.records[0] : null,false,'details',row.artwork.id,suggestion?.size)
+    }}
+    onCreate={(artworkId,size)=>{setCoverageId(artworkId);open(null,false,'details',artworkId,size)}}
+    onEdit={row=>open(row)} onClose={()=>{setEditor(null);setCoverage(false);setNotice(null)}} />
+  if (editor) return editorWorkspace
   return <section className={styles.root}>
     <div className={styles.header}>
       <h1>{t('Administrar Fine Art Prints', 'Fine Art Prints Manager')}</h1>
@@ -351,6 +374,9 @@ export default function PrintManager({ initialArtwork, initialVariant }) {
             setShowGenerator(true)
         if (parentFilter) setGenerator(parentFilter)
       }}>{t('Generar vista previa o máster', 'Generate preview or master')}</Button>
+      <Button kind="secondary" onClick={()=>setCoverage(true)} disabled={loading || busy}>
+        {t('Cobertura A4–A0', 'A4–A0 coverage')}
+      </Button>
       <Button renderIcon={Add} onClick={() => open()} disabled={loading || busy}>{t('Nuevo print', 'New print')}</Button>
     </div>
     {feedback}

@@ -1,12 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { supabase } from '@/lib/supabaseClient'
+import { artworkImageError, uploadArtworkImage } from '@/lib/artworkImageUpload'
 import { Button, FileUploaderDropContainer, InlineLoading } from '@carbon/react'
 import { TrashCan } from '@carbon/icons-react'
 import styles from './ImageUploader.module.css'
 import { useI18n } from '@/components/I18nProvider'
-import { optimizeImageInBackground } from '@/lib/mediaOptimizer'
 
 /**
  * @param {{currentUrl: string, onUploadComplete: (url: string) => void, pathPrefix?: string,
@@ -23,13 +22,13 @@ export default function ImageUploader({ currentUrl, onUploadComplete, pathPrefix
   const uploadFile = async (file) => {
     if (!file) return
 
-    const accepted = ['image/jpeg', 'image/png', 'image/webp']
-    if (strictImageTypes ? !accepted.includes(file.type) : !file.type.startsWith('image/')) {
+    const invalid = artworkImageError(file, strictImageTypes)
+    if (invalid === 'invalid_type') {
       setError(t('Selecciona un archivo de imagen válido.', 'Select a valid image file.'))
       return
     }
 
-    if (file.size > 25 * 1024 * 1024) {
+    if (invalid === 'too_large') {
       setError(t('La imagen supera 25 MB. Exporta una versión más ligera (JPG/WebP de alta calidad).', 'The image exceeds 25 MB. Export a lighter version (high-quality JPG/WebP).'))
       return
     }
@@ -41,27 +40,9 @@ export default function ImageUploader({ currentUrl, onUploadComplete, pathPrefix
     setFileSize(`${(file.size / 1024 / 1024).toFixed(1)} MB`)
 
     try {
-      // 1. Generar nombre único de archivo
-      const fileExt = strictImageTypes ? { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type] : file.name.split('.').pop()
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`
-      const filePath = `${pathPrefix}/${fileName}`
-
-      // 2. Subir archivo al bucket 'artworks'
-      const { error: uploadError } = await supabase.storage
-        .from('artworks')
-        .upload(filePath, file, { cacheControl: '3600', upsert: !strictImageTypes })
-
-      if (uploadError) throw uploadError
-
-      // 3. Obtener URL pública
-      const { data: { publicUrl } } = supabase.storage
-        .from('artworks')
-        .getPublicUrl(filePath)
-
+      const publicUrl = await uploadArtworkImage(file, { pathPrefix, strictImageTypes })
       setPreview(publicUrl)
       onUploadComplete(publicUrl)
-      // Versiones ligeras para el sitio (el original queda intacto).
-      optimizeImageInBackground(publicUrl)
     } catch (err) {
       setError(t('No se pudo subir la imagen: ', 'Could not upload the image: ') + err.message)
     } finally {

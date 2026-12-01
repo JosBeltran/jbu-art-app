@@ -26,13 +26,19 @@ async function handle(request, context, action) {
   }
 }
 
+async function versionChildren(db, id) {
+  const query = () => db.from('artworks').select(FIELDS).eq('version_parent_id', id)
+  const ordered = await query().order('version_display_order', { nullsFirst: false }).order('created_at').order('id')
+  return ['42703', 'PGRST204'].includes(ordered.error?.code) ? query().order('created_at').order('id') : ordered
+}
+
 export function GET(request, context) {
   return handle(request, context, async (db, id) => {
     const { data: artwork, error } = await db.from('artworks').select(FIELDS).eq('id', id).maybeSingle()
     if (error) throw error
     if (!artwork) throw new HttpError(404, 'artwork_not_found')
     const [children, events, parent, stage, detach] = await Promise.all([
-      db.from('artworks').select(FIELDS).eq('version_parent_id', id).order('created_at'),
+      versionChildren(db, id),
       db.from('provenance_events').select('id,title,event_date').eq('artwork_id', id).order('created_at', { ascending: false }),
       artwork.version_parent_id
         ? db.from('artworks').select('id,title').eq('id', artwork.version_parent_id).maybeSingle()
@@ -71,11 +77,16 @@ export function POST(request, context) {
         !/^versions\/[\w-]+\.(?:jpe?g|png|webp)$/i.test(body.image.slice(base.length)))
         throw new HttpError(400, 'invalid_version_image')
     }
-    if (body.kind === 'SUCCESSOR' && !body.image) throw new HttpError(400, 'version_image_required')
-    const { data, error } = await db.rpc('create_artwork_version', {
-      _parent: id, _id: body.versionId, _kind: body.kind, _title: body.title.trim(), _image: body.image || null,
-      _note: body.note || null, _event: body.eventId || null,
-    })
+    const positioned = Object.hasOwn(body, 'beforeVersionId')
+    if (positioned && (body.kind !== 'SNAPSHOT' ||
+      (body.beforeVersionId !== null && (typeof body.beforeVersionId !== 'string' || !UUID.test(body.beforeVersionId)))))
+      throw new HttpError(400, 'invalid_version_order')
+    if ((positioned || body.kind === 'SUCCESSOR') && !body.image) throw new HttpError(400, 'version_image_required')
+    const args = { _parent: id, _id: body.versionId, _title: body.title.trim(), _image: body.image || null,
+      _note: body.note || null, _event: body.eventId || null }
+    const { data, error } = positioned
+      ? await db.rpc('create_positioned_artwork_snapshot', { ...args, _before: body.beforeVersionId })
+      : await db.rpc('create_artwork_version', { ...args, _kind: body.kind })
     if (error) throw error
     return { version: data }
   })
@@ -84,6 +95,13 @@ export function POST(request, context) {
 export function PATCH(request, context) {
   return handle(request, context, async (db, id) => {
     const body = await request.json().catch(() => null)
+    if (body?.action === 'reorder') {
+      const valid = ids => Array.isArray(ids) && ids.every(value => typeof value === 'string' && UUID.test(value))
+      if (!valid(body.expected) || !valid(body.ordered)) throw new HttpError(400, 'invalid_version_order')
+      const { error } = await db.rpc('reorder_artwork_versions', { _root: id, _expected: body.expected, _ordered: body.ordered })
+      if (error) throw error
+      return { ordered: body.ordered }
+    }
     if (body?.action === 'detach') {
       if (typeof body.parentId !== 'string' || !UUID.test(body.parentId))
         throw new HttpError(400, 'invalid_version')
