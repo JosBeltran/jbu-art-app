@@ -356,6 +356,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
     rows={coverageRows}
     selected={coverageRows.find(row=>row.artwork.id===(editor?.fields.artwork_id || coverageId))}
     editor={editorWorkspace} loading={loading} busy={busy} feedback={feedback}
+    onRefresh={async()=>setData(await requestPrints())}
     onSelect={(row, sizeFilter)=>{
       setCoverageId(row.artwork.id)
       const suggestion = row.sizes.find(item=>item.size===sizeFilter && item.status!=='active') ||

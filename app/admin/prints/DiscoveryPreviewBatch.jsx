@@ -1,0 +1,157 @@
+'use client'
+
+/* eslint-disable @next/next/no-img-element -- Generated review thumbnails can be WebP data URLs. */
+import { useRef, useState } from 'react'
+import { Button, Checkbox, InlineLoading, InlineNotification, Tag } from '@carbon/react'
+import { authHeaders } from '@/lib/authHeaders'
+import { COVERAGE_PRINT_SIZES } from '@/lib/artworkPrintSizes'
+import { useI18n } from '@/components/I18nProvider'
+import styles from './PrintManager.module.css'
+
+const borders = [5, 10]
+
+async function requestBatch(artworkId, body) {
+  const response = await fetch('/api/admin/artworks/' + encodeURIComponent(artworkId) + '/print-assets', {
+    method: 'POST', headers: { ...await authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const result = await response.json().catch(()=>null)
+  if (!response.ok || !result) throw new Error(result?.error || 'generation_unavailable')
+  return result
+}
+
+export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
+  const { t } = useI18n()
+  const [sizes, setSizes] = useState(['A2','A1','A0'])
+  const [selectedBorders, setSelectedBorders] = useState(borders)
+  const [groups, setGroups] = useState([])
+  const [selected, setSelected] = useState([])
+  const [results, setResults] = useState({})
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const pending = useRef(false)
+  const blocked = artwork.is_historical_version && !artwork.allows_prints
+  const identifier = (size, border) => size + ' · ' + border + ' %'
+  const checked = (list, value, enabled) => enabled ? [...list, value] : list.filter(item=>item!==value)
+  const pendingSelection = selected.filter(id=>!results[id]?.ok)
+
+  function change(setter, value, enabled) {
+    setter(previous=>checked(previous,value,enabled))
+    setGroups([])
+    setSelected([])
+    setResults({})
+    setError('')
+  }
+
+  async function run(mode, operation) {
+    if (pending.current) return
+    pending.current = true
+    setBusy(mode)
+    onBusy(true)
+    setError('')
+    try { await operation() }
+    catch (error) { setError(error.message) }
+    finally { pending.current = false; setBusy(''); onBusy(false) }
+  }
+
+  function calculate() {
+    return run('preview', async ()=>{
+      setGroups([])
+      setResults({})
+      setSelected([])
+      const next = []
+      for (const border of selectedBorders) {
+        const request = { border, sizes, requestId: crypto.randomUUID() }
+        const result = await requestBatch(artwork.id, { ...request, action: 'coverage_preview' })
+        next.push({ ...request, ...result })
+      }
+      setGroups(next)
+      setSelected(next.flatMap(group=>group.rows.filter(row=>['generate','activate'].includes(row.status))
+        .map(row=>identifier(row.size,group.border))))
+    })
+  }
+
+  function save() {
+    return run('save', async ()=>{
+      for (const { border, requestId, previewKey, rows, sizes } of groups) {
+        const target = rows.filter(row=>pendingSelection.includes(identifier(row.size,border))).map(row=>row.size)
+        if (!target.length) continue
+        let saved
+        try {
+          saved = (await requestBatch(artwork.id, {
+            action:'coverage_save', border, requestId, previewKey, sizes, selected:target,
+          })).rows
+        } catch (error) {
+          saved = target.map(size=>({ size, ok:false, error:error.message }))
+        }
+        setResults(previous=>({ ...previous, ...Object.fromEntries(saved.map(row=>[identifier(row.size,border),row])) }))
+      }
+      try { await onRefresh() }
+      catch { setError('refresh_failed') }
+    })
+  }
+
+  const messages = {
+    source_missing:t('La ficha necesita una fotografía principal guardada.','Save a primary photo on the artwork first.'),
+    source_unavailable:t('No se pudo leer la fotografía principal.','The primary photo could not be read.'),
+    unsupported_source_location:t('La fotografía principal no está en un origen compatible con el generador.','The primary photo is not in a location supported by the generator.'),
+    preview_changed:t('Cambió la fotografía principal. Vuelve a calcular las vistas previas.','The primary photo changed. Calculate the previews again.'),
+    generation_conflict:t('Revisa las fichas existentes antes de recalcular. Puede haber duplicados o una orientación pendiente.','Review the existing records before recalculating. There may be duplicates or a missing orientation.'),
+    print_parent_disabled:t('Habilita las impresiones en la ficha de esta versión histórica.','Enable prints on this historical artwork record.'),
+    activation_failed:t('No se confirmó la activación. Puedes reintentar.','Activation could not be confirmed. You can retry.'),
+    refresh_failed:t('Reabre Cobertura para actualizar el listado. Los resultados del lote aparecen abajo.','Reopen Coverage to refresh the list. Batch results are shown below.'),
+  }
+  const status = {
+    ready:t('Ya activo','Already active'),
+    generate:t('Generar y activar','Generate and activate'),
+    activate:t('Reutilizar preview y activar','Reuse preview and activate'),
+    review:t('Revisar ficha existente','Review existing record'),
+  }
+  const message = code => messages[code] || t('No se pudo completar la operación. Puedes reintentar.','The operation could not be completed. You can retry.')
+
+  return <section className={styles.discoveryBatch} aria-label={t('Generar vistas previas','Generate previews')}>
+    <h3>{t('Generar desde la foto principal','Generate from the primary photo')}</h3>
+    <p>{t('Edición abierta. El máster queda pendiente y puedes asociarlo después desde Preview y máster.',
+      'Open edition. Attach the master later from Preview and master.')}</p>
+    <fieldset disabled={Boolean(busy)}>
+      <legend>{t('Tamaños','Sizes')}</legend>
+      <div className={styles.actions}>{COVERAGE_PRINT_SIZES.map(size=><Checkbox key={size} id={'batch-size-'+size}
+        labelText={size} checked={sizes.includes(size)} onChange={(_,data)=>change(setSizes,size,data.checked)} />)}</div>
+    </fieldset>
+    <fieldset disabled={Boolean(busy)}>
+      <legend>{t('Borde por lado, sobre el lado corto del papel','Border per edge, based on the short side of the paper')}</legend>
+      <div className={styles.actions}>{borders.map(border=><Checkbox key={border} id={'batch-border-'+border}
+        labelText={border+' %'} checked={selectedBorders.includes(border)} onChange={(_,data)=>change(setSelectedBorders,border,data.checked)} />)}</div>
+    </fieldset>
+    <Button size="sm" kind="secondary" disabled={Boolean(busy) || !artwork.primary_image_url || !sizes.length || !selectedBorders.length}
+      onClick={()=>void calculate()}>{t('Calcular vistas previas','Calculate previews')}</Button>
+    {!artwork.primary_image_url && <p>{messages.source_missing}</p>}
+    {blocked && <p>{messages.print_parent_disabled}</p>}
+    {busy && <InlineLoading description={busy==='preview' ? t('Calculando vistas previas…','Calculating previews…')
+      : t('Guardando y activando…','Saving and activating…')} />}
+    {error && <InlineNotification kind="warning" lowContrast hideCloseButton title={message(error)} />}
+    {groups.length>0 && <>
+      <div className={styles.discoveryTiles}>
+        {groups.flatMap(group=>group.rows.map(row=>{
+          const id = identifier(row.size,group.border)
+          const result = results[id]
+          return <article key={id} className={styles.discoveryTile}>
+            <strong>{id}</strong>
+            {row.image && <img alt={id} src={row.image} />}
+            <small>{row.orientation==='landscape' ? t('Horizontal','Landscape') : t('Vertical','Portrait')}
+              {row.effectiveDpi!=null && ' · '+Math.round(row.effectiveDpi)+' ppp'}</small>
+            {row.belowQuality && <small>{t('Por debajo del objetivo de calidad de impresión.','Below the print quality target.')}</small>}
+            {result?.ok ? <Tag type="green">{t('Activo para Discovery','Active for Discovery')}</Tag>
+              : ['activate','generate'].includes(row.status) ? <Checkbox id={'batch-option-'+row.size+'-'+group.border}
+                labelText={status[row.status]} checked={selected.includes(id)} disabled={Boolean(busy)}
+                onChange={(_,data)=>setSelected(previous=>checked(previous,id,data.checked))} />
+              : <Tag type={row.status==='ready'?'green':'gray'}>{status[row.status]}</Tag>}
+            {result && !result.ok && <small role="status">{message(result.error)}</small>}
+          </article>
+        }))}
+      </div>
+      <Button size="sm" disabled={Boolean(busy) || blocked || !pendingSelection.length}
+        onClick={()=>void save()}>{t('Guardar y activar para Discovery','Save and activate for Discovery')} · {pendingSelection.length}</Button>
+    </>}
+  </section>
+}
