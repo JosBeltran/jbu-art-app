@@ -2,9 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element -- Generated review thumbnails can be WebP data URLs. */
 import { useRef, useState } from 'react'
-import { Button, Checkbox, InlineLoading, InlineNotification, Tag } from '@carbon/react'
+import { Button, Checkbox, InlineLoading, InlineNotification, Tag, TextInput } from '@carbon/react'
 import { authHeaders } from '@/lib/authHeaders'
 import { COVERAGE_PRINT_SIZES } from '@/lib/artworkPrintSizes'
+import { isDiscoveryBorderPercent, MAX_DISCOVERY_BORDER_PERCENT } from '@/lib/printPresentation'
 import { useI18n } from '@/components/I18nProvider'
 import styles from './PrintManager.module.css'
 
@@ -24,6 +25,8 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
   const { t } = useI18n()
   const [sizes, setSizes] = useState(['A2','A1','A0'])
   const [selectedBorders, setSelectedBorders] = useState(borders)
+  const [useCustomBorder, setUseCustomBorder] = useState(false)
+  const [customBorder, setCustomBorder] = useState('')
   const [groups, setGroups] = useState([])
   const [selected, setSelected] = useState([])
   const [results, setResults] = useState({})
@@ -35,12 +38,21 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
   const checked = (list, value, enabled) => enabled ? [...list, value] : list.filter(item=>item!==value)
   const pendingSelection = selected.filter(id=>!results[id]?.ok)
 
-  function change(setter, value, enabled) {
-    setter(previous=>checked(previous,value,enabled))
+  const customPercent = Number(customBorder)
+  const customValid = customBorder !== '' && isDiscoveryBorderPercent(customPercent)
+  const activeBorders = useCustomBorder && customValid
+    ? [...new Set([...selectedBorders, customPercent])] : selectedBorders
+
+  function resetReview() {
     setGroups([])
     setSelected([])
     setResults({})
     setError('')
+  }
+
+  function change(setter, value, enabled) {
+    setter(previous=>checked(previous,value,enabled))
+    resetReview()
   }
 
   async function run(mode, operation) {
@@ -60,7 +72,7 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
       setResults({})
       setSelected([])
       const next = []
-      for (const border of selectedBorders) {
+      for (const border of activeBorders) {
         const request = { border, sizes, requestId: crypto.randomUUID() }
         const result = await requestBatch(artwork.id, { ...request, action: 'coverage_preview' })
         next.push({ ...request, ...result })
@@ -121,9 +133,19 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
     <fieldset disabled={Boolean(busy)}>
       <legend>{t('Borde por lado, sobre el lado corto del papel','Border per edge, based on the short side of the paper')}</legend>
       <div className={styles.actions}>{borders.map(border=><Checkbox key={border} id={'batch-border-'+border}
-        labelText={border+' %'} checked={selectedBorders.includes(border)} onChange={(_,data)=>change(setSelectedBorders,border,data.checked)} />)}</div>
+        labelText={border+' %'} checked={selectedBorders.includes(border)} onChange={(_,data)=>change(setSelectedBorders,border,data.checked)} />)}
+        <Checkbox id="batch-border-custom" labelText={t('Personalizado','Custom')} checked={useCustomBorder}
+          onChange={(_,data)=>{setUseCustomBorder(data.checked);resetReview()}} />
+      </div>
+      {useCustomBorder && <TextInput id="batch-border-percent" type="number" size="sm"
+        labelText={t('Porcentaje personalizado por lado','Custom percentage per edge')}
+        min={0} max={MAX_DISCOVERY_BORDER_PERCENT} step="any" value={customBorder}
+        helperText={t('De 0 a 49 %','From 0 to 49%')}
+        invalid={customBorder !== '' && !customValid}
+        invalidText={t('Escribe un porcentaje entre 0 y 49.','Enter a percentage between 0 and 49.')}
+        onChange={event=>{setCustomBorder(event.target.value);resetReview()}} />}
     </fieldset>
-    <Button size="sm" kind="secondary" disabled={Boolean(busy) || !artwork.primary_image_url || !sizes.length || !selectedBorders.length}
+    <Button size="sm" kind="secondary" disabled={Boolean(busy) || !artwork.primary_image_url || !sizes.length || !activeBorders.length || (useCustomBorder && !customValid)}
       onClick={()=>void calculate()}>{t('Calcular vistas previas','Calculate previews')}</Button>
     {!artwork.primary_image_url && <p>{messages.source_missing}</p>}
     {blocked && <p>{messages.print_parent_disabled}</p>}
