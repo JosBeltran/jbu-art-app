@@ -613,34 +613,48 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     setArrangeMessage('')
     setPanel('piece')
     setExpandedWall(false)
-    if(value==='photo')setMode('photo')
+    if(value==='photo') {
+      if(mode==='room')setPinnedScene(chosen)
+      setMode('photo')
+    }
     else {
       setPinnedScene(selectableScenes.find(row=>row.id===value))
       setMode('room')
     }
   }
 
-  const spaceControls=<div className={styles.photoActions}>
-    {selectableScenes.length>0 && <Select id={control+'-scene'} labelText={t('Visualizar en','Visualize in')}
-      value={mode==='room' && chosen ? chosen.id : 'photo'} onChange={event=>changeSpace(event.target.value)}>
-      {selectableScenes.map(row=><SelectItem key={row.id} value={row.id} text={row.name} />)}
-      <SelectItem value="photo" text={t('Mi espacio','My space')} />
-    </Select>}
+  const photoControls=<div className={styles.photoActions}>
     <FileUploaderButton accept={['image/jpeg','image/png','image/webp']} buttonKind="tertiary" size="sm"
-      labelText={photo ? t('Cambiar foto','Change photo') : t('Subir foto','Upload photo')} onChange={upload} disabled={photoBusy||camera} />
-    <Button kind="ghost" size="sm" disabled={photoBusy||camera} onClick={()=>{changeSpace('photo');setCamera(true)}}>
-      {t('Abrir cámara','Open camera')}
+      labelText={photo ? t('Cambiar foto','Change photo') : t('Subir foto','Upload photo')} onChange={upload} disabled={photoBusy} />
+    <Button kind="ghost" size="sm" disabled={photoBusy} onClick={()=>{setPhotoError(false);setCamera(true)}}>
+      {t('Tomar foto','Take photo')}
     </Button>
-    {ar==='unsupported' || ar==='failed'
-      ? <small className={styles.arNote} role="status">{ar==='failed'
-          ? t('AR no encontró el muro','AR could not find the wall')
-          : t('AR no disponible','AR unavailable')}</small>
-      : <Button kind="ghost" size="sm" disabled={ar!=='ready'||!wallItems.length||camera} onClick={launchAR}>
-          {t('Ver en AR','View in AR')}
-        </Button>}
+    {['ready','starting','running'].includes(ar) &&
+      <Button kind="ghost" size="sm" disabled={ar!=='ready'||!wallItems.length||photoBusy} onClick={launchAR}>
+        {t('Ver en AR','View in AR')}
+      </Button>}
+    {ar==='failed' && <small className={styles.arNote} role="status">
+      {t('AR no encontró el muro','AR could not find the wall')}
+    </small>}
     {photoError && <InlineNotification kind="warning" lowContrast hideCloseButton
       title={t('Elige una foto JPEG, PNG o WebP de hasta 12 MB.','Choose a JPEG, PNG or WebP photo up to 12 MB.')} />}
   </div>
+  const spaceControls=mode==='room' ? <div className={styles.photoActions}>
+    {selectableScenes.length>0 && <Select id={control+'-scene'} labelText={t('Visualizar en','Visualize in')}
+      value={chosen.id} onChange={event=>changeSpace(event.target.value)}>
+      {selectableScenes.map(row=><SelectItem key={row.id} value={row.id} text={row.name} />)}
+    </Select>}
+    <Button size="sm" onClick={()=>changeSpace('photo')}>
+      {t('Probar en tu espacio','Try in your space')}
+    </Button>
+  </div> : !camera && <>
+    {chosen && <div className={styles.photoActions}>
+      <Button kind="ghost" size="sm" onClick={()=>changeSpace(chosen.id)}>
+        {t('Volver al ambiente','Back to room')}
+      </Button>
+    </div>}
+    {photo && photoControls}
+  </>
   const calibrationControls=photo && <div className={styles.section}>
     <p>{t('Arrastra las esquinas para marcar el muro. Ingresa el ancho o el alto real y calcularemos la otra medida.',
       'Drag the corners to mark the wall. Enter the actual width or height to calculate the other measurement.')}</p>
@@ -714,7 +728,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
               {camera ? <Camera onPhoto={putPhoto} onClose={()=>setCamera(false)} /> : <>
               {mode==='photo' && !photo && <div className={styles.emptyPhoto}>
                 <div className={styles.emptyWall} aria-hidden><span /></div>
-                <p>{t('Sube una foto o abre la cámara para ver tu muro.','Upload a photo or open the camera to see your wall.')}</p>
+                <p>{t('Agrega una foto de tu muro para ver los prints en tu espacio.','Add a photo of your wall to see the prints in your space.')}</p>
+                {photoControls}
               </div>}
               {sceneUrl && <div className={styles.canvas}>
                 <div className={styles.stage} data-calibrated={!preparingPhoto} ref={stageRef} style={{aspectRatio:scene.width/scene.height,'--scene-ratio':scene.width/scene.height}}>
