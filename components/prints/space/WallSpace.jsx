@@ -225,7 +225,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
 
   const stage=useStageSize(stageRef,mode+'|'+(sceneUrl || '')+'|'+decorative+'|'+selectionOpen+'|'+camera)
   const hasVisiblePiece=decorative ? Boolean(active?.image) : result.some(item=>item.projection && item.row.image)
-  const showPiecePanel=hasVisiblePiece && !selectionOpen && !camera && !candidate && !expandedWall && !(mode==='photo' && calibrating)
+  const canBrowseEmptyWall=wall && !wallItems.length
+  const showPiecePanel=(hasVisiblePiece || (canBrowseEmptyWall && panel==='prints')) && !selectionOpen && !camera && !candidate && !expandedWall && !(mode==='photo' && calibrating)
   const candidateCenter=candidate && (candidate.center || insertionPosition(candidate.row.geometry))
   const candidateProjection=wall && candidate && placeWallItem(scene,candidate.row.geometry,candidateCenter).projection
   const crampedWall=sceneUrl && !decorative && stage?.[1]<120 && !expandedWall
@@ -764,6 +765,10 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       {!candidate && !selectionOpen && !camera && wall && !hasVisiblePiece && wallItems.length>0 &&
         <p role="status">{t('Ninguna pieza cabe en este espacio. Ajusta el muro o cambia de ambiente.','No pieces fit in this space. Adjust the wall or change the room.')}</p>}
       {!candidate && !selectionOpen && !camera && <div className={styles.toolbar}>
+        {canBrowseEmptyWall && !showPiecePanel && !calibrating && !expandedWall &&
+          <Button kind="tertiary" size="sm" onClick={()=>setPanel('prints')}>
+            {t('Añadir un print','Add a print')}
+          </Button>}
         {!expandedWall && mode==='photo' && wall && !calibrating && <Button kind="ghost" size="sm" aria-expanded={calibrating}
           onClick={()=>setCalibrating(!calibrating)}>{t('Calibrar muro','Calibrate wall')}</Button>}
         {sceneUrl && !decorative && !calibrating && <Button kind={crampedWall ? 'tertiary' : 'ghost'} size="sm" aria-expanded={expandedWall}
@@ -781,14 +786,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       </div>
       {showPiecePanel && <div className={styles.controlPanel} key={panel} tabIndex={0} role="region" aria-label={t('Controles de curaduría','Curate controls')}>
       <nav className={styles.panelTabs} aria-label={t('Panel de curaduría','Curate panel')}>
-        <Button kind="ghost" size="sm" aria-pressed={panel==='piece'} onClick={()=>setPanel('piece')}>
+        {active && <Button kind="ghost" size="sm" aria-pressed={panel==='piece'} onClick={()=>setPanel('piece')}>
           {t('Detalles de pieza','Piece details')}
-        </Button>
+        </Button>}
         <Button kind="ghost" size="sm" aria-pressed={panel==='prints'} onClick={()=>setPanel('prints')}>
           {t('Prints compatibles','Compatible prints')}
         </Button>
       </nav>
-      {panel==='piece' && !active && <p>{t('Añade un print para configurar tu composición.','Add a print to configure your arrangement.')}</p>}
       {result.filter(item=>wall && item.reason).map(({row,reason})=><InlineNotification key={row.instanceId} kind="warning" lowContrast hideCloseButton
         title={name(row)} subtitle={reason==='tooWide'
           ? t('La pieza es más ancha que el muro calibrado.','This piece is wider than the calibrated wall.')
