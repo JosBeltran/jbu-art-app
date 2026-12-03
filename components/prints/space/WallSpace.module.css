@@ -11,20 +11,28 @@
 .related { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:var(--cds-spacing-04,.75rem); }
 .card {
   display:grid;
-  gap:.375rem;
+  grid-template-columns:minmax(0,1fr);
   min-inline-size:0;
-  padding:.5rem;
+  padding:.375rem;
   background:var(--cds-layer);
 }
-.cardTitle { font-size:1rem; overflow-wrap:anywhere; color:var(--cds-text-primary); }
-.cardMedia {
-  display:grid;
-  grid-template-columns:auto minmax(0,1fr);
-  align-items:end;
-  gap:.375rem;
+.cardImage,.cardTitle,.cardAdd { grid-area:1 / 1; }
+.cardImage { inline-size:100%; block-size:clamp(13rem, 20vw, 19rem); object-fit:contain; }
+.cardTitle,.cardAdd {
+  position:relative;
+  justify-self:start;
+  margin:.375rem;
+  background:var(--cds-layer);
 }
-.cardImage { grid-column:2; grid-row:1; inline-size:100%; block-size:clamp(11rem, 18vw, 15rem); object-fit:contain; }
-.cardAdd { grid-column:1; grid-row:1; }
+.cardTitle {
+  align-self:start;
+  max-inline-size:calc(100% - .75rem);
+  padding:.25rem .5rem;
+  color:var(--cds-text-primary);
+  font-size:1rem;
+  overflow-wrap:anywhere;
+}
+.cardAdd { align-self:end; padding:.25rem; }
 .section { display:grid; gap:var(--cds-spacing-04,.75rem); }
 .canvas { position:relative; isolation:isolate; }
 .photoActions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }

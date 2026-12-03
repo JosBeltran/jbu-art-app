@@ -649,12 +649,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const backToRoom=chosen && <Button kind="ghost" size="sm" hasIconOnly renderIcon={ArrowLeft} tooltipPosition="bottom"
     iconDescription={t('Volver al ambiente','Back to room')} onClick={()=>changeSpace(chosen.id)} />
   const spaceControls=mode==='room' ? <>
-    {selectableScenes.length>0 && <Select id={control+'-scene'} labelText={t('Visualizar en','Visualize in')} hideLabel size="sm"
+    <Button size="sm" renderIcon={Home} onClick={()=>changeSpace('photo')}>
+      {t('Probar en tu espacio','Try in your space')}
+    </Button>
+    {selectableScenes.length>1 && <Select id={control+'-scene'} labelText={t('Cambiar ambiente','Change room')} hideLabel size="sm"
       value={chosen.id} onChange={event=>changeSpace(event.target.value)}>
       {selectableScenes.map(row=><SelectItem key={row.id} value={row.id} text={row.name} />)}
     </Select>}
-    <Button size="sm" hasIconOnly renderIcon={Home} tooltipPosition="bottom"
-      iconDescription={t('Probar en tu espacio','Try in your space')} onClick={()=>changeSpace('photo')} />
   </> : <>{backToRoom}{photoControls}{arControl}</>
   const placementControls=candidate && <>
     <Button ref={cancelPlacementRef} kind="ghost" size="sm" hasIconOnly renderIcon={Close}
@@ -940,11 +941,11 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
         <div className={styles.related}>{[...(initial.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
           <article key={row.artworkId} className={styles.card}>
+            <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 85vw, 16rem"
+              className={styles.cardImage} />
             <strong className={styles.cardTitle}>{name(row)}</strong>
-            <div className={styles.cardMedia}>
-              <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 80vw, 15rem"
-                className={styles.cardImage} />
-              <Button className={styles.cardAdd} kind="tertiary" size="md" hasIconOnly renderIcon={Add}
+            <div className={styles.cardAdd}>
+              <Button kind="tertiary" size="md" hasIconOnly renderIcon={Add}
                 tooltipPosition="top" iconDescription={t('Agregar al muro','Add to wall')}
                 disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)} />
             </div>
