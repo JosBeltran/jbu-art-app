@@ -48,3 +48,32 @@
 @media (max-width: 47.99rem) {
   :global(.jbu-storefront-shell) .publicBanner { position: static; }
 }
+
+:global(.jbu-home-shell) .publicBanner {
+  display: grid;
+  place-items: center;
+  min-height: 3.5rem;
+  padding: .75rem 1.25rem;
+  background: var(--jbu-accent-soft);
+  background: color-mix(in srgb, var(--jbu-accent-soft) 76%, var(--jbu-purple));
+  border-bottom: 0;
+}
+
+:global(.jbu-home-shell) .publicBanner .text {
+  max-inline-size: 72rem;
+  color: var(--cds-text-primary);
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+
+:global(.jbu-home-shell) .publicBanner .text a {
+  text-underline-offset: .15em;
+}
+
+@media (max-width: 47.99rem) {
+  :global(.jbu-home-shell) .publicBanner {
+    min-height: 2.75rem;
+    padding: .625rem .875rem;
+  }
+  :global(.jbu-home-shell) .publicBanner .text { font-size: .875rem; }
+}
