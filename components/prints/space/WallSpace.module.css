@@ -317,8 +317,12 @@
 }
 
 .workArea .photoActions { margin-block:.35rem; flex-shrink:0; }
-.stage[data-calibrated='false'] {
-  inline-size:min(100%,calc(62cqh * var(--scene-ratio)));
+.calibrationForm {
+  flex:none;
+  max-block-size:45%;
+  overflow:auto;
+  border-block-start:1px solid var(--cds-border-subtle);
+  padding:.5rem .25rem;
 }
 @media (max-width:48rem) {
   .workArea .photoActions { gap:.25rem; }

@@ -707,7 +707,6 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
                 <div className={styles.emptyWall} aria-hidden><span /></div>
                 <p>{t('Sube una foto o abre la cámara para ver tu muro.','Upload a photo or open the camera to see your wall.')}</p>
               </div>}
-              {mode==='photo' && !candidate && (!wall || calibrating) && calibrationControls}
               {decorative && <div className={styles.canvas}>
                 {active ? <RoomScene scene={scene} print={active.geometry}
                   source={active.image} alt={name(active)} /> :
@@ -764,6 +763,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         </div>
       </Tabs>
       </div>
+      {!candidate && !selectionOpen && !camera && preparingPhoto && photo &&
+        <div className={styles.calibrationForm}>{calibrationControls}</div>}
       {!candidate && !selectionOpen && !camera && preparingPhoto &&
         visibleResult.some(item=>item.projection?.fits===false) && <p role="status">
           {t('La pieza rebasa el área marcada.','A piece extends beyond the marked area.')}
