@@ -2,7 +2,6 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react'
 import dynamic from 'next/dynamic'
 import {useRouter} from 'next/navigation'
-import RoomScene from '@/components/prints/RoomScene'
 import StableSceneImage from '@/components/prints/StableSceneImage'
 import useStageSize from '@/components/prints/useStageSize'
 import {supabase} from '@/lib/supabaseClient'
@@ -13,20 +12,20 @@ import CompositionSummary from './CompositionSummary'
 import {Button,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
-import {Copy,TrashCan,Undo} from '@carbon/icons-react'
+import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,Receipt,Ruler,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
 import {catalogMoney,marketChoices,marketVariant} from '@/lib/productCatalog/commerce'
-import {roomPrintMatrix,roomSceneScope,visualFrameWidth,wallCoordinates,wallPoint,wallTransform} from '@/lib/productCatalog/roomScene'
-import {alignWallRow,arrangeWallDrop,bundleWallPrints,calibratedWall,compositionRoomScenes,maxWallItems,photoWallPlacement,placeWallItem,proportionalPhotoLength,wallInsertionPosition,wallItemDimensions} from '@/lib/productCatalog/wallSpace'
+import {roomPrintMatrix,roomPrintPlacement,roomSceneScope,visualFrameWidth,wallCoordinates,wallPoint,wallTransform} from '@/lib/productCatalog/roomScene'
+import {alignWallRow,arrangeWallDrop,bundleWallPrints,calibratedWall,compositionRoomScenes,compositionRoomWall,estimatePhotoWallWidth,estimatedPhotoPlacement,maxWallItems,photoRectanglePlacement,placeWallItem,proportionalPhotoLength,retainWallItemCenters,wallInsertionPosition,wallItemDimensions} from '@/lib/productCatalog/wallSpace'
 import {resolveWallPrintSpecification,sameWallSeries,wallPrintAffinity,wallPrintFields,wallPrintMatches,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
 import styles from './WallSpace.module.css'
 
 const Camera=dynamic(()=>import('./WallCamera'),{ssr:false})
 const fields={paper:['Papel','Paper'],frame:['Marco','Frame'],size:['Tamaño','Size'],border:['Borde','Margin'],series:['Serie','Series'],orientation:['Orientación','Orientation']}
 const emptySources={}
-const views=[['space','Espacio','Space'],['selection','Selección','Selection']]
+const views=[['space','Espacio','Space',Image],['selection','Selección','Selection',Receipt]]
 const fullPhoto=[0,0,1,1]
 const defaultRectangle=[.18,.15,.82,.78]
 const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value))
@@ -100,6 +99,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const saving=useRef(false)
   const savedSnapshot=useRef(null)
   const stageRef=useRef(null)
+  const photoInput=useRef(null)
   const photoUrl=useRef(null)
   const photoRequest=useRef(0)
   const xr=useRef(null)
@@ -141,6 +141,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const [rectangle,setRectangle]=useState(restored?.rectangle || defaultRectangle)
   const [measurement,setMeasurement]=useState(null)
   const [panel,setPanel]=useState('piece')
+  const [revealedPrint,setRevealedPrint]=useState(null)
   const [candidate,setCandidate]=useState(null)
   const cancelPlacementRef=useRef(null)
   const rangeStart=useRef(null)
@@ -163,6 +164,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const [specResult,setSpecResult]=useState(null)
   const sources=roomScenes?.sources || emptySources
   const active=wallItems.find(row=>row.instanceId===activeInstanceId) || wallItems[0]
+  const [estimatedWidth,setEstimatedWidth]=useState(()=>photo
+    ? Number(restored?.widthCm) || estimatePhotoWallWidth(photo,rectangle,active?.geometry) : null)
+
 
   const sourceArtworkId=initial.artworkId || initial.variant?.artworkId
   useEffect(()=>{
@@ -204,32 +208,39 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     ? (measurement.axis==='width' ? measurement.value : calculatedLength) : (restored?.widthCm || '')
   const heightCm=measurement
     ? (measurement.axis==='height' ? measurement.value : calculatedLength) : (restored?.heightCm || '')
-  const photoPlacement=useMemo(()=>{
-    if(!photo)return null
-    const [left,top,right,bottom]=rectangle
-    return photoWallPlacement([[left,top],[right,top],[right,bottom],[left,bottom]],Number(widthCm),Number(heightCm))
-  },[photo,rectangle,widthCm,heightCm])
-  const scene=useMemo(()=>mode==='photo' ? (photo ? {...photo,placement:photoPlacement} : null) : mode==='room' ? chosen : null,
+  const photoPlacement=useMemo(()=>photo ? photoRectanglePlacement(rectangle,widthCm,heightCm) : null,
+    [photo,rectangle,widthCm,heightCm])
+  const displayPhotoPlacement=useMemo(()=>photoPlacement || (photo && estimatedWidth!==null
+    ? estimatedPhotoPlacement(photo,rectangle,estimatedWidth) : null),[photoPlacement,photo,rectangle,estimatedWidth])
+  const scene=useMemo(()=>mode==='photo' ? (photo ? {...photo,placement:photoPlacement} : null) : mode==='room' ? compositionRoomWall(chosen) : null,
     [mode,photo,photoPlacement,chosen])
   const sceneUrl=scene?.url
   const wall=useMemo(()=>calibratedWall(scene),[scene])
-  const decorative=mode==='room' && Boolean(scene) && !wall
+  const estimatedRoom=mode==='room' && Boolean(wall) && scene!==chosen
   const centerFor=row=>row.center || wall?.center || [.5,.5]
   const result=useMemo(()=>wallItems.map(row=>({row,...placeWallItem(scene,row.geometry,row.center || wall?.center || [.5,.5])})),
     [wallItems,scene,wall])
+  const displayPlacement=mode==='photo' ? displayPhotoPlacement : wall
+  const visibleResult=useMemo(()=>displayPlacement ? result.map(item=>{
+    if(item.projection)return item
+    const placement={...displayPlacement,center:item.row.center || displayPlacement.center}
+    const projection=roomPrintPlacement({...scene,placement},item.row.geometry,{allowOverflow:true})
+    return projection?.corners ? {...item,projection} : item
+  }) : result,[displayPlacement,result,scene])
+  const preparingPhoto=mode==='photo' && (!photoPlacement || calibrating)
   const insertionPosition=useMemo(()=>wallInsertionPosition(scene,wallItems,activeInstanceId),[scene,wallItems,activeInstanceId])
   const compatible=active?.variant ? marketChoices(active.options,country,chargeCurrency).filter(row=>row.previewGeometry) : []
   const selectedOptions=compatible.some(row=>row.id===active?.variant?.id) ? compatible : active?.options || []
   const name=row=>t(row.title,row.titleEn || row.title)
   const priceLabel=price=>catalogMoney(price.amountMinor,price.currency,locale)
 
-  const stage=useStageSize(stageRef,mode+'|'+(sceneUrl || '')+'|'+decorative+'|'+selectionOpen+'|'+camera)
-  const hasVisiblePiece=decorative ? Boolean(active?.image) : result.some(item=>item.projection && item.row.image)
+  const stage=useStageSize(stageRef,mode+'|'+(sceneUrl || '')+'|'+selectionOpen+'|'+camera)
+  const hasVisiblePiece=visibleResult.some(item=>item.projection?.corners && item.row.image)
   const canBrowseEmptyWall=wall && !wallItems.length
-  const showPiecePanel=(hasVisiblePiece || (canBrowseEmptyWall && panel==='prints')) && !selectionOpen && !camera && !candidate && !expandedWall && !(mode==='photo' && calibrating)
+  const showPiecePanel=(hasVisiblePiece || (canBrowseEmptyWall && panel==='prints')) && !selectionOpen && !camera && !candidate && !expandedWall && !preparingPhoto
   const candidateCenter=candidate && (candidate.center || insertionPosition(candidate.row.geometry))
   const candidateProjection=wall && candidate && placeWallItem(scene,candidate.row.geometry,candidateCenter).projection
-  const crampedWall=sceneUrl && !decorative && stage?.[1]<120 && !expandedWall
+  const crampedWall=sceneUrl && stage?.[1]<120 && !expandedWall
 
   const seedImage=active?.image
   const seedId=active?.artworkId
@@ -408,15 +419,12 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     })
     setCartStatus('')
   }
-  function insert(row,replace,position) {
+  function insert(row,position) {
     if(mode==='room' && chosen)setPinnedScene(chosen)
-    if(replace&&active) {
-      updateActive({...row,instanceId:active.instanceId,center:active.center});return
-    }
     if(wallItems.length>=maxWallItems)return
     const instanceId=`piece-${serial.current++}`
     const center=position || insertionPosition(row.geometry)
-    setWallItems(previous=>[...previous,{...row,instanceId,center}])
+    setWallItems(previous=>[...retainWallItemCenters(previous,wall?.center || [.5,.5]),{...row,instanceId,center}])
     setActiveInstanceId(instanceId);setCartStatus('')
   }
   function clearOutcome(id) {
@@ -463,8 +471,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     setArrangeMessage(positions ? '' : t('La fila no cabe en este muro.','The row does not fit on this wall.'))
     if(positions)applyPositions(positions,'align')
   }
+  function rememberWallPositions() {
+    if(displayPlacement)setWallItems(previous=>retainWallItemCenters(previous,displayPlacement.center))
+  }
+
   function previewPrint(row) {
-    const nextScene=wall ? scene : mode!=='photo' ? availableScenes.find(calibratedWall) : null
+    const nextRoom=!wall && mode==='room' ? availableScenes.find(room=>calibratedWall(compositionRoomWall(room))) : null
+    const nextScene=wall ? scene : compositionRoomWall(nextRoom)
     if(!nextScene) {
       setMode('photo')
       setCalibrating(true)
@@ -476,8 +489,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       setArrangeMessage(t('El print no cabe en el muro con esta configuración.','The print does not fit on the wall with this configuration.'))
       return
     }
-    if(nextScene!==scene) {
-      setPinnedScene(nextScene)
+    if(nextRoom) {
+      rememberWallPositions()
+      setPinnedScene(nextRoom)
       setMode('room')
     } else if(mode==='room')setPinnedScene(chosen)
     setArrangeMessage('')
@@ -499,9 +513,11 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   function putPhoto(data) {
     if(!mounted.current)return
     if (!data.blob?.size || data.blob.size>3*1024*1024) {setPhotoError(true);return}
+    rememberWallPositions()
     if(photoUrl.current)URL.revokeObjectURL(photoUrl.current)
     const url=URL.createObjectURL(data.blob);photoUrl.current=url
     setPhoto({url,width:data.width,height:data.height})
+    setEstimatedWidth(estimatePhotoWallWidth(data,defaultRectangle,active?.geometry))
     setPreviousPositions(null);setArrangeMessage('')
     setCandidate(null)
     setExpandedWall(false)
@@ -520,12 +536,12 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     finally {if(mounted.current && photoRequest.current===request)setPhotoBusy(false)}
   }
   function fallback() {
-    if(mounted.current){setCandidate(null);setAr('failed');setMode('photo')}
+    if(mounted.current){rememberWallPositions();setCandidate(null);setAr('failed');setMode('photo')}
   }
   async function launchAR() {
     if(!wallItems.length || !xrModule.current)return
     setAr('starting');setArStep('scan')
-    const coords=wall ? [wall.widthCm,wall.heightCm || wall.widthCm*(scene.height/scene.width)*
+    const coords=wall && !estimatedRoom ? [wall.widthCm,wall.heightCm || wall.widthCm*(scene.height/scene.width)*
       ((wall.corners[3][1]-wall.corners[0][1])/(wall.corners[1][0]-wall.corners[0][0]))] : null
     try {
       await xrModule.current.runWallAR({items:wallItems.map(row=>({...row,center:centerFor(row)})),wall:coords,overlay:xrOverlay.current,
@@ -585,6 +601,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   }
 
   function changeSpace(value) {
+    rememberWallPositions()
     photoRequest.current++
     setPhotoBusy(false)
     setPhotoError(false)
@@ -595,50 +612,111 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     setArrangeMessage('')
     setPanel('piece')
     setExpandedWall(false)
-    if(value==='photo')setMode('photo')
+    if(value==='photo') {
+      if(mode==='room')setPinnedScene(chosen)
+      setMode('photo')
+    }
     else {
       setPinnedScene(selectableScenes.find(row=>row.id===value))
       setMode('room')
     }
   }
 
-  const spaceControls=<div className={styles.photoActions}>
-    {selectableScenes.length>0 && <Select id={control+'-scene'} labelText={t('Visualizar en','Visualize in')}
-      value={mode==='room' && chosen ? chosen.id : 'photo'} onChange={event=>changeSpace(event.target.value)}>
-      {selectableScenes.map(row=><SelectItem key={row.id} value={row.id} text={row.name} />)}
-      <SelectItem value="photo" text={t('Mi espacio','My space')} />
-    </Select>}
-    <FileUploaderButton accept={['image/jpeg','image/png','image/webp']} buttonKind="tertiary" size="sm"
-      labelText={photo ? t('Cambiar foto','Change photo') : t('Subir foto','Upload photo')} onChange={upload} disabled={photoBusy||camera} />
-    <Button kind="ghost" size="sm" disabled={photoBusy||camera} onClick={()=>{changeSpace('photo');setCamera(true)}}>
-      {t('Abrir cámara','Open camera')}
-    </Button>
-    {ar==='unsupported' || ar==='failed'
-      ? <small className={styles.arNote} role="status">{ar==='failed'
-          ? t('AR no encontró el muro','AR could not find the wall')
-          : t('AR no disponible','AR unavailable')}</small>
-      : <Button kind="ghost" size="sm" disabled={ar!=='ready'||!wallItems.length||camera} onClick={launchAR}>
-          {t('Ver en AR','View in AR')}
-        </Button>}
+  const photoMessages=<>
+    {ar==='failed' && <small className={styles.arNote} role="status">
+      {t('AR no encontró el muro','AR could not find the wall')}
+    </small>}
     {photoError && <InlineNotification kind="warning" lowContrast hideCloseButton
       title={t('Elige una foto JPEG, PNG o WebP de hasta 12 MB.','Choose a JPEG, PNG or WebP photo up to 12 MB.')} />}
-  </div>
+  </>
+  const photoControls=photo ? <>
+    <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden
+      onChange={event=>{void upload(event);event.target.value=''}} />
+    <Button kind="ghost" size="sm" hasIconOnly renderIcon={Upload} tooltipPosition="bottom"
+      iconDescription={t('Cambiar foto','Change photo')} disabled={photoBusy} onClick={()=>photoInput.current?.click()} />
+    <Button kind="ghost" size="sm" hasIconOnly renderIcon={CameraIcon} tooltipPosition="bottom"
+      iconDescription={t('Tomar foto','Take photo')} disabled={photoBusy} onClick={()=>{setPhotoError(false);setCamera(true)}} />
+  </> : <>
+    <FileUploaderButton accept={['image/jpeg','image/png','image/webp']} buttonKind="tertiary" size="sm"
+      labelText={t('Subir foto','Upload photo')} onChange={upload} disabled={photoBusy} />
+    <Button kind="ghost" size="sm" disabled={photoBusy} onClick={()=>{setPhotoError(false);setCamera(true)}}>
+      {t('Tomar foto','Take photo')}
+    </Button>
+  </>
+  const arControl=['ready','starting','running'].includes(ar) &&
+    <Button kind="ghost" size="sm" hasIconOnly renderIcon={Cube} tooltipPosition="bottom"
+      iconDescription={t('Ver en AR','View in AR')}
+      disabled={ar!=='ready'||!wallItems.length||photoBusy} onClick={launchAR} />
+  const backToRoom=chosen && <Button kind="ghost" size="sm" hasIconOnly renderIcon={ArrowLeft} tooltipPosition="bottom"
+    iconDescription={t('Volver al ambiente','Back to room')} onClick={()=>changeSpace(chosen.id)} />
+  const spaceControls=mode==='room' ? <>
+    <Button size="sm" renderIcon={Home} onClick={()=>changeSpace('photo')}>
+      {t('Probar en tu espacio','Try in your space')}
+    </Button>
+    {selectableScenes.length>1 && <Select id={control+'-scene'} labelText={t('Cambiar ambiente','Change room')} hideLabel size="sm"
+      value={chosen.id} onChange={event=>changeSpace(event.target.value)}>
+      {selectableScenes.map(row=><SelectItem key={row.id} value={row.id} text={row.name} />)}
+    </Select>}
+  </> : <>{backToRoom}{photoControls}{arControl}</>
+  const placementControls=candidate && <>
+    <Button ref={cancelPlacementRef} kind="ghost" size="sm" hasIconOnly renderIcon={Close}
+      iconDescription={t('Cancelar','Cancel')} onClick={cancelPreview} />
+    <Button size="sm" disabled={!candidateProjection || wallItems.length>=maxWallItems}
+      onClick={()=>{insert(candidate.row,candidateCenter);setCandidate(null);setPanel('piece')}}>
+      {t('Listo','Done')}
+    </Button>
+  </>
+  const outsideArea=showPiecePanel && wall && result.find(item=>item.reason)
+  const wallControls=<>
+    {outsideArea && <Button kind="ghost" size="sm" hasIconOnly renderIcon={WarningAlt}
+      iconDescription={t('Hay piezas fuera del área. Ver opciones','Pieces are outside the area. See options')}
+      onClick={()=>{setExpandedWall(false);setActiveInstanceId(outsideArea.row.instanceId);setPanel('piece')}} />}
+    {canBrowseEmptyWall && !showPiecePanel && !calibrating && !expandedWall &&
+      <Button kind="tertiary" size="sm" hasIconOnly renderIcon={Add}
+        iconDescription={t('Añadir un print','Add a print')} onClick={()=>setPanel('prints')} />}
+    {!expandedWall && mode==='photo' && wall && !calibrating &&
+      <Button kind="ghost" size="sm" hasIconOnly renderIcon={Ruler}
+        iconDescription={t('Calibrar muro','Calibrate wall')} onClick={()=>setCalibrating(true)} />}
+    {!calibrating && <Button kind={crampedWall ? 'tertiary' : 'ghost'} size="sm" hasIconOnly
+      renderIcon={expandedWall ? Minimize : Maximize} aria-expanded={expandedWall}
+      iconDescription={expandedWall ? t('Volver a controles','Back to controls')
+        : t('Ampliar muro','Expand wall')} onClick={()=>setExpandedWall(!expandedWall)} />}
+    {showPiecePanel && wall && wallItems.length>1 &&
+      <Button kind="ghost" size="sm" hasIconOnly renderIcon={AlignHorizontalCenter}
+        iconDescription={t('Alinear en fila','Align in a row')} onClick={arrangeRow} />}
+    {showPiecePanel && wall && previousPositions &&
+      <Button kind="ghost" size="sm" hasIconOnly renderIcon={Undo}
+        iconDescription={previousPositions.kind==='align' ? t('Deshacer alineación','Undo alignment')
+          : t('Deshacer movimiento','Undo move')} onClick={undoPositions} />}
+  </>
   const calibrationControls=photo && <div className={styles.section}>
-    <p>{t('Arrastra las esquinas para marcar el muro. Ingresa el ancho o el alto real y calcularemos la otra medida.',
-      'Drag the corners to mark the wall. Enter the actual width or height to calculate the other measurement.')}</p>
+    <p>{t('Ajusta las esquinas a tu zona de referencia. Ingresa solo el ancho o el alto real del área marcada en cm. Calcularemos la otra medida según la proporción del área y ajustaremos la escala de los prints.',
+      'Adjust the corners to your reference area. Enter only the actual width or height of the marked area in cm. We’ll calculate the other measurement from the area’s proportions and scale the prints accordingly.')}</p>
+    {displayPhotoPlacement && <p className={styles.scaleNote}>
+      <strong>{photoPlacement ? t('Escala calibrada','Calibrated scale') : t('Escala estimada','Estimated scale')}</strong>
+      {' · '}{[displayPhotoPlacement.widthCm,displayPhotoPlacement.heightCm]
+        .map(value=>new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value)).join(' × ')} cm
+    </p>}
     <div className={styles.fields}>
       <TextInput id={control+'-w'} labelText={t('Ancho medido (cm)','Measured width (cm)')} type="number"
+        placeholder={t('Se calcula si ingresas el alto','Calculated if you enter the height')}
         min={10} max={5000} step="any" value={widthCm} onChange={event=>{setCalibrating(true);setMeasurement({axis:'width',value:event.target.value})}} />
       <TextInput id={control+'-h'} labelText={t('Alto medido (cm)','Measured height (cm)')} type="number"
+        placeholder={t('Se calcula si ingresas el ancho','Calculated if you enter the width')}
         min={10} max={5000} step="any" value={heightCm} onChange={event=>{setCalibrating(true);setMeasurement({axis:'height',value:event.target.value})}} />
     </div>
     <div className={styles.actions}>
       <Button kind="ghost" size="sm" onClick={()=>setRectangle(defaultRectangle)}>{t('Restablecer área','Reset area')}</Button>
       <Button kind="ghost" size="sm" onClick={()=>setRectangle(fullPhoto)}>{t('Usar foto completa de frente','Use the full front-facing photo')}</Button>
-      <Button size="sm" disabled={!wall} onClick={()=>setCalibrating(false)}>{t('Listo','Done')}</Button>
+      <Button size="sm" disabled={!wall} aria-describedby={!wall ? control+'-scale-hint' : undefined}
+        onClick={()=>{setEstimatedWidth(photoPlacement.widthCm);setCalibrating(false)}}>{t('Listo','Done')}</Button>
+      {!wall && <span className={styles.scaleNote} id={control+'-scale-hint'}>
+        {t('Ingresa un ancho o alto válido en cm para calibrar la escala de los prints.',
+          'Enter a valid width or height in cm to calibrate the scale of the prints.')}
+      </span>}
     </div>
     {(widthCm!=='' || heightCm!=='') && !photoPlacement && <InlineNotification kind="warning" lowContrast hideCloseButton
-      title={t('Revisa las medidas del muro.','Check the wall dimensions.')} />}
+      title={t('Revisa las medidas del área marcada.','Check the dimensions of the marked area.')} />}
   </div>
   return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
@@ -681,9 +759,10 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       <Tabs selectedIndex={selectionOpen ? 1 : 0}
         onChange={({selectedIndex})=>{setSelectionOpen(selectedIndex===1);setCamera(false);setDrag(null)}}>
         <div hidden={Boolean(candidate)}><TabList className={styles.viewTabs} aria-label={t('Vista de curaduría','Curate view')}>
-          {views.map(([id,es,en])=><Tab key={id}>{t(es,en)}</Tab>)}
+          {views.map(([id,es,en,Icon])=><Tab key={id} aria-label={t(es,en)} title={t(es,en)}>
+            <Icon size={20} aria-hidden="true" />
+          </Tab>)}
         </TabList></div>
-        {!selectionOpen && !candidate && !expandedWall && spaceControls}
         <div className={styles.scenePanels}>
         <TabPanels>
           <TabPanel className={styles.viewPanel}>
@@ -691,26 +770,22 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
               {camera ? <Camera onPhoto={putPhoto} onClose={()=>setCamera(false)} /> : <>
               {mode==='photo' && !photo && <div className={styles.emptyPhoto}>
                 <div className={styles.emptyWall} aria-hidden><span /></div>
-                <p>{t('Sube una foto o abre la cámara para ver tu muro.','Upload a photo or open the camera to see your wall.')}</p>
+                <p>{t('Agrega una foto de tu muro para ver los prints en tu espacio.','Add a photo of your wall to see the prints in your space.')}</p>
+                <div className={styles.photoActions}>{backToRoom}{photoControls}{arControl}</div>
+                {photoMessages}
               </div>}
-              {mode==='photo' && !candidate && (!wall || calibrating) && calibrationControls}
-              {decorative && <div className={styles.canvas}>
-                {active ? <RoomScene scene={scene} print={active.geometry}
-                  source={active.image} alt={name(active)} /> :
-                  <OptimizedImg src={sceneUrl} alt={scene.name} />}
-              </div>}
-              {decorative && <p>{t('Vista decorativa sin escala calibrada. Para colocar varias piezas, elige un ambiente calibrado o sube una foto de tu espacio.','Decorative preview without calibrated scale. To place several pieces, choose a calibrated room or upload a photo of your space.')}</p>}
-              {sceneUrl && !decorative && <div className={styles.canvas}>
-                <div className={styles.stage} data-calibrated={Boolean(wall)} ref={stageRef} style={{aspectRatio:scene.width/scene.height,'--scene-ratio':scene.width/scene.height}}>
+              {sceneUrl && <div className={styles.canvas} data-short={stage?.[1]<88}
+                style={{'--scene-ratio':scene.width/scene.height}}>
+                <div className={styles.stage} data-calibrated={!preparingPhoto} ref={stageRef} style={{aspectRatio:scene.width/scene.height}}>
                   {/* Local blobs stay local; remote backgrounds retain their decoded image during replacement. */}
                   <StableSceneImage src={sceneUrl} className={styles.wallImage} alt={scene.name || t('Foto de la sala','Room photo')} />
                   {mode==='photo' && !candidate && <PhotoCalibration rectangle={rectangle} onChange={setRectangle}
-                    empty={!stage?.every(value=>value>0) || !result.some(item=>item.projection)} />}
-                  {stage?.every(value=>value>0) && result.map(({row,projection})=>{
+                    empty={preparingPhoto || !stage?.every(value=>value>0) || !hasVisiblePiece} />}
+                  {stage?.every(value=>value>0) && visibleResult.map(({row,projection})=>{
                     const previewCenter=drag?.positions[row.instanceId]
                     return <Layer key={row.instanceId} row={row}
                       projection={previewCenter ? placeWallItem(scene,row.geometry,previewCenter).projection : projection}
-                      stage={stage} active={row.instanceId===active?.instanceId} disabled={Boolean(candidate)} label={name(row)}
+                      stage={stage} active={row.instanceId===active?.instanceId} disabled={Boolean(candidate) || preparingPhoto} label={name(row)}
                       onActive={()=>selectPiece(row.instanceId)}
                       onMove={(event,start)=>{
                         const center=dragCenter(row,event,start)
@@ -737,60 +812,44 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
                     }} onEnd={()=>{}} />}
                   {drag?.guide && <ArrangementGuide corners={wall.corners} guide={drag.guide} />}
                 </div>
+                {!candidate && !expandedWall && <div className={styles.wallSources}>{spaceControls}</div>}
+                <div className={styles.wallActions}>{candidate ? placementControls : wallControls}</div>
               </div>}
               </>}
             </div>}
           </TabPanel>
           <TabPanel className={styles.viewPanel}>
             {selectionOpen && <div className={styles.ticketSection}>
-              <CompositionSummary items={selection} total={total} country={country} currency={chargeCurrency} />
+              <CompositionSummary items={selection} />
             </div>}
           </TabPanel>
         </TabPanels>
         </div>
       </Tabs>
       </div>
-      {showPiecePanel && wall && result.some(item=>item.reason) && <button type="button" className={styles.textAction}
-        onClick={()=>{setExpandedWall(false);setActiveInstanceId(result.find(item=>item.reason).row.instanceId);setPanel('piece')}}>
-        {t('Hay piezas fuera del área. Ver opciones','Pieces are outside the area. See options')}
-      </button>}
-      {candidate && <div className={styles.toolbar}>
-        <span role="status">{name(candidate.row)}</span>
-        <Button ref={cancelPlacementRef} kind="ghost" size="sm" onClick={cancelPreview}>{t('Cancelar','Cancel')}</Button>
-        <Button size="sm" disabled={!candidateProjection || wallItems.length>=maxWallItems}
-          onClick={()=>{insert(candidate.row,false,candidateCenter);setCandidate(null);setPanel('piece')}}>
-          {t('Añadir aquí','Add here')}
-        </Button>
-      </div>}
+      {!candidate && !selectionOpen && !camera && estimatedRoom &&
+        <p className={styles.scaleNote}>{t('Escala estimada del ambiente','Estimated room scale')}</p>}
+      {!candidate && !selectionOpen && !camera && preparingPhoto && photo &&
+        <div className={styles.calibrationForm}>{calibrationControls}</div>}
+      {!candidate && !selectionOpen && !camera && preparingPhoto && photoPlacement &&
+        visibleResult.some(item=>item.projection?.fits===false) && <p role="status">
+          {t('La pieza rebasa el área marcada.','A piece extends beyond the marked area.')}
+        </p>}
       {!candidate && !selectionOpen && !camera && wall && !hasVisiblePiece && wallItems.length>0 &&
         <p role="status">{t('Ninguna pieza cabe en este espacio. Ajusta el muro o cambia de ambiente.','No pieces fit in this space. Adjust the wall or change the room.')}</p>}
-      {!candidate && !selectionOpen && !camera && <div className={styles.toolbar}>
-        {canBrowseEmptyWall && !showPiecePanel && !calibrating && !expandedWall &&
-          <Button kind="tertiary" size="sm" onClick={()=>setPanel('prints')}>
-            {t('Añadir un print','Add a print')}
-          </Button>}
-        {!expandedWall && mode==='photo' && wall && !calibrating && <Button kind="ghost" size="sm" aria-expanded={calibrating}
-          onClick={()=>setCalibrating(!calibrating)}>{t('Calibrar muro','Calibrate wall')}</Button>}
-        {sceneUrl && !decorative && !calibrating && <Button kind={crampedWall ? 'tertiary' : 'ghost'} size="sm" aria-expanded={expandedWall}
-          onClick={()=>setExpandedWall(!expandedWall)}>
-          {expandedWall ? t('Volver a controles','Back to controls')
-            : crampedWall ? t('Ampliar muro para editar','Expand wall to edit') : t('Ampliar muro','Expand wall')}
-        </Button>}
-        {showPiecePanel && wall && wallItems.length>1 &&
-          <Button kind="ghost" size="sm" onClick={arrangeRow}>{t('Alinear en fila','Align in a row')}</Button>}
-        {showPiecePanel && wall && previousPositions && <Button kind="ghost" size="sm" renderIcon={Undo} onClick={undoPositions}>
-          {previousPositions.kind==='align' ? t('Deshacer alineación','Undo alignment') : t('Deshacer movimiento','Undo move')}
-        </Button>}
-        {arrangeMessage && <span role="status">{arrangeMessage}</span>}
-      </div>}
+      {candidate && <span className={styles.placementName} role="status">{name(candidate.row)}</span>}
+      {!candidate && !selectionOpen && !camera && <>
+        {photo && mode==='photo' && photoMessages}
+        {arrangeMessage && <p role="status">{arrangeMessage}</p>}
+      </>}
       </div>
       {showPiecePanel && <div className={styles.controlPanel} key={panel} tabIndex={0} role="region" aria-label={t('Controles de curaduría','Curate controls')}>
       <nav className={styles.panelTabs} aria-label={t('Panel de curaduría','Curate panel')}>
-        {active && <Button kind="ghost" size="sm" aria-pressed={panel==='piece'} onClick={()=>setPanel('piece')}>
-          {t('Detalles de pieza','Piece details')}
-        </Button>}
+        {active && <Button kind="ghost" size="sm" hasIconOnly renderIcon={SettingsAdjust}
+          iconDescription={t('Detalles de pieza','Piece details')} tooltipPosition="bottom"
+          aria-pressed={panel==='piece'} onClick={()=>setPanel('piece')} />}
         <Button kind="ghost" size="sm" aria-pressed={panel==='prints'} onClick={()=>setPanel('prints')}>
-          {t('Prints compatibles','Compatible prints')}
+          {t('Más prints','More prints')}
         </Button>
       </nav>
       {result.filter(item=>wall && item.reason).map(({row,reason})=><InlineNotification key={row.instanceId} kind="warning" lowContrast hideCloseButton
@@ -803,7 +862,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             {wallItems.map((row,index)=><SelectItem key={row.instanceId} value={row.instanceId} text={(index+1)+'. '+name(row)} />)}
           </Select>
           {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy}
-            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active,false)} />}
+            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
           <Button kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan}
             iconDescription={t('Quitar pieza','Remove piece')} onClick={discard} />
           {target && wallItems.some(row=>row.variant && row.instanceId!==active.instanceId) &&
@@ -860,7 +919,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             subtitle={message+' '+(outcome.status==='pending' ? t('Esta pieza no se cobrará.','This piece will not be charged.') : t('La pieza conserva su configuración y precio anteriores.','The piece keeps its previous configuration and price.'))} />
         })}
       </>}
-      {panel==='prints' && <section className={styles.section} aria-label={t('Prints compatibles','Compatible prints')}>
+      {panel==='prints' && <section className={styles.section} aria-label={t('Más prints','More prints')}>
         {loading && <InlineLoading description={t('Buscando opciones…','Finding options…')} />}
         {relatedError===searchKey+'|'+offset && <p role="status">{t('No se pudieron cargar las sugerencias. Puedes seguir usando la composición.','Suggestions could not be loaded. You can continue using the arrangement.')}</p>}
         {Boolean(space) && <details className={styles.printFilters}>
@@ -889,16 +948,22 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           ? t('Ningún print coincide con estos filtros.','No prints match these filters.')
           : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
         <div className={styles.related}>{[...(initial.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
-          <article key={row.artworkId} className={styles.card}>
-            <OptimizedImg src={row.image} alt="" variant="thumbnail" /><strong>{name(row)}</strong>
-            <div className={styles.actions}>
-              <Button kind="ghost" size="sm" disabled={!active} onClick={()=>{insert(row,true);setPanel('piece')}}>{t('Reemplazar actual','Replace current')}</Button>
-              <Button kind="tertiary" size="sm" disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)}>{t('Probar en el muro','Preview on wall')}</Button>
+          <article key={row.artworkId} className={styles.card} data-revealed={revealedPrint===row.artworkId}>
+            <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 85vw, 16rem"
+              className={styles.cardImage} />
+            <button type="button" className={styles.cardReveal}
+              aria-label={t('Opciones del print','Print options')+' · '+name(row)} aria-expanded={revealedPrint===row.artworkId}
+              onClick={()=>setRevealedPrint(previous=>previous===row.artworkId ? null : row.artworkId)} />
+            <strong className={styles.cardTitle}>{name(row)}</strong>
+            <div className={styles.cardAdd}>
+              <Button kind="tertiary" size="md" hasIconOnly renderIcon={Add}
+                tooltipPosition="top" iconDescription={t('Agregar al muro','Add to wall')}
+                disabled={wallItems.length>=maxWallItems} onClick={()=>{setRevealedPrint(null);previewPrint(row)}} />
             </div>
           </article>)}</div>
         {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
           onClick={()=>setPage({key:searchKey,offset:currentSearch.nextOffset})}>
-          {t('Cargar más prints','Load more prints')}
+          {t('Ver más prints','See more prints')}
         </Button>}
       </section>}
       {wallItems.some(row=>row.unavailableVariantId) && <InlineNotification kind="warning" lowContrast hideCloseButton
