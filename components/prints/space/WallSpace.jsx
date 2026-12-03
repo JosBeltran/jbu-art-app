@@ -759,7 +759,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           </TabPanel>
           <TabPanel className={styles.viewPanel}>
             {selectionOpen && <div className={styles.ticketSection}>
-              <CompositionSummary items={selection} country={country} currency={chargeCurrency} />
+              <CompositionSummary items={selection} />
             </div>}
           </TabPanel>
         </TabPanels>

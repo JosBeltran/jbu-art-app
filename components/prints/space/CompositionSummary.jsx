@@ -5,20 +5,12 @@ import { customerPrintChoices, customerPrintLabel } from '@/lib/productCatalog/c
 import { wallItemDimensions } from '@/lib/productCatalog/wallSpace'
 import styles from './WallSpace.module.css'
 
-export default function CompositionSummary({ items, country, currency }) {
+export default function CompositionSummary({ items }) {
   const { t, locale } = useI18n()
-  const ready = items.filter(item => item.price).length
-  const pending = items.filter(item => item.pending).length
-  const market = [country, currency].filter(Boolean).join(' · ')
   const measurement = new Intl.NumberFormat(locale, {maximumFractionDigits:1})
 
   return <section className={styles.compositionSummary} aria-label={t('Resumen de la selección','Selection summary')}>
-    <div className={styles.ticketHeader}>
-      <h3>{t('Resumen de la selección','Selection summary')}</h3>
-      {market && <span>{market}</span>}
-    </div>
-    {items.length ? <>
-      <p>{t('Piezas','Pieces')} {items.length} · {t('Listas para compra','Ready to buy')} {ready} · {t('En solicitud','Requested')} {pending}</p>
+    {items.length ?
       <table className={styles.ticket}>
         <thead><tr><th scope="col">{t('Configuración','Configuration')}</th><th scope="col">{t('Importe','Amount')}</th></tr></thead>
         <tbody>
@@ -32,7 +24,8 @@ export default function CompositionSummary({ items, country, currency }) {
                 <div className={styles.ticketItem}>
                   {row.image && <div className={styles.ticketPreview} aria-hidden="true">
                     <WallArtMockup image={row.image} alt="" variant={row.geometry}
-                      fit="contain" previewWidth={84} borderMm={row.geometry.borderMm} framed={row.geometry.framed} />
+                      fit="contain" previewWidth={90} imageSizes="(max-width: 36rem) 85vw, 380px"
+                      borderMm={row.geometry.borderMm} framed={row.geometry.framed} />
                   </div>}
                   <div>
                     <strong>{title}</strong>
@@ -47,6 +40,6 @@ export default function CompositionSummary({ items, country, currency }) {
           })}
         </tbody>
       </table>
-    </> : <p>{t('Aún no hay piezas en la selección.','There are no pieces in the selection yet.')}</p>}
+    : <p>{t('Aún no hay piezas en la selección.','There are no pieces in the selection yet.')}</p>}
   </section>
 }
