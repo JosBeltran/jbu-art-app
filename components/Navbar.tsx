@@ -2,8 +2,12 @@
 
 import NotificationBell from '@/components/notifications/NotificationBell'
 import LogoJBU from '@/components/jbu/LogoJBU'
-import { useState, useEffect, useCallback } from 'react'
+import { Suspense, useState, useEffect, useCallback } from 'react'
 import { usePathname } from 'next/navigation'
+import Link from 'next/link'
+import CatalogHeaderSearch from '@/components/nav/CatalogHeaderSearch'
+import CatalogNavigationProgress from '@/components/nav/CatalogNavigationProgress'
+import styles from '@/components/nav/StorefrontHeader.module.css'
 
 import { supabase } from '@/lib/supabaseClient'
 import { useCart } from '@/context/CartContext'
@@ -14,7 +18,7 @@ import { useI18n } from '@/components/I18nProvider'
 import LanguageToggle from '@/components/LanguageToggle'
 import MarketSelector from '@/components/market/MarketSelector'
 import CurrencyToggle from '@/components/CurrencyToggle'
-import { publicCollectionNavigation } from '@/lib/publicNavigation'
+import { publicCollectionNavigation, usesCatalogHeader } from '@/lib/publicNavigation'
 
 
 import {
@@ -45,7 +49,7 @@ import {
 
 const HGA: any = HeaderGlobalAction
 
-export default function Navbar() {
+export default function Navbar({ storefront = false } = {}) {
   const [user, setUser] = useState<any>(null)
   const [profile, setProfile] = useState<any>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -56,6 +60,7 @@ export default function Navbar() {
   const { dark, toggleTheme } = useAppTheme()
   const { t } = useI18n()
   const pathname = usePathname()
+  const catalogHeader = usesCatalogHeader(pathname)
 
   const itemCount = cart.reduce(
     (acc: number, item: any) => acc + (item.quantity || 1),
@@ -218,7 +223,7 @@ export default function Navbar() {
    * =========================================================
    */
 
-  const publicNavigation = publicCollectionNavigation(t)
+  const publicNavigation = publicCollectionNavigation(t, { catalogOnly: catalogHeader })
   const publicIcons = { catalog: Grid, prints: Printer, collectors: ImageIcon, about: Information }
 
   /*
@@ -259,13 +264,13 @@ export default function Navbar() {
 
   return (
     <>
-      <div className="fixed left-0 z-50 w-full jbu-announcement-navbar">
+      <div className={storefront ? styles.storefront : "fixed left-0 z-50 w-full jbu-announcement-navbar"}>
 
         {/* ===================================================
             PRIMARY CARBON HEADER
             =================================================== */}
 
-        <Header aria-label="JBU Art">
+        <Header aria-label="JBU Art" className={catalogHeader ? styles.catalogHeader : undefined}>
 
           {/* Mobile menu button */}
           <div className="lg:hidden">
@@ -289,9 +294,11 @@ export default function Navbar() {
           <HeaderName
             href="/"
             prefix=""
+            className={catalogHeader ? styles.catalogBrand : undefined}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-              <LogoJBU variant="neutral" size={22} title="JBU" />
+              <LogoJBU variant={catalogHeader ? "primary" : "neutral"} size={catalogHeader ? 96 : 22} title="JBU"
+                className={catalogHeader ? styles.catalogLogo : undefined} />
             </span>
           </HeaderName>
 
@@ -299,7 +306,9 @@ export default function Navbar() {
               DESKTOP NAVIGATION
               ================================================= */}
 
-          <HeaderNavigation
+          {storefront ? <div className={styles.searchSlot}>
+            <Suspense><CatalogHeaderSearch revealOnInteraction={catalogHeader} /></Suspense>
+          </div> : <HeaderNavigation
             aria-label={t('Navegación principal', 'Main navigation')}
             className="hidden lg:flex"
           >
@@ -314,7 +323,7 @@ export default function Navbar() {
                 {item.label}
               </HeaderMenuItem>
             ))}
-          </HeaderNavigation>
+          </HeaderNavigation>}
 
           {/* =================================================
               GLOBAL ACTIONS
@@ -429,6 +438,14 @@ export default function Navbar() {
             </div>
           </HeaderGlobalBar>
         </Header>
+        {storefront && <nav className={styles.links} aria-label={t('Navegación principal', 'Main navigation')}>
+          {publicNavigation.map(item => (
+            <Link key={item.href} href={item.href} aria-label={item.label} aria-current={isActive(item.href) ? 'page' : undefined}>
+              {item.label}
+              {(item.key === 'catalog' || item.key === 'prints') && <CatalogNavigationProgress />}
+            </Link>
+          ))}
+        </nav>}
 
         {/* ===================================================
             MOBILE PUBLIC NAVIGATION

@@ -14,37 +14,37 @@ import { CurrencyProvider } from '@/components/CurrencyProvider';
 import WelcomePromoClaimer from '@/components/promo/WelcomePromoClaimer';
 import CookieConsent from '@/components/consent/CookieConsent';
 import PublicBottomNav from '@/components/nav/PublicBottomNav';
+import { usesCatalogHeader } from '@/lib/publicNavigation';
 
 function ThemedShell({ children }) {
   const pathname = usePathname();
   const { dark } = useAppTheme();
   const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/reset-password' || pathname === '/consent';
   const isAdminPage = pathname.startsWith('/admin');
-  const isGalleryHome = pathname === '/' || pathname === '/landing';
+  const isStorefront = ['/', '/landing', '/catalog', '/prints', '/collectors-gallery', '/about'].includes(pathname);
   // El certificado se muestra limpio, sin navegación global (solo sus propias acciones).
   const isVerifyPage = pathname.startsWith('/verify');
   // El espacio del coleccionista tiene su propia cabecera y barra inferior.
-  const isAccountPage = ['/profile', '/collection', '/offers','/notifications'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const showNavbar = !isAuthPage && !isAdminPage && !isGalleryHome && !isVerifyPage && pathname!=='/notifications';
-  // El banner informativo va por encima del encabezado en todas las páginas públicas (incluida la portada).
-  const showAnnouncement = !isAuthPage && !isAdminPage && !isVerifyPage;
+  const isAccountPage = pathname === '/auctions' ||
+    ['/profile', '/collection', '/offers', '/notifications'].some(path => pathname === path || pathname.startsWith(`${path}/`));
+  const showPublicHeader = !isAuthPage && !isAdminPage && !isVerifyPage && !isAccountPage;
   const showPublicBottomNav = !isAdminPage && !isVerifyPage && !isAccountPage;
 
   return (
     // El tema cambia entre 'g10' (claro) y 'g100' (oscuro) según la preferencia del usuario.
-    <Theme theme={dark ? 'g100' : 'g10'} className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--cds-background)', color: 'var(--cds-text-primary)' }}>
+    <Theme theme={dark ? 'g100' : 'g10'} className={`min-h-screen flex flex-col ${isStorefront ? 'jbu-storefront-shell' : ''} ${usesCatalogHeader(pathname) ? 'jbu-catalog-header-shell' : ''}`} style={{ backgroundColor: 'var(--cds-background)', color: 'var(--cds-text-primary)' }}>
       <CookieConsent><CartProvider>
         {/* Termina el acceso con Google si el proveedor devuelve al usuario a otra pantalla. */}
         <OAuthReturnHandler />
         <WelcomePromoClaimer />
 
-        {showAnnouncement && <AnnouncementBanner />}
+        {showPublicHeader && <AnnouncementBanner />}
 
-        {showNavbar && <Navbar />}
+        {showPublicHeader && <Navbar storefront={isStorefront} />}
 
         {/* Contenedor principal optimizado con tokens de Carbon */}
         <main
-          className={`flex-1 ${showNavbar && !isAccountPage ? 'jbu-below-header' : ''} ${showPublicBottomNav ? 'jbu-above-bottom-nav' : ''}`}
+          className={`flex-1 ${showPublicHeader && !isAccountPage && !isStorefront ? 'jbu-below-header' : ''} ${showPublicBottomNav ? 'jbu-above-bottom-nav' : ''}`}
           style={{
             width: '100%',
             display: 'flex',
