@@ -917,7 +917,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             <OptimizedImg src={row.image} alt="" variant="thumbnail" /><strong>{name(row)}</strong>
             <div className={styles.actions}>
               <Button kind="ghost" size="sm" disabled={!active} onClick={()=>{insert(row,true);setPanel('piece')}}>{t('Reemplazar actual','Replace current')}</Button>
-              <Button kind="tertiary" size="sm" disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)}>{t('Probar en el muro','Preview on wall')}</Button>
+              <Button kind="tertiary" size="sm" disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)}>{t('Agregar al muro','Add to wall')}</Button>
             </div>
           </article>)}</div>
         {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
