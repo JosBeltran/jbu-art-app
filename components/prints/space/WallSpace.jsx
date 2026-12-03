@@ -5,7 +5,6 @@ import {useRouter} from 'next/navigation'
 import RoomScene from '@/components/prints/RoomScene'
 import StableSceneImage from '@/components/prints/StableSceneImage'
 import useStageSize from '@/components/prints/useStageSize'
-import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import {supabase} from '@/lib/supabaseClient'
 import {ARTWORK_PLACEHOLDER} from '@/lib/artworkPlaceholder'
 import {draftKey,roomPhotoData,saveSpace,savedSpacesPath} from './savedSpace'
@@ -27,7 +26,7 @@ import styles from './WallSpace.module.css'
 const Camera=dynamic(()=>import('./WallCamera'),{ssr:false})
 const fields={paper:['Papel','Paper'],frame:['Marco','Frame'],size:['Tamaño','Size'],border:['Borde','Margin'],series:['Serie','Series'],orientation:['Orientación','Orientation']}
 const emptySources={}
-const views=[['product','Producto','Product'],['room','Ambiente','Room'],['photo','Tu espacio','Your space']]
+const views=[['product','Selección','Selection'],['room','Ambiente','Room'],['photo','Tu espacio','Your space']]
 const fullPhoto=[0,0,1,1]
 const defaultRectangle=[.18,.15,.82,.78]
 const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value))
@@ -361,7 +360,6 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
   const requests=selection.filter(item=>item.pending).map(({pending})=>({
     variantId:pending.variantId,referenceVariantId:pending.referenceVariantId,
   }))
-  const summary=<CompositionSummary items={selection} total={total} country={country} currency={chargeCurrency} />
   const compositionSnapshot=JSON.stringify({
     name:saveName.trim(),viewMode,sceneChoice:pinnedScene?.id || sceneChoice?.id,photo:photo?.url || null,
     rectangle,widthCm,heightCm,
@@ -661,17 +659,14 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
       <div className={styles.sceneTabs}>
       <Tabs selectedIndex={views.findIndex(([id])=>id===mode)}
         onChange={({selectedIndex})=>{const [id]=views[selectedIndex];setMode(id);setDrag(null);setArrangeMessage('');setPreviousPositions(null);if(panel==='scene')setPanel('piece');if(id!=='photo')setCamera(false)}}>
-        <div hidden={Boolean(candidate)}><TabList aria-label={t('Vista de curaduría','Curate view')}>
+        <div hidden={Boolean(candidate)}><TabList className={styles.viewTabs} aria-label={t('Vista de curaduría','Curate view')}>
           {views.map(([id,es,en])=><Tab key={id}>{t(es,en)}</Tab>)}
         </TabList></div>
         <div className={styles.scenePanels}>
         <TabPanels>
           {views.map(([id])=><TabPanel className={styles.viewPanel} key={id}>
-            {id===mode && <div className={styles.section}>
-              {mode==='product' && <div className={`${styles.canvas} ${styles.productCanvas}`}>
-                {active?.image && <WallArtMockup image={active.image} alt={name(active)} variant={active.geometry}
-                  fit={active.geometry.fit==='cover' ? 'cover' : 'contain'} borderMm={active.geometry.borderMm} framed={active.geometry.framed} />}
-              </div>}
+            {id===mode && <div className={id==='product' ? styles.ticketSection : styles.section}>
+              {mode==='product' && <CompositionSummary items={selection} total={total} country={country} currency={chargeCurrency} />}
               {mode==='photo' && !photo && photoControls}
               {mode==='room' && !sceneUrl && <div className={styles.emptyCanvas}>
                 <p>{t('Esta presentación no tiene un ambiente asignado.','This presentation has no assigned room.')}</p>
@@ -761,17 +756,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
       {!candidate && <div className={styles.controlPanel} key={panel} tabIndex={0} role="region" aria-label={t('Controles de curaduría','Curate controls')}>
       <nav className={styles.panelTabs} aria-label={t('Panel de curaduría','Curate panel')}>
         <Button kind="ghost" size="sm" aria-pressed={panel==='piece'} onClick={()=>setPanel('piece')}>
-          {t('Pieza','Piece')}
+          {t('Detalles de pieza','Piece details')}
         </Button>
         <Button kind="ghost" size="sm" aria-pressed={panel==='prints'} onClick={()=>setPanel('prints')}>
-          {t('Añadir prints','Add prints')}
-        </Button>
-        <Button kind="ghost" size="sm" aria-pressed={panel==='summary'} onClick={()=>setPanel('summary')}>
-          {t('Selección','Selection')}
+          {t('Prints compatibles','Compatible prints')}
         </Button>
       </nav>
       {panel==='piece' && !active && <p>{t('Añade un print para configurar tu composición.','Add a print to configure your arrangement.')}</p>}
-      {panel==='summary' && summary}
       {panel==='scene' && (mode==='photo' ? <>{calibrationControls}{photoControls}</> : mode==='room' && (chosen ? <Select id={control+'-scene'} labelText={t('Ambiente','Room')} value={chosen.id}
                 onChange={event=>{
                   const next=selectableScenes.find(row=>row.id===event.target.value)
@@ -848,7 +839,6 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
         })}
       </>}
       {panel==='prints' && <section className={styles.section} aria-label={t('Prints compatibles','Compatible prints')}>
-        <h3>{t('Prints compatibles','Compatible prints')}</h3>
         {loading && <InlineLoading description={t('Buscando opciones…','Finding options…')} />}
         {relatedError===searchKey+'|'+offset && <p role="status">{t('No se pudieron cargar las sugerencias. Puedes seguir usando la composición.','Suggestions could not be loaded. You can continue using the arrangement.')}</p>}
         {Boolean(space) && <details className={styles.printFilters}>

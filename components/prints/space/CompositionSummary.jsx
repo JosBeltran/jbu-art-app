@@ -1,34 +1,56 @@
-import { useId, useState } from 'react'
-import { ChevronDown, ChevronUp } from '@carbon/icons-react'
-import { Button } from '@carbon/react'
+import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import { useI18n } from '@/components/I18nProvider'
 import { catalogMoney } from '@/lib/productCatalog/commerce'
+import { customerPrintChoices, customerPrintLabel } from '@/lib/productCatalog/customerPrintConfiguration'
+import { wallItemDimensions } from '@/lib/productCatalog/wallSpace'
 import styles from './WallSpace.module.css'
 
 export default function CompositionSummary({ items, total, country, currency }) {
   const { t, locale } = useI18n()
-  const [expanded,setExpanded]=useState(false)
-  const breakdownId=useId()
   const ready = items.filter(item => item.price).length
   const pending = items.filter(item => item.pending).length
   const market = [country, currency].filter(Boolean).join(' · ')
-  const totalLabel = ready ? catalogMoney(total, currency, locale) : '—'
-  return <aside className={styles.compositionSummary} aria-label={t('Resumen de la selección','Selection summary')}>
-    <div aria-live="polite">
-      <strong>{t('Piezas','Pieces')} {items.length} · {totalLabel}</strong>
-      {market && <small>{market}</small>}
-      <small>{t('Listas para compra','Ready to buy')} {ready} · {t('En solicitud','Requested')} {pending}</small>
+  const measurement = new Intl.NumberFormat(locale, {maximumFractionDigits:1})
+
+  return <section className={styles.compositionSummary} aria-label={t('Resumen de la selección','Selection summary')}>
+    <div className={styles.ticketHeader}>
+      <h3>{t('Resumen de la selección','Selection summary')}</h3>
+      {market && <span>{market}</span>}
     </div>
-    {items.length>0 && <Button className={styles.breakdownButton} kind="ghost" size="sm"
-      renderIcon={expanded ? ChevronUp : ChevronDown} aria-expanded={expanded} aria-controls={breakdownId}
-      onClick={()=>setExpanded(value=>!value)}>
-      {expanded ? t('Ocultar desglose','Hide breakdown') : t('Ver desglose','View breakdown')}
-    </Button>}
-    <ul className={styles.breakdown} id={breakdownId} hidden={!expanded}>
-      {items.map(({ id, title, pending, price })=><li key={id}>
-        {title} · {price ? catalogMoney(price.amountMinor,price.currency,locale)
-          : pending ? t('En solicitud','Requested') : t('Solo visualización','Preview only')}
-      </li>)}
-    </ul>
-  </aside>
+    {items.length ? <>
+      <p>{t('Piezas','Pieces')} {items.length} · {t('Listas para compra','Ready to buy')} {ready} · {t('En solicitud','Requested')} {pending}</p>
+      <table className={styles.ticket}>
+        <thead><tr><th scope="col">{t('Configuración','Configuration')}</th><th scope="col">{t('Importe','Amount')}</th></tr></thead>
+        <tbody>
+          {items.map(({ id, row, title, pending, price })=>{
+            const choices=row.variant ? customerPrintChoices(row.variant) : null
+            const dimensions=wallItemDimensions(row.geometry).map(value=>measurement.format(value)).join(' × ')+' cm'
+            const detail=choices ? ['paper','frame','border'].filter(field=>choices[field])
+              .map(field=>customerPrintLabel(field,choices[field],t)) : []
+            return <tr key={id}>
+              <th scope="row">
+                <div className={styles.ticketItem}>
+                  {row.image && <div className={styles.ticketThumbnail} aria-hidden="true">
+                    <WallArtMockup image={row.image} alt="" variant={row.geometry}
+                      fit={row.geometry.fit==='cover'?'cover':'contain'} borderMm={row.geometry.borderMm} framed={row.geometry.framed} />
+                  </div>}
+                  <div>
+                    <strong>{title}</strong>
+                    <small>{dimensions}</small>
+                    {detail.length>0 && <small>{detail.join(' · ')}</small>}
+                  </div>
+                </div>
+              </th>
+              <td>{price ? catalogMoney(price.amountMinor,price.currency,locale)
+                : pending ? t('En solicitud','Requested') : t('Solo visualización','Preview only')}</td>
+            </tr>
+          })}
+        </tbody>
+        <tfoot>
+          <tr><th scope="row">{t('Total de la selección','Selection total')}</th>
+            <td>{ready ? catalogMoney(total,currency,locale) : '—'}</td></tr>
+        </tfoot>
+      </table>
+    </> : <p>{t('Aún no hay piezas en la selección.','There are no pieces in the selection yet.')}</p>}
+  </section>
 }
