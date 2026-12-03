@@ -290,8 +290,9 @@
 .compositionSummary {
   display:grid;
   gap:.75rem;
-  inline-size:min(100%,46rem);
+  inline-size:min(100%,54rem);
   margin-inline:auto;
+  text-align:start;
   padding:clamp(.625rem,2vw,1.25rem);
   border:1px solid var(--cds-border-subtle);
   background:var(--cds-layer);
@@ -302,16 +303,15 @@
 .ticketHeader h3 { font-size:1.125rem; }
 .ticketHeader span,.compositionSummary p,.ticketItem small { color:var(--cds-text-secondary); }
 .ticket { inline-size:100%; border-collapse:collapse; text-align:start; }
-.ticket :is(th,td) { padding:.625rem .375rem; border-block-end:1px solid var(--cds-border-subtle); vertical-align:middle; }
+.ticket :is(th,td) { padding:.625rem .375rem; border-block-end:1px solid var(--cds-border-subtle); vertical-align:top; text-align:start; }
 .ticket thead th { font-size:.75rem; }
-.ticket :is(td,thead th:last-child) { text-align:end; }
 .ticket td { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .ticket tbody th { font-weight:400; }
-.ticketItem { display:flex; align-items:center; gap:.5rem; overflow-wrap:anywhere; }
+.ticketItem { display:flex; flex-wrap:wrap; align-items:flex-start; gap:.625rem 1rem; overflow-wrap:anywhere; }
+.ticketItem > :last-child { flex:1 1 8rem; min-inline-size:0; }
 .ticketItem small { display:block; margin-block-start:.25rem; line-height:1.4; }
-.ticketThumbnail { inline-size:clamp(2.75rem,9vw,5rem); flex:none; }
-.ticketThumbnail > div { min-block-size:0; aspect-ratio:1; padding:0; }
-.ticket tfoot :is(th,td) { border-block-end:0; font-weight:600; }
+.ticketPreview { inline-size:clamp(7rem,34vw,12rem); max-inline-size:100%; flex:none; }
+.ticketPreview > div { min-block-size:0; aspect-ratio:1; padding:0; }
 @media (max-width:24rem) {
   .panelTabs :global(.cds--btn) { padding-inline:.5rem; }
 }

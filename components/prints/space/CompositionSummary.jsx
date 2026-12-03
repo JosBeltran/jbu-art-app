@@ -5,7 +5,7 @@ import { customerPrintChoices, customerPrintLabel } from '@/lib/productCatalog/c
 import { wallItemDimensions } from '@/lib/productCatalog/wallSpace'
 import styles from './WallSpace.module.css'
 
-export default function CompositionSummary({ items, total, country, currency }) {
+export default function CompositionSummary({ items, country, currency }) {
   const { t, locale } = useI18n()
   const ready = items.filter(item => item.price).length
   const pending = items.filter(item => item.pending).length
@@ -30,9 +30,9 @@ export default function CompositionSummary({ items, total, country, currency }) 
             return <tr key={id}>
               <th scope="row">
                 <div className={styles.ticketItem}>
-                  {row.image && <div className={styles.ticketThumbnail} aria-hidden="true">
+                  {row.image && <div className={styles.ticketPreview} aria-hidden="true">
                     <WallArtMockup image={row.image} alt="" variant={row.geometry}
-                      fit={row.geometry.fit==='cover'?'cover':'contain'} borderMm={row.geometry.borderMm} framed={row.geometry.framed} />
+                      fit="contain" previewWidth={84} borderMm={row.geometry.borderMm} framed={row.geometry.framed} />
                   </div>}
                   <div>
                     <strong>{title}</strong>
@@ -46,10 +46,6 @@ export default function CompositionSummary({ items, total, country, currency }) 
             </tr>
           })}
         </tbody>
-        <tfoot>
-          <tr><th scope="row">{t('Total de la selección','Selection total')}</th>
-            <td>{ready ? catalogMoney(total,currency,locale) : '—'}</td></tr>
-        </tfoot>
       </table>
     </> : <p>{t('Aún no hay piezas en la selección.','There are no pieces in the selection yet.')}</p>}
   </section>
