@@ -59,6 +59,7 @@ export default function Navbar({ storefront = false } = {}) {
   const { dark, toggleTheme } = useAppTheme()
   const { t } = useI18n()
   const pathname = usePathname()
+  const isHome = pathname === '/'
 
   const itemCount = cart.reduce(
     (acc: number, item: any) => acc + (item.quantity || 1),
@@ -221,7 +222,7 @@ export default function Navbar({ storefront = false } = {}) {
    * =========================================================
    */
 
-  const publicNavigation = publicCollectionNavigation(t)
+  const publicNavigation = publicCollectionNavigation(t, { home: isHome })
   const publicIcons = { catalog: Grid, prints: Printer, collectors: ImageIcon, about: Information }
 
   /*
@@ -292,9 +293,11 @@ export default function Navbar({ storefront = false } = {}) {
           <HeaderName
             href="/"
             prefix=""
+            className={isHome ? styles.homeBrand : undefined}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-              <LogoJBU variant="neutral" size={22} title="JBU" />
+              <LogoJBU variant={isHome ? "primary" : "neutral"} size={isHome ? 96 : 22} title="JBU"
+                className={isHome ? styles.homeLogo : undefined} />
             </span>
           </HeaderName>
 
@@ -303,7 +306,7 @@ export default function Navbar({ storefront = false } = {}) {
               ================================================= */}
 
           {storefront ? <div className={styles.searchSlot}>
-            <Suspense><CatalogHeaderSearch /></Suspense>
+            <Suspense><CatalogHeaderSearch revealOnInteraction={isHome} /></Suspense>
           </div> : <HeaderNavigation
             aria-label={t('Navegación principal', 'Main navigation')}
             className="hidden lg:flex"

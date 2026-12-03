@@ -7,17 +7,17 @@ import { Search as SearchIcon } from '@carbon/icons-react'
 import { useI18n } from '@/components/I18nProvider'
 import styles from './StorefrontHeader.module.css'
 
-export default function CatalogHeaderSearch() {
+export default function CatalogHeaderSearch({ revealOnInteraction = false }) {
   const pathname = usePathname()
   const params = useSearchParams()
   const currentQuery = params.get('q') || ''
   const initialCatalog = pathname === '/prints' ? '/prints' : '/catalog'
 
   return <SearchForm key={pathname + '|' + currentQuery} pathname={pathname}
-    params={params} initialCatalog={initialCatalog} initialQuery={currentQuery} />
+    params={params} initialCatalog={initialCatalog} initialQuery={currentQuery} revealOnInteraction={revealOnInteraction} />
 }
 
-function SearchForm({ pathname, params, initialCatalog, initialQuery }) {
+function SearchForm({ pathname, params, initialCatalog, initialQuery, revealOnInteraction }) {
   const { t } = useI18n()
   const router = useRouter()
   const id = useId()
@@ -37,7 +37,8 @@ function SearchForm({ pathname, params, initialCatalog, initialQuery }) {
     router.push(catalog + (next.size ? '?' + next : ''))
   }
 
-  return <form className={styles.searchForm} onSubmit={search}>
+  return <form className={`${styles.searchForm} ${revealOnInteraction ? styles.homeSearch : ''}`}
+    data-has-query={Boolean(query.trim())} onSubmit={search}>
     <Search id={id} size="sm" labelText={label} placeholder={placeholder} value={query}
       onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')} />
     <Select id={id + '-catalog'} size="sm" hideLabel labelText={t('Buscar en', 'Search in')}

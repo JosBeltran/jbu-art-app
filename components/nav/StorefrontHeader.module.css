@@ -17,6 +17,15 @@
   background:var(--cds-background);
 }
 
+.storefront .homeBrand {
+  height:auto;
+  padding:.375rem .5rem;
+}
+.homeLogo {
+  inline-size:clamp(4.5rem, 7vw, 6rem);
+  block-size:auto;
+}
+
 .searchSlot {
   min-inline-size:0;
   min-block-size:2rem;
@@ -33,6 +42,9 @@
   gap:.25rem;
   align-items:center;
 }
+
+.homeSearch:not(:focus-within)[data-has-query='false'] { grid-template-columns:minmax(0, 1fr); }
+.homeSearch:not(:focus-within)[data-has-query='false'] > :not(:first-child) { display:none; }
 
 .links {
   display:flex;
@@ -72,5 +84,6 @@
 
 @media (max-width:47.99rem) {
   .storefront { position:relative; top:auto; border-block-end:1px solid var(--cds-border-subtle); }
+  .homeLogo { inline-size:3.5rem; }
   .links { display:none; }
 }

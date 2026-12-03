@@ -16,7 +16,7 @@ export default function PublicBottomNav() {
 
   const items = [
     { key: 'home', label: t('Inicio', 'Home'), icon: Home, href: '/', active: pathname === '/' || pathname === '/landing' },
-    ...publicCollectionNavigation(t).map(item => ({
+    ...publicCollectionNavigation(t, { home: pathname === '/' }).map(item => ({
       ...item,
       ...(item.key === 'collectors' ? { label: t('Galería', 'Gallery'), ariaLabel: item.label } : {}),
       icon: { catalog: Grid, prints: Printer, collectors: ImageIcon, about: Information }[item.key],
