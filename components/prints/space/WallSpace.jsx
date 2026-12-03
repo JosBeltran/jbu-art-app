@@ -12,7 +12,7 @@ import CompositionSummary from './CompositionSummary'
 import {Button,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
-import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,Receipt,Ruler,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
+import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
@@ -28,6 +28,7 @@ const emptySources={}
 const views=[['space','Espacio','Space',Image],['selection','Selección','Selection',Receipt]]
 const fullPhoto=[0,0,1,1]
 const defaultRectangle=[.18,.15,.82,.78]
+const arrowSteps={ArrowLeft:[-.01,0],ArrowRight:[.01,0],ArrowUp:[0,-.01],ArrowDown:[0,.01]}
 const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value))
 const minorPrice=(row,country,currency)=>row?.variant ? marketVariant(row.variant,country,currency) : null
 
@@ -53,7 +54,7 @@ function Layer({row,projection,stage,active,preview=false,disabled=false,label,o
   const appearance=mockupAppearance(row.geometry,row.geometry.borderMm,row.geometry.framed)
   const insetX=10*frame/width,insetY=10*frame/height
   const h=100*height/width
-  return <button type="button" className={`${styles.layer} ${active ? styles.layerActive : ''} ${preview ? styles.layerPreview : ''}`} disabled={disabled} aria-label={label} aria-pressed={preview ? undefined : active}
+  return <button type="button" className={`${styles.layer} ${active ? styles.layerActive : ''} ${preview ? styles.layerPreview : ''}`} disabled={disabled} aria-label={label} aria-keyshortcuts={onKeyDown ? "ArrowLeft ArrowRight ArrowUp ArrowDown" : undefined} aria-pressed={preview ? undefined : active}
     style={{width:100,height:h,border:0,background:appearance?.frameColor || 'white',touchAction:'none',
       visibility:projection ? undefined : 'hidden',
       transform:projection ? roomPrintMatrix(projection.corners,...stage,100,h) : undefined}}
@@ -144,7 +145,6 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const [revealedPrint,setRevealedPrint]=useState(null)
   const [candidate,setCandidate]=useState(null)
   const cancelPlacementRef=useRef(null)
-  const rangeStart=useRef(null)
   const placing=Boolean(candidate)
   useEffect(()=>{
     if(closeOpen)closeHeadingRef.current?.focus()
@@ -458,9 +458,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     const center=centerFor(row)
     return point.map((value,index)=>clamp(center[index]+value-origin[index]))
   }
-  function applyPositions(positions,kind='move',start=null) {
+  function applyPositions(positions,kind='move') {
     const centers=Object.fromEntries(wallItems.filter(row=>row.instanceId in positions)
-      .map(row=>[row.instanceId,start?.id===row.instanceId ? start.center : row.center]))
+      .map(row=>[row.instanceId,row.center]))
     setPreviousPositions({kind,centers})
     setWallItems(previous=>previous.map(row=>row.instanceId in positions ? {...row,center:positions[row.instanceId]} : row))
     setCartStatus('')
@@ -787,6 +787,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
                       projection={previewCenter ? placeWallItem(scene,row.geometry,previewCenter).projection : projection}
                       stage={stage} active={row.instanceId===active?.instanceId} disabled={Boolean(candidate) || preparingPhoto} label={name(row)}
                       onActive={()=>selectPiece(row.instanceId)}
+                      onKeyDown={event=>{
+                        const delta=arrowSteps[event.key]
+                        if(!delta || !wall)return
+                        event.preventDefault()
+                        const center=centerFor(row).map((point,index)=>point+delta[index])
+                        if(placeWallItem(scene,row.geometry,center).projection)applyPositions({[row.instanceId]:center})
+                      }}
                       onMove={(event,start)=>{
                         const center=dragCenter(row,event,start)
                         if(center)setDrag(arrangeWallDrop(scene,wallItems,row.instanceId,center))
@@ -805,7 +812,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
                     label={t('Mover previsualización','Move preview')+' · '+name(candidate.row)} onActive={()=>{}}
                     onMove={event=>setCandidatePosition(pointerCenter(event))}
                     onKeyDown={event=>{
-                      const delta={ArrowLeft:[-.01,0],ArrowRight:[.01,0],ArrowUp:[0,-.01],ArrowDown:[0,.01]}[event.key]
+                      const delta=arrowSteps[event.key]
                       if(!delta)return
                       event.preventDefault()
                       setCandidatePosition(candidateCenter.map((point,index)=>point+delta[index]))
@@ -856,41 +863,22 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         title={name(row)} subtitle={reason==='tooWide'
           ? t('La pieza es más ancha que el muro calibrado.','This piece is wider than the calibrated wall.')
           : t('La pieza no cabe en la posición actual. Ajusta la posición o elige otro muro.','This piece does not fit at its current position. Adjust it or choose another wall.')} />)}
-      {panel==='piece' && active && <section className={styles.section} aria-label={t('Pieza activa','Active piece')}>
+      {panel==='piece' && active && <section className={`${styles.section} ${styles.pieceDetails}`} aria-label={t('Pieza activa','Active piece')}>
+        <Select id={control+'-piece'} labelText={t('Pieza activa','Active piece')} value={active.instanceId} onChange={event=>selectPiece(event.target.value)}>
+          {wallItems.map((row,index)=><SelectItem key={row.instanceId} value={row.instanceId} text={(index+1)+'. '+name(row)} />)}
+        </Select>
         <div className={styles.actions}>
-          <Select id={control+'-piece'} labelText={t('Pieza activa','Active piece')} value={active.instanceId} onChange={event=>selectPiece(event.target.value)}>
-            {wallItems.map((row,index)=><SelectItem key={row.instanceId} value={row.instanceId} text={(index+1)+'. '+name(row)} />)}
-          </Select>
-          {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy}
-            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
-          <Button kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan}
-            iconDescription={t('Quitar pieza','Remove piece')} onClick={discard} />
           {target && wallItems.some(row=>row.variant && row.instanceId!==active.instanceId) &&
-            <Button kind="tertiary" size="sm" disabled={!space && !relatedError} onClick={applySpecification}>
-              {t('Aplicar especificación a las demás piezas','Apply specification to other pieces')}
-            </Button>}
+            <Button kind="tertiary" size="sm" hasIconOnly renderIcon={PaintBrush} tooltipPosition="bottom"
+              iconDescription={t('Aplicar especificación a las demás piezas','Apply specification to other pieces')}
+              disabled={!space && !relatedError} onClick={applySpecification} />}
+          {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy} tooltipPosition="bottom"
+            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
+          <Button kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan} tooltipPosition="bottom"
+            iconDescription={t('Quitar pieza','Remove piece')} onClick={discard} />
         </div>
         <p>{wallItemDimensions(active.geometry).map(cm=>new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(cm)).join(' × ')} cm{activePrice && ' · '+priceLabel(activePrice)}</p>
-        {wall && <div className={styles.positionControls}>
-          {[[0,t('Posición horizontal','Horizontal position')],[1,t('Posición vertical','Vertical position')]].map(([axis,label])=>{
-            const id=control+'-axis-'+axis
-            const value=Math.round(centerFor(active)[axis]*100)
-            return <div key={axis} className={styles.positionControl}>
-              <label htmlFor={id}>{label}</label>
-              <output htmlFor={id}>{value} %</output>
-              <input id={id} type="range" min={0} max={100} value={value}
-                onPointerDown={()=>{rangeStart.current={id:active.instanceId,center:active.center}}}
-                onPointerUp={()=>{rangeStart.current=null}} onPointerCancel={()=>{rangeStart.current=null}}
-                onBlur={()=>{rangeStart.current=null}} onKeyDown={()=>{rangeStart.current=null}}
-                onChange={event=>{
-                const next=Number(event.target.value)
-                const center=centerFor(active).map((point,index)=>index===axis ? next/100 : point)
-                applyPositions({[active.instanceId]:center},'move',rangeStart.current)
-              }} />
-            </div>
-          })}
-        </div>}
-        {active.variant && <div className={styles.fields}>{printChoiceOrder.map(field=>{
+        {active.variant && <div className={styles.section}>{printChoiceOrder.map(field=>{
           const current=customerPrintChoices(active.variant)[field]
           const options=customerPrintOptions(selectedOptions,active.variant,field)
           if(!options.length)return null

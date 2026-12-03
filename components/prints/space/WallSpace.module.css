@@ -350,21 +350,9 @@
   border-block-end:2px solid var(--cds-focus);
   font-weight:600;
 }
-.positionControls { display:grid; gap:.75rem; }
-.positionControl {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  align-items:center;
-  gap:.25rem .75rem;
-  font-size:.875rem;
-}
-.positionControl input {
-  grid-column:1 / -1;
-  inline-size:100%;
-  margin:0;
-  accent-color:var(--cds-focus);
-}
-.positionControl output { font-variant-numeric:tabular-nums; }
+.pieceDetails :global(.cds--select),
+.pieceDetails :global(.cds--select-input__wrapper),
+.pieceDetails :global(.cds--select-input) { inline-size:100%; max-inline-size:100%; }
 .printFilters summary { cursor:pointer; padding:.5rem 0; }
 .printFilters > * + * { margin-block-start:.75rem; }
 
