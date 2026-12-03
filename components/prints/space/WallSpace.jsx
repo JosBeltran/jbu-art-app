@@ -12,7 +12,7 @@ import CompositionSummary from './CompositionSummary'
 import {Button,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
-import {Copy,TrashCan,Undo} from '@carbon/icons-react'
+import {Copy,Image,Receipt,SettingsAdjust,TrashCan,Undo} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
@@ -25,7 +25,7 @@ import styles from './WallSpace.module.css'
 const Camera=dynamic(()=>import('./WallCamera'),{ssr:false})
 const fields={paper:['Papel','Paper'],frame:['Marco','Frame'],size:['Tamaño','Size'],border:['Borde','Margin'],series:['Serie','Series'],orientation:['Orientación','Orientation']}
 const emptySources={}
-const views=[['space','Espacio','Space'],['selection','Selección','Selection']]
+const views=[['space','Espacio','Space',Image],['selection','Selección','Selection',Receipt]]
 const fullPhoto=[0,0,1,1]
 const defaultRectangle=[.18,.15,.82,.78]
 const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value))
@@ -718,7 +718,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       <Tabs selectedIndex={selectionOpen ? 1 : 0}
         onChange={({selectedIndex})=>{setSelectionOpen(selectedIndex===1);setCamera(false);setDrag(null)}}>
         <div hidden={Boolean(candidate)}><TabList className={styles.viewTabs} aria-label={t('Vista de curaduría','Curate view')}>
-          {views.map(([id,es,en])=><Tab key={id}>{t(es,en)}</Tab>)}
+          {views.map(([id,es,en,Icon])=><Tab key={id} aria-label={t(es,en)} title={t(es,en)}>
+            <Icon size={20} aria-hidden="true" />
+          </Tab>)}
         </TabList></div>
         {!selectionOpen && !candidate && !expandedWall && spaceControls}
         <div className={styles.scenePanels}>
@@ -825,9 +827,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       </div>
       {showPiecePanel && <div className={styles.controlPanel} key={panel} tabIndex={0} role="region" aria-label={t('Controles de curaduría','Curate controls')}>
       <nav className={styles.panelTabs} aria-label={t('Panel de curaduría','Curate panel')}>
-        {active && <Button kind="ghost" size="sm" aria-pressed={panel==='piece'} onClick={()=>setPanel('piece')}>
-          {t('Detalles de pieza','Piece details')}
-        </Button>}
+        {active && <Button kind="ghost" size="sm" hasIconOnly renderIcon={SettingsAdjust}
+          iconDescription={t('Detalles de pieza','Piece details')} tooltipPosition="bottom"
+          aria-pressed={panel==='piece'} onClick={()=>setPanel('piece')} />}
         <Button kind="ghost" size="sm" aria-pressed={panel==='prints'} onClick={()=>setPanel('prints')}>
           {t('Prints compatibles','Compatible prints')}
         </Button>

@@ -279,6 +279,9 @@
 .printFilters > * + * { margin-block-start:.75rem; }
 
 .viewTabs :global(.cds--tabs__nav-item) {
+  min-inline-size:3rem;
+  justify-content:center;
+  padding-inline:.75rem;
   border-block-end:2px solid transparent;
   color:var(--cds-text-secondary);
 }
