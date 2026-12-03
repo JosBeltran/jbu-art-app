@@ -963,7 +963,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           </article>)}</div>
         {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
           onClick={()=>setPage({key:searchKey,offset:currentSearch.nextOffset})}>
-          {t('Cargar más prints','Load more prints')}
+          {t('Ver más prints','See more prints')}
         </Button>}
       </section>}
       {wallItems.some(row=>row.unavailableVariantId) && <InlineNotification kind="warning" lowContrast hideCloseButton
