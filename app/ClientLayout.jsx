@@ -24,10 +24,9 @@ function ThemedShell({ children }) {
   // El certificado se muestra limpio, sin navegación global (solo sus propias acciones).
   const isVerifyPage = pathname.startsWith('/verify');
   // El espacio del coleccionista tiene su propia cabecera y barra inferior.
-  const isAccountPage = ['/profile', '/collection', '/offers','/notifications'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const showNavbar = !isAuthPage && !isAdminPage && !isVerifyPage && pathname!=='/notifications';
-  // El banner informativo va por encima del encabezado en todas las páginas públicas (incluida la portada).
-  const showAnnouncement = !isAuthPage && !isAdminPage && !isVerifyPage;
+  const isAccountPage = pathname === '/auctions' ||
+    ['/profile', '/collection', '/offers', '/notifications'].some(path => pathname === path || pathname.startsWith(`${path}/`));
+  const showPublicHeader = !isAuthPage && !isAdminPage && !isVerifyPage && !isAccountPage;
   const showPublicBottomNav = !isAdminPage && !isVerifyPage && !isAccountPage;
 
   return (
@@ -38,13 +37,13 @@ function ThemedShell({ children }) {
         <OAuthReturnHandler />
         <WelcomePromoClaimer />
 
-        {showAnnouncement && <AnnouncementBanner />}
+        {showPublicHeader && <AnnouncementBanner />}
 
-        {showNavbar && <Navbar storefront={isStorefront} />}
+        {showPublicHeader && <Navbar storefront={isStorefront} />}
 
         {/* Contenedor principal optimizado con tokens de Carbon */}
         <main
-          className={`flex-1 ${showNavbar && !isAccountPage && !isStorefront ? 'jbu-below-header' : ''} ${showPublicBottomNav ? 'jbu-above-bottom-nav' : ''}`}
+          className={`flex-1 ${showPublicHeader && !isAccountPage && !isStorefront ? 'jbu-below-header' : ''} ${showPublicBottomNav ? 'jbu-above-bottom-nav' : ''}`}
           style={{
             width: '100%',
             display: 'flex',
