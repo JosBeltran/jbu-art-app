@@ -23,6 +23,7 @@ function SearchForm({ pathname, params, initialCatalog, initialQuery, revealOnIn
   const id = useId()
   const [catalog, setCatalog] = useState(initialCatalog)
   const [query, setQuery] = useState(initialQuery)
+  const size = revealOnInteraction ? 'md' : 'sm'
   const label = catalog === '/prints' ? t('Buscar prints', 'Search prints') : t('Buscar originales', 'Search originals')
   const placeholder = catalog === '/prints'
     ? t('Título o tamaño', 'Title or size')
@@ -39,14 +40,14 @@ function SearchForm({ pathname, params, initialCatalog, initialQuery, revealOnIn
 
   return <form className={`${styles.searchForm} ${revealOnInteraction ? styles.homeSearch : ''}`}
     data-has-query={Boolean(query.trim())} onSubmit={search}>
-    <Search id={id} size="sm" labelText={label} placeholder={placeholder} value={query}
+    <Search id={id} size={size} labelText={label} placeholder={placeholder} value={query}
       onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')} />
-    <Select id={id + '-catalog'} size="sm" hideLabel labelText={t('Buscar en', 'Search in')}
+    <Select id={id + '-catalog'} size={size} hideLabel labelText={t('Buscar en', 'Search in')}
       value={catalog} onChange={event => setCatalog(event.target.value)}>
       <SelectItem value="/catalog" text={t('Originales', 'Originals')} />
       <SelectItem value="/prints" text="Prints" />
     </Select>
-    <Button type="submit" kind="tertiary" size="sm" hasIconOnly renderIcon={SearchIcon}
+    <Button type="submit" kind="tertiary" size={size} hasIconOnly renderIcon={SearchIcon}
       iconDescription={label} tooltipPosition="bottom" />
   </form>
 }

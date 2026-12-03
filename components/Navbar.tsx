@@ -269,7 +269,7 @@ export default function Navbar({ storefront = false } = {}) {
             PRIMARY CARBON HEADER
             =================================================== */}
 
-        <Header aria-label="JBU Art">
+        <Header aria-label="JBU Art" className={isHome ? styles.homeHeader : undefined}>
 
           {/* Mobile menu button */}
           <div className="lg:hidden">

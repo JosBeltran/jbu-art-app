@@ -22,7 +22,7 @@
   padding:.375rem .5rem;
 }
 .homeLogo {
-  inline-size:clamp(4.5rem, 7vw, 6rem);
+  inline-size:clamp(3.75rem, 6vw, 4.25rem);
   block-size:auto;
 }
 
@@ -86,4 +86,26 @@
   .storefront { position:relative; top:auto; border-block-end:1px solid var(--cds-border-subtle); }
   .homeLogo { inline-size:3.5rem; }
   .links { display:none; }
+}
+
+@media (min-width:48rem) {
+  .storefront > .homeHeader {
+    display:flex;
+    align-items:center;
+    gap:clamp(.375rem, 2vw, 2rem);
+    padding-inline:clamp(1rem, 4vw, 4rem);
+  }
+  .homeHeader .searchSlot {
+    flex:0 1 40rem;
+    margin:.5rem auto;
+  }
+  .homeHeader :global(.cds--header__global) {
+    flex:none;
+    align-items:center;
+    block-size:auto;
+  }
+  .homeHeader :global(.jbu-theme-toggle:not(:hover):not(:focus-visible)) {
+    border-inline-start:0;
+    background:transparent;
+  }
 }
