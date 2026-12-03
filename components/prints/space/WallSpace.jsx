@@ -141,6 +141,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const [rectangle,setRectangle]=useState(restored?.rectangle || defaultRectangle)
   const [measurement,setMeasurement]=useState(null)
   const [panel,setPanel]=useState('piece')
+  const [revealedPrint,setRevealedPrint]=useState(null)
   const [candidate,setCandidate]=useState(null)
   const cancelPlacementRef=useRef(null)
   const rangeStart=useRef(null)
@@ -940,14 +941,17 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           ? t('Ningún print coincide con estos filtros.','No prints match these filters.')
           : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
         <div className={styles.related}>{[...(initial.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
-          <article key={row.artworkId} className={styles.card}>
+          <article key={row.artworkId} className={styles.card} data-revealed={revealedPrint===row.artworkId}>
             <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 85vw, 16rem"
               className={styles.cardImage} />
+            <button type="button" className={styles.cardReveal}
+              aria-label={t('Opciones del print','Print options')+' · '+name(row)} aria-expanded={revealedPrint===row.artworkId}
+              onClick={()=>setRevealedPrint(previous=>previous===row.artworkId ? null : row.artworkId)} />
             <strong className={styles.cardTitle}>{name(row)}</strong>
             <div className={styles.cardAdd}>
               <Button kind="tertiary" size="md" hasIconOnly renderIcon={Add}
                 tooltipPosition="top" iconDescription={t('Agregar al muro','Add to wall')}
-                disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)} />
+                disabled={wallItems.length>=maxWallItems} onClick={()=>{setRevealedPrint(null);previewPrint(row)}} />
             </div>
           </article>)}</div>
         {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}

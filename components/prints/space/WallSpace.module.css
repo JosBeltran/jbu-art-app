@@ -10,6 +10,10 @@
 .fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:var(--cds-spacing-04,.75rem); }
 .related { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:var(--cds-spacing-04,.75rem); }
 .card {
+  --card-controls-opacity:0;
+  --card-controls-offset:.25rem;
+  --card-controls-pointer:none;
+  position:relative;
   display:grid;
   grid-template-columns:minmax(0,1fr);
   min-inline-size:0;
@@ -20,19 +24,61 @@
 .cardImage { inline-size:100%; block-size:clamp(13rem, 20vw, 19rem); object-fit:contain; }
 .cardTitle,.cardAdd {
   position:relative;
+  z-index:2;
   justify-self:start;
+  opacity:var(--card-controls-opacity);
+  pointer-events:none;
   margin:.375rem;
   background:var(--cds-layer);
 }
 .cardTitle {
   align-self:start;
+  translate:0 calc(-1 * var(--card-controls-offset));
   max-inline-size:calc(100% - .75rem);
   padding:.25rem .5rem;
   color:var(--cds-text-primary);
   font-size:1rem;
   overflow-wrap:anywhere;
 }
-.cardAdd { align-self:end; padding:.25rem; }
+.cardAdd {
+  align-self:end;
+  padding:.25rem;
+  translate:0 var(--card-controls-offset);
+  pointer-events:var(--card-controls-pointer);
+}
+.cardReveal {
+  display:none;
+  position:absolute;
+  z-index:1;
+  inset:0;
+  border:0;
+  padding:0;
+  background:transparent;
+}
+.cardReveal:focus-visible { outline:2px solid var(--cds-focus); outline-offset:-2px; }
+.card:has(:focus-visible) {
+  --card-controls-opacity:1;
+  --card-controls-offset:0rem;
+  --card-controls-pointer:auto;
+}
+@media (hover:hover) {
+  .card:hover {
+    --card-controls-opacity:1;
+    --card-controls-offset:0rem;
+    --card-controls-pointer:auto;
+  }
+}
+@media (hover:none) {
+  .cardReveal { display:block; }
+  .card[data-revealed='true'] {
+    --card-controls-opacity:1;
+    --card-controls-offset:0rem;
+    --card-controls-pointer:auto;
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .cardTitle,.cardAdd { transition:opacity 150ms ease, translate 150ms ease; }
+}
 .section { display:grid; gap:var(--cds-spacing-04,.75rem); }
 .canvas { position:relative; isolation:isolate; }
 .photoActions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
