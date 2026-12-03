@@ -6,21 +6,7 @@ import { CookiePreferencesLink } from '@/components/consent/CookieConsent'
 import LogoJBU from '@/components/jbu/LogoJBU'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import {
-  ArrowRight,
-  Close,
-  Information,
-  Image as ImageIcon,
-  Login,
-  Logout,
-  Menu,
-  Moon,
-  Grid,
-  Sun,
-  User,
-  Favorite,
-  ShoppingCart,
-} from '@carbon/icons-react'
+import { ArrowRight } from '@carbon/icons-react'
 import SeriesSections from '@/components/home/SeriesSections'
 import HeroCarousel from '@/components/home/HeroCarousel'
 import HomeAuctions from '@/components/auction/HomeAuctions'
@@ -31,7 +17,6 @@ import { useAppTheme } from '@/components/AppThemeProvider'
 import { supabase } from '@/lib/supabaseClient'
 import { useI18n, useLocalized } from '@/components/I18nProvider'
 import CollectorGalleryInvitation from '@/components/collector-gallery/CollectorGalleryInvitation'
-import { publicCollectionNavigation } from '@/lib/publicNavigation'
 import LanguageToggle from '@/components/LanguageToggle'
 import MarketSelector from '@/components/market/MarketSelector'
 import CurrencyToggle from '@/components/CurrencyToggle'
@@ -41,12 +26,10 @@ import CurrencyToggle from '@/components/CurrencyToggle'
  * @param {{ heroSlides: any[], artworks: any[], sections?: any[], siteSettings?: object|null }} props
  */
 export default function LandingClient({ heroSlides = [], artworks, sections = [], siteSettings = null }) {
-  const { dark, toggleTheme } = useAppTheme()
+  const { dark } = useAppTheme()
   const [session, setSession] = useState(null)
   const [isAdmin, setIsAdmin] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { t } = useI18n()
-  const collectorGalleryNav = publicCollectionNavigation(t).find(item => item.key === 'collectors')
   const L = useLocalized()
 
   useEffect(() => {
@@ -73,11 +56,6 @@ export default function LandingClient({ heroSlides = [], artworks, sections = []
     }
   }, [])
 
-  const accountName =
-    session?.user?.user_metadata?.full_name ||
-    session?.user?.email?.split('@')[0] ||
-    ''
-
   async function handleSignOut() {
     await supabase.auth.signOut()
     setSession(null)
@@ -85,89 +63,6 @@ export default function LandingClient({ heroSlides = [], artworks, sections = []
 
   return (
     <div className={`${styles.page} ${jbu.page} ${dark ? `${styles.dark} ${jbu.dark}` : ''}`}>
-      <header className={styles.nav}>
-        <Link href="/" className={styles.brand} aria-label={t('JBU, inicio', 'JBU, home')}>
-          <LogoJBU variant="current" size={22} decorative className={styles.logo} />
-        </Link>
-        <nav className={styles.navLinks} aria-label={t('Navegación principal', 'Main navigation')}>
-          <Link href="/catalog" className={`${styles.navIcon} ${styles.navSecondary}`} aria-label={t('Catálogo', 'Catalog')} title={t('Catálogo', 'Catalog')}><Grid size={20} /></Link>
-          <Link href="/como-funciona" className={`${styles.navIcon} ${styles.navSecondary}`} aria-label={t('Cómo funciona', 'How it works')} title={t('Cómo funciona', 'How it works')}><Information size={20} /></Link>
-          <Link href={collectorGalleryNav.href} className={`${styles.navIcon} ${styles.navSecondary}`} aria-label={collectorGalleryNav.label} title={collectorGalleryNav.label}><ImageIcon size={20} /></Link>
-          <Link href="/collection" className={`${styles.navIcon} ${styles.navSecondary}`} aria-label={t('Guardados', 'Saved')} title={t('Guardados', 'Saved')}><Favorite size={20} /></Link>
-          <Link href="/cart" className={styles.navIcon} aria-label={t('Carrito', 'Cart')} title={t('Carrito', 'Cart')}><ShoppingCart size={20} /></Link>
-          {session ? (
-            <>
-              <Link href="/profile" className={styles.navIcon} aria-label={accountName ? `${t('Mi cuenta', 'My account')} · ${accountName}` : t('Mi cuenta', 'My account')} title={t('Mi cuenta', 'My account')}><User size={20} /></Link>
-              <button type="button" onClick={handleSignOut} className={`${styles.navButton} ${styles.navIcon}`} aria-label={t('Salir', 'Sign out')} title={t('Salir', 'Sign out')}><Logout size={20} /></button>
-            </>
-          ) : (
-            <Link href="/login" className={styles.navIcon} aria-label={t('Entrar', 'Sign in')} title={t('Entrar', 'Sign in')}><User size={20} /></Link>
-          )}
-          <button type="button" onClick={toggleTheme} className={`${styles.navButton} ${styles.navIcon} ${styles.themeToggle}`} aria-label={dark ? t('Modo claro', 'Light mode') : t('Modo oscuro', 'Dark mode')} title={dark ? t('Modo claro', 'Light mode') : t('Modo oscuro', 'Dark mode')}>
-            {dark ? <Sun size={20} /> : <Moon size={20} />}
-          </button>
-          <MarketSelector />{isAdmin && <><LanguageToggle /><CurrencyToggle /></>}
-        </nav>
-        <Link href="/cart" className={styles.mobileCart} aria-label={t('Carrito', 'Cart')} title={t('Carrito', 'Cart')}><ShoppingCart size={20} /></Link>
-        <button type="button" onClick={toggleTheme} className={styles.mobileThemeToggle}
-          aria-label={dark ? t('Cambiar a modo claro', 'Switch to light mode') : t('Cambiar a modo oscuro', 'Switch to dark mode')}
-          title={dark ? t('Modo claro', 'Light mode') : t('Modo oscuro', 'Dark mode')}>
-          {dark ? <Sun size={20} /> : <Moon size={20} />}
-        </button>
-        <button
-          type="button"
-          className={styles.mobileMenuButton}
-          aria-label={mobileMenuOpen ? t('Cerrar menú', 'Close menu') : t('Abrir menú', 'Open menu')}
-          aria-expanded={mobileMenuOpen}
-          aria-controls="landing-mobile-menu"
-          onClick={() => setMobileMenuOpen((open) => !open)}
-        >
-          {mobileMenuOpen ? <Close size={20} /> : <Menu size={20} />}
-        </button>
-        <nav
-          id="landing-mobile-menu"
-          className={`${styles.mobileMenu} ${mobileMenuOpen ? styles.mobileMenuOpen : ''}`}
-          aria-label={t('Navegación móvil', 'Mobile navigation')}
-        >
-          <Link href="/catalog" onClick={() => setMobileMenuOpen(false)}>
-            <Grid size={20} />
-            <span>{t('Catálogo', 'Catalog')}</span>
-          </Link>
-          <Link href="/como-funciona" onClick={() => setMobileMenuOpen(false)}>
-            <Information size={20} />
-            <span>{t('Cómo funciona', 'How it works')}</span>
-          </Link>
-          {session ? (
-            <>
-              <Link href="/profile" onClick={() => setMobileMenuOpen(false)}>
-                <User size={20} />
-                <span>{t('Mi cuenta', 'My account')}</span>
-              </Link>
-              <button type="button" onClick={() => { setMobileMenuOpen(false); handleSignOut() }}>
-                <Logout size={20} />
-                <span>{t('Salir', 'Sign out')}</span>
-              </button>
-            </>
-          ) : (
-            <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
-              <Login size={20} />
-              <span>{t('Entrar', 'Sign in')}</span>
-            </Link>
-          )}
-          <Link href={collectorGalleryNav.href} onClick={() => setMobileMenuOpen(false)}>
-            <ImageIcon size={20} aria-hidden />
-            <span>{collectorGalleryNav.label}</span>
-          </Link>
-          <Link href="/collection" onClick={() => setMobileMenuOpen(false)}>
-            <Favorite size={20} />
-            <span>{t('Guardados', 'Saved')}</span>
-          </Link>
-          <div className={styles.mobileLanguage}>
-            <MarketSelector />{isAdmin && <><LanguageToggle /><CurrencyToggle /></>}
-          </div>
-        </nav>
-      </header>
-
       {heroSlides.length > 0 && <HeroCarousel slides={heroSlides} />}
 
       <HomeAuctions />

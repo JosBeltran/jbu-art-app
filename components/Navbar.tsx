@@ -2,8 +2,11 @@
 
 import NotificationBell from '@/components/notifications/NotificationBell'
 import LogoJBU from '@/components/jbu/LogoJBU'
-import { useState, useEffect, useCallback } from 'react'
+import { Suspense, useState, useEffect, useCallback } from 'react'
 import { usePathname } from 'next/navigation'
+import Link from 'next/link'
+import CatalogHeaderSearch from '@/components/nav/CatalogHeaderSearch'
+import styles from '@/components/nav/StorefrontHeader.module.css'
 
 import { supabase } from '@/lib/supabaseClient'
 import { useCart } from '@/context/CartContext'
@@ -45,7 +48,7 @@ import {
 
 const HGA: any = HeaderGlobalAction
 
-export default function Navbar() {
+export default function Navbar({ storefront = false } = {}) {
   const [user, setUser] = useState<any>(null)
   const [profile, setProfile] = useState<any>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -259,7 +262,7 @@ export default function Navbar() {
 
   return (
     <>
-      <div className="fixed left-0 z-50 w-full jbu-announcement-navbar">
+      <div className={storefront ? styles.storefront : "fixed left-0 z-50 w-full jbu-announcement-navbar"}>
 
         {/* ===================================================
             PRIMARY CARBON HEADER
@@ -299,7 +302,9 @@ export default function Navbar() {
               DESKTOP NAVIGATION
               ================================================= */}
 
-          <HeaderNavigation
+          {storefront ? <div className={styles.searchSlot}>
+            <Suspense><CatalogHeaderSearch /></Suspense>
+          </div> : <HeaderNavigation
             aria-label={t('Navegación principal', 'Main navigation')}
             className="hidden lg:flex"
           >
@@ -314,7 +319,7 @@ export default function Navbar() {
                 {item.label}
               </HeaderMenuItem>
             ))}
-          </HeaderNavigation>
+          </HeaderNavigation>}
 
           {/* =================================================
               GLOBAL ACTIONS
@@ -429,6 +434,13 @@ export default function Navbar() {
             </div>
           </HeaderGlobalBar>
         </Header>
+        {storefront && <nav className={styles.links} aria-label={t('Navegación principal', 'Main navigation')}>
+          {publicNavigation.map(item => (
+            <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+              {item.label}
+            </Link>
+          ))}
+        </nav>}
 
         {/* ===================================================
             MOBILE PUBLIC NAVIGATION
