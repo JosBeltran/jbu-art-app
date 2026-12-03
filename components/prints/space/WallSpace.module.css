@@ -315,3 +315,12 @@
 @media (max-width:24rem) {
   .panelTabs :global(.cds--btn) { padding-inline:.5rem; }
 }
+
+.workArea .photoActions { margin-block:.35rem; flex-shrink:0; }
+.stage[data-calibrated='false'] {
+  inline-size:min(100%,calc(62cqh * var(--scene-ratio)));
+}
+@media (max-width:48rem) {
+  .workArea .photoActions { gap:.25rem; }
+  .workArea .photoActions :global(.cds--btn) { padding-inline:.5rem; }
+}
