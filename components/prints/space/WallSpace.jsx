@@ -124,7 +124,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
   })
   const [activeInstanceId,setActiveInstanceId]=useState('piece-'+(restored?.activeIndex || 0))
   const [saveName,setSaveName]=useState(savedSpace?.saved.name || '')
-  const [saveOpen,setSaveOpen]=useState(false)
+  const [closeOpen,setCloseOpen]=useState(false)
+  const closeHeadingRef=useRef(null)
   const [saveStatus,setSaveStatus]=useState('')
   const [space,setSpace]=useState(null)
   const [relatedError,setRelatedError]=useState(false)
@@ -144,8 +145,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
   const rangeStart=useRef(null)
   const placing=Boolean(candidate)
   useEffect(()=>{
-    if(placing)cancelPlacementRef.current?.focus()
-  },[placing])
+    if(closeOpen)closeHeadingRef.current?.focus()
+    else if(placing)cancelPlacementRef.current?.focus()
+  },[closeOpen,placing])
   const [drag,setDrag]=useState(null)
   const [previousPositions,setPreviousPositions]=useState(null)
   const [expandedWall,setExpandedWall]=useState(false)
@@ -373,19 +375,23 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
     setPanel('prints')
   }
 
-  function requestClose() {
-    if(candidate) {
-      cancelPreview()
-      return false
-    }
-    if(saving.current)return false
-    if(compositionSnapshot!==savedSnapshot.current && !window.confirm(t(
-      'Tienes cambios sin guardar. ¿Quieres cerrar y descartarlos?',
-      'You have unsaved changes. Close and discard them?')))return false
-    onClose()
+  function continueEditing() {
+    setCloseOpen(false)
+    setSaveStatus('')
   }
 
-
+  function requestClose() {
+    if(saving.current)return false
+    if(closeOpen) {
+      continueEditing()
+      return false
+    }
+    if((!savedSpace && wallItems.length) || compositionSnapshot!==savedSnapshot.current) {
+      setCloseOpen(true)
+      return false
+    }
+    onClose()
+  }
 
   function updateActive(row) {
     if(row.instanceId===active?.instanceId && (row.variant?.id!==active.variant?.id || row.artworkId!==active.artworkId))clearOutcome(row.instanceId)
@@ -569,7 +575,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
       }
       await saveSpace(draft)
       savedSnapshot.current=compositionSnapshot
-      setSaveStatus('saved')
+      onClose()
     } catch {setSaveStatus('error')}
     finally {saving.current=false}
   }
@@ -615,14 +621,42 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
     {(widthCm!=='' || heightCm!=='') && !photoPlacement && <InlineNotification kind="warning" lowContrast hideCloseButton
       title={t('Revisa las medidas del muro.','Check the wall dimensions.')} />}
   </div>
-  return <ComposedModal open size="lg" className={styles.modal} data-placement={Boolean(candidate)} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
+  return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
     <ModalBody className={styles.body}>
       <div ref={xrOverlay} style={ar==='running'?{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',background:'var(--cds-layer)',padding:'1rem'}:{display:'none'}}>
         <p role="status">{arStep==='placed'?t('Composición colocada','Arrangement placed'):arStep==='wall'?t('Toca para colocar las piezas','Tap to place the pieces'):t('Apunta a una pared vertical y mueve la cámara despacio','Aim at a vertical wall and move the camera slowly')}</p>
         <Button size="sm" onClick={()=>void xr.current?.end().catch(()=>{})}>{t('Salir de AR','Exit AR')}</Button>
       </div>
-      <div className={styles.workspace} data-panel={candidate ? '' : panel} data-expanded={expandedWall}>
+      {closeOpen && <form onSubmit={persistSpace} className={styles.closePrompt} aria-labelledby={control+'-close-heading'}>
+        <h2 id={control+'-close-heading'} tabIndex={-1} ref={closeHeadingRef}>
+          {wallItems.length ? t('¿Guardar esta curaduría?','Save this arrangement?') : t('¿Cerrar la curaduría?','Close this arrangement?')}
+        </h2>
+        <p>{wallItems.length
+          ? t('Guárdala en tu perfil para retomarla después.','Save it to your profile to continue later.')
+          : t('Los cambios se perderán al cerrar.','Your changes will be lost when you close.')}</p>
+        {wallItems.length>0 && <>
+          <TextInput id={control+'-space-name'} labelText={t('Nombre del espacio','Space name')}
+            placeholder={t('Ej. Sala o Habitación 204','E.g. Living room or Room 204')} value={saveName}
+            required maxLength={100} disabled={saveStatus==='saving'}
+            onChange={event=>{setSaveName(event.target.value);setSaveStatus('')}} />
+          {photo && <p>{t('La foto y la calibración se guardarán de forma privada en tu perfil.','The photo and calibration will be saved privately in your profile.')}</p>}
+        </>}
+        {saveStatus==='error' && <InlineNotification kind="error" lowContrast hideCloseButton
+          title={t('No se pudo guardar el espacio.','The space could not be saved.')} />}
+        <div className={styles.actions}>
+          {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||!saveName.trim()}>
+            {saveStatus==='saving' ? t('Guardando…','Saving…') : t('Guardar y cerrar','Save and close')}
+          </Button>}
+          <Button type="button" size="sm" kind="secondary" disabled={saveStatus==='saving'} onClick={onClose}>
+            {t('Cerrar sin guardar','Close without saving')}
+          </Button>
+          <Button type="button" size="sm" kind="ghost" disabled={saveStatus==='saving'} onClick={continueEditing}>
+            {t('Seguir editando','Keep editing')}
+          </Button>
+        </div>
+      </form>}
+      <div className={styles.workspace} hidden={closeOpen} data-panel={candidate ? '' : panel} data-expanded={expandedWall}>
       <div className={styles.workArea}>
       <div className={styles.sceneTabs}>
       <Tabs selectedIndex={views.findIndex(([id])=>id===mode)}
@@ -696,6 +730,14 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
         onClick={()=>{setExpandedWall(false);setActiveInstanceId(result.find(item=>item.reason).row.instanceId);setPanel('piece')}}>
         {t('Hay piezas fuera del área. Ver opciones','Pieces are outside the area. See options')}
       </button>}
+      {candidate && <div className={styles.toolbar}>
+        <span role="status">{name(candidate.row)}</span>
+        <Button ref={cancelPlacementRef} kind="ghost" size="sm" onClick={cancelPreview}>{t('Cancelar','Cancel')}</Button>
+        <Button size="sm" disabled={!candidateProjection || wallItems.length>=maxWallItems}
+          onClick={()=>{insert(candidate.row,false,candidateCenter);setCandidate(null);setPanel('piece')}}>
+          {t('Añadir aquí','Add here')}
+        </Button>
+      </div>}
       {!candidate && <div className={styles.toolbar}>
         {!expandedWall && <>
           {(mode==='room' || (mode==='photo' && photo)) && <Button kind="ghost" size="sm" aria-expanded={panel==='scene'}
@@ -723,6 +765,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
         </Button>
         <Button kind="ghost" size="sm" aria-pressed={panel==='prints'} onClick={()=>setPanel('prints')}>
           {t('Añadir prints','Add prints')}
+        </Button>
+        <Button kind="ghost" size="sm" aria-pressed={panel==='summary'} onClick={()=>setPanel('summary')}>
+          {t('Selección','Selection')}
         </Button>
       </nav>
       {panel==='piece' && !active && <p>{t('Añade un print para configurar tu composición.','Add a print to configure your arrangement.')}</p>}
@@ -853,50 +898,16 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
       {cartStatus==='error' && <InlineNotification lowContrast kind="error" hideCloseButton
         title={t('No se pudo abrir el pago de la selección.','Checkout could not be opened for this selection.')}
         subtitle={t('Revisa la disponibilidad, el destino y la moneda del carrito.','Check availability, delivery country and cart currency.')} />}
-      {saveOpen && panel==='save' && <form id={control+'-save-space'} onSubmit={persistSpace} className={styles.section}>
-        <TextInput id={control+'-space-name'} labelText={t('Nombre del espacio','Space name')}
-          placeholder={t('Ej. Sala o Habitación 204','E.g. Living room or Room 204')} value={saveName}
-          required maxLength={100} onChange={event=>{setSaveName(event.target.value);setSaveStatus('')}} />
-        {photo && <p>{t('La foto y la calibración se guardarán de forma privada en tu perfil.','The photo and calibration will be saved privately in your profile.')}</p>}
-        <Button type="submit" size="sm" disabled={saveStatus==='saving'||!saveName.trim()||!wallItems.length}>
-          {t('Guardar en mi perfil','Save to my profile')}
-        </Button>
-        {saveStatus==='saved' && <p role="status">{t('Espacio guardado en Mis curadurías.','Space saved in My curated spaces.')}</p>}
-        {saveStatus==='error' && <InlineNotification kind="error" lowContrast hideCloseButton
-          title={t('No se pudo guardar el espacio.','The space could not be saved.')} />}
-      </form>}
       </div>}
       </div>
     </ModalBody>
-    {candidate ? <ModalFooter className={styles.footer}>
-      <div className={styles.footerTotal}><span role="status">{name(candidate.row)}</span></div>
-      <div className={styles.footerActions}>
-        <Button ref={cancelPlacementRef} kind="secondary" onClick={cancelPreview}>{t('Cancelar','Cancel')}</Button>
-        <Button disabled={!candidateProjection || wallItems.length>=maxWallItems}
-          onClick={()=>{insert(candidate.row,false,candidateCenter);setCandidate(null);setPanel('piece')}}>
-          {t('Añadir aquí','Add here')}
-        </Button>
-      </div>
-    </ModalFooter> : <ModalFooter className={styles.footer}>
-      <div className={styles.footerTotal} aria-live="polite" aria-atomic="true">
-        <button type="button" className={styles.textAction} aria-expanded={panel==='summary'}
-          onClick={()=>{setExpandedWall(false);setPanel(panel==='summary' ? 'piece' : 'summary')}}>
-          {t('Ver selección','View selection')} · {wallItems.length}
-        </button>
-        <strong>{catalogMoney(total,chargeCurrency,locale)}</strong>
-      </div>
-      <div className={styles.footerActions}>
-        <Button kind="secondary" disabled={!wallItems.length} aria-expanded={saveOpen && panel==='save'} aria-controls={saveOpen && panel==='save' ? control+'-save-space' : undefined}
-          onClick={()=>{
-            const open=panel!=='save' || !saveOpen
-            setExpandedWall(false);setSaveOpen(open);setPanel(open ? 'save' : 'piece')
-            if(open)requestAnimationFrame(()=>document.getElementById(control+'-space-name')?.focus())
-          }}>{t('Guardar espacio','Save space')}</Button>
-        <Button disabled={(!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
-          {purchasable.length ? t('Comprar selección','Buy selection')
-            : t('Enviar solicitudes','Submit requests')}
-        </Button>
-      </div>
+    {!closeOpen && <ModalFooter className={styles.footer}>
+      <strong className={styles.footerPrice} aria-live="polite" aria-atomic="true">
+        {catalogMoney(total,chargeCurrency,locale)}
+      </strong>
+      <Button disabled={(!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
+        {purchasable.length || !requests.length ? t('Comprar','Buy') : t('Enviar solicitudes','Submit requests')}
+      </Button>
     </ModalFooter>}
   </ComposedModal>
 }
