@@ -18,6 +18,7 @@ export default function PublicBottomNav() {
     { key: 'home', label: t('Inicio', 'Home'), icon: Home, href: '/', active: pathname === '/' || pathname === '/landing' },
     ...publicCollectionNavigation(t, { catalogOnly: usesCatalogHeader(pathname) }).map(item => ({
       ...item,
+      showPending: item.key === 'catalog' || item.key === 'prints',
       ...(item.key === 'collectors' ? { label: t('Galería', 'Gallery'), ariaLabel: item.label } : {}),
       icon: { catalog: Grid, prints: Printer, collectors: ImageIcon, about: Information }[item.key],
       active: pathname.startsWith(item.href) || (item.key === 'catalog' && pathname.startsWith('/artwork')),

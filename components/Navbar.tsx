@@ -6,6 +6,7 @@ import { Suspense, useState, useEffect, useCallback } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import CatalogHeaderSearch from '@/components/nav/CatalogHeaderSearch'
+import CatalogNavigationProgress from '@/components/nav/CatalogNavigationProgress'
 import styles from '@/components/nav/StorefrontHeader.module.css'
 
 import { supabase } from '@/lib/supabaseClient'
@@ -439,8 +440,9 @@ export default function Navbar({ storefront = false } = {}) {
         </Header>
         {storefront && <nav className={styles.links} aria-label={t('Navegación principal', 'Main navigation')}>
           {publicNavigation.map(item => (
-            <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+            <Link key={item.href} href={item.href} aria-label={item.label} aria-current={isActive(item.href) ? 'page' : undefined}>
               {item.label}
+              {(item.key === 'catalog' || item.key === 'prints') && <CatalogNavigationProgress />}
             </Link>
           ))}
         </nav>}

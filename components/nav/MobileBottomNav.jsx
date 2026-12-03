@@ -1,17 +1,19 @@
 'use client'
 
+import Link from 'next/link'
+import CatalogNavigationProgress from './CatalogNavigationProgress'
 import styles from './MobileBottomNav.module.css'
 
 /**
  * Barra inferior móvil compartida (público, coleccionista y admin).
  * Solo se muestra por debajo de 48rem; escritorio y tablet no cambian.
  *
- * @param {{ ariaLabel: string, items: Array<{ key: string, label: string, icon: any, href?: string, onClick?: () => void, active?: boolean, badge?: number, ariaLabel?: string, expanded?: boolean }> }} props
+ * @param {{ ariaLabel: string, items: Array<{ key: string, label: string, icon: any, href?: string, onClick?: () => void, active?: boolean, badge?: number, ariaLabel?: string, expanded?: boolean, showPending?: boolean }> }} props
  */
 export default function MobileBottomNav({ ariaLabel, items }) {
   return (
     <nav className={styles.bar} aria-label={ariaLabel} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map(({ key, label, icon: Icon, href, onClick, active, badge, ariaLabel: itemLabel, expanded }) => {
+      {items.map(({ key, label, icon: Icon, href, onClick, active, badge, ariaLabel: itemLabel, expanded, showPending }) => {
         const content = (
           <>
             <span className={styles.iconWrap}>
@@ -22,10 +24,12 @@ export default function MobileBottomNav({ ariaLabel, items }) {
           </>
         )
         if (href) {
+          const NavLink = showPending ? Link : 'a'
           return (
-            <a key={key} href={href} className={styles.item} aria-current={active ? 'page' : undefined} aria-label={itemLabel}>
+            <NavLink key={key} href={href} className={styles.item} aria-current={active ? 'page' : undefined} aria-label={itemLabel || (showPending ? label : undefined)}>
               {content}
-            </a>
+              {showPending && <CatalogNavigationProgress mobile />}
+            </NavLink>
           )
         }
         return (
