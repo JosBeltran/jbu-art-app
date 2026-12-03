@@ -943,14 +943,18 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
         <div className={styles.related}>{[...(initial.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
           <article key={row.artworkId} className={styles.card}>
-            <OptimizedImg src={row.image} alt="" variant="thumbnail" /><strong>{name(row)}</strong>
-            <div className={styles.actions}>
-              <Button kind="ghost" size="sm" hasIconOnly renderIcon={ArrowsHorizontal} tooltipPosition="top"
-                iconDescription={t('Reemplazar pieza activa','Replace active piece')}
-                disabled={!active} onClick={()=>{insert(row,true);setPanel('piece')}} />
-              <Button kind="tertiary" size="sm" hasIconOnly renderIcon={Add} tooltipPosition="top"
-                iconDescription={t('Agregar al muro','Add to wall')}
-                disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)} />
+            <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 85vw, 24rem"
+              className={styles.cardImage} />
+            <div className={styles.cardOverlay}>
+              <strong>{name(row)}</strong>
+              <div className={styles.actions}>
+                <Button kind="ghost" size="md" hasIconOnly renderIcon={ArrowsHorizontal} tooltipPosition="top"
+                  iconDescription={t('Reemplazar pieza activa','Replace active piece')}
+                  disabled={!active} onClick={()=>{insert(row,true);setPanel('piece')}} />
+                <Button kind="tertiary" size="md" hasIconOnly renderIcon={Add} tooltipPosition="top"
+                  iconDescription={t('Agregar al muro','Add to wall')}
+                  disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)} />
+              </div>
             </div>
           </article>)}</div>
         {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
