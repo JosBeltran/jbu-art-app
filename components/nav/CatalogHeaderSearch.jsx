@@ -37,7 +37,7 @@ function SearchForm({ pathname, params, initialCatalog, initialQuery }) {
     router.push(catalog + (next.size ? '?' + next : ''))
   }
 
-  return <form className={styles.searchForm} role="search" aria-label={label} onSubmit={search}>
+  return <form className={styles.searchForm} onSubmit={search}>
     <Search id={id} size="sm" labelText={label} placeholder={placeholder} value={query}
       onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')} />
     <Select id={id + '-catalog'} size="sm" hideLabel labelText={t('Buscar en', 'Search in')}
