@@ -324,3 +324,9 @@
   .workArea .photoActions { gap:.25rem; }
   .workArea .photoActions :global(.cds--btn) { padding-inline:.5rem; }
 }
+
+.scaleNote { color:var(--cds-text-secondary); font-size:.875rem; }
+.scaleNote strong { color:var(--cds-text-primary); }
+@media (prefers-reduced-motion:no-preference) {
+  .stage[data-calibrated='false'] .layer { transition:transform 120ms ease-out; }
+}
