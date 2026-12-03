@@ -12,7 +12,7 @@ import CompositionSummary from './CompositionSummary'
 import {Button,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
-import {Copy,Image,Receipt,SettingsAdjust,TrashCan,Undo} from '@carbon/icons-react'
+import {Add,ArrowsHorizontal,Copy,Image,Receipt,SettingsAdjust,TrashCan,Undo} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
@@ -933,8 +933,12 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           <article key={row.artworkId} className={styles.card}>
             <OptimizedImg src={row.image} alt="" variant="thumbnail" /><strong>{name(row)}</strong>
             <div className={styles.actions}>
-              <Button kind="ghost" size="sm" disabled={!active} onClick={()=>{insert(row,true);setPanel('piece')}}>{t('Reemplazar actual','Replace current')}</Button>
-              <Button kind="tertiary" size="sm" disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)}>{t('Agregar al muro','Add to wall')}</Button>
+              <Button kind="ghost" size="sm" hasIconOnly renderIcon={ArrowsHorizontal} tooltipPosition="top"
+                iconDescription={t('Reemplazar pieza activa','Replace active piece')}
+                disabled={!active} onClick={()=>{insert(row,true);setPanel('piece')}} />
+              <Button kind="tertiary" size="sm" hasIconOnly renderIcon={Add} tooltipPosition="top"
+                iconDescription={t('Agregar al muro','Add to wall')}
+                disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)} />
             </div>
           </article>)}</div>
         {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
