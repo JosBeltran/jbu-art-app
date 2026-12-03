@@ -690,26 +690,33 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           : t('Deshacer movimiento','Undo move')} onClick={undoPositions} />}
   </>
   const calibrationControls=photo && <div className={styles.section}>
-    <p>{t('Arrastra las esquinas para marcar el muro. Ingresa el ancho o el alto real y calcularemos la otra medida.',
-      'Drag the corners to mark the wall. Enter the actual width or height to calculate the other measurement.')}</p>
+    <p>{t('Ajusta las esquinas a tu zona de referencia. Ingresa solo el ancho o el alto real del área marcada en cm. Calcularemos la otra medida según la proporción del área y ajustaremos la escala de los prints.',
+      'Adjust the corners to your reference area. Enter only the actual width or height of the marked area in cm. We’ll calculate the other measurement from the area’s proportions and scale the prints accordingly.')}</p>
     {displayPhotoPlacement && <p className={styles.scaleNote}>
-      <strong>{photoPlacement ? t('Escala por confirmar','Scale to confirm') : t('Escala estimada','Estimated scale')}</strong>
+      <strong>{photoPlacement ? t('Escala calibrada','Calibrated scale') : t('Escala estimada','Estimated scale')}</strong>
       {' · '}{[displayPhotoPlacement.widthCm,displayPhotoPlacement.heightCm]
         .map(value=>new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value)).join(' × ')} cm
     </p>}
     <div className={styles.fields}>
       <TextInput id={control+'-w'} labelText={t('Ancho medido (cm)','Measured width (cm)')} type="number"
+        placeholder={t('Se calcula si ingresas el alto','Calculated if you enter the height')}
         min={10} max={5000} step="any" value={widthCm} onChange={event=>{setCalibrating(true);setMeasurement({axis:'width',value:event.target.value})}} />
       <TextInput id={control+'-h'} labelText={t('Alto medido (cm)','Measured height (cm)')} type="number"
+        placeholder={t('Se calcula si ingresas el ancho','Calculated if you enter the width')}
         min={10} max={5000} step="any" value={heightCm} onChange={event=>{setCalibrating(true);setMeasurement({axis:'height',value:event.target.value})}} />
     </div>
     <div className={styles.actions}>
       <Button kind="ghost" size="sm" onClick={()=>setRectangle(defaultRectangle)}>{t('Restablecer área','Reset area')}</Button>
       <Button kind="ghost" size="sm" onClick={()=>setRectangle(fullPhoto)}>{t('Usar foto completa de frente','Use the full front-facing photo')}</Button>
-      <Button size="sm" disabled={!wall} onClick={()=>{setEstimatedWidth(photoPlacement.widthCm);setCalibrating(false)}}>{t('Listo','Done')}</Button>
+      <Button size="sm" disabled={!wall} aria-describedby={!wall ? control+'-scale-hint' : undefined}
+        onClick={()=>{setEstimatedWidth(photoPlacement.widthCm);setCalibrating(false)}}>{t('Listo','Done')}</Button>
+      {!wall && <span className={styles.scaleNote} id={control+'-scale-hint'}>
+        {t('Ingresa un ancho o alto válido en cm para calibrar la escala de los prints.',
+          'Enter a valid width or height in cm to calibrate the scale of the prints.')}
+      </span>}
     </div>
     {(widthCm!=='' || heightCm!=='') && !photoPlacement && <InlineNotification kind="warning" lowContrast hideCloseButton
-      title={t('Revisa las medidas del muro.','Check the wall dimensions.')} />}
+      title={t('Revisa las medidas del área marcada.','Check the dimensions of the marked area.')} />}
   </div>
   return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
@@ -824,7 +831,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         <p className={styles.scaleNote}>{t('Escala estimada del ambiente','Estimated room scale')}</p>}
       {!candidate && !selectionOpen && !camera && preparingPhoto && photo &&
         <div className={styles.calibrationForm}>{calibrationControls}</div>}
-      {!candidate && !selectionOpen && !camera && preparingPhoto &&
+      {!candidate && !selectionOpen && !camera && preparingPhoto && photoPlacement &&
         visibleResult.some(item=>item.projection?.fits===false) && <p role="status">
           {t('La pieza rebasa el área marcada.','A piece extends beyond the marked area.')}
         </p>}
