@@ -11,27 +11,20 @@
 .related { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:var(--cds-spacing-04,.75rem); }
 .card {
   display:grid;
-  isolation:isolate;
+  gap:.375rem;
   min-inline-size:0;
+  padding:.5rem;
   background:var(--cds-layer);
 }
-.cardImage,.cardOverlay { grid-area:1 / 1; }
-.cardImage { inline-size:100%; block-size:clamp(11rem, 18vw, 15rem); object-fit:contain; }
-.cardOverlay {
-  z-index:1;
-  align-self:end;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  flex-wrap:wrap;
-  gap:.375rem .75rem;
-  padding:.5rem .625rem;
-  background:var(--cds-layer);
-  border-block-start:1px solid var(--cds-border-subtle);
-  color:var(--cds-text-primary);
+.cardTitle { font-size:1rem; overflow-wrap:anywhere; color:var(--cds-text-primary); }
+.cardMedia {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:end;
+  gap:.375rem;
 }
-.cardOverlay strong { flex:1 1 8rem; min-inline-size:0; font-size:1rem; overflow-wrap:anywhere; }
-.cardOverlay .actions { margin-inline-start:auto; }
+.cardImage { grid-column:2; grid-row:1; inline-size:100%; block-size:clamp(11rem, 18vw, 15rem); object-fit:contain; }
+.cardAdd { grid-column:1; grid-row:1; }
 .section { display:grid; gap:var(--cds-spacing-04,.75rem); }
 .canvas { position:relative; isolation:isolate; }
 .photoActions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }

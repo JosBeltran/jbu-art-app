@@ -12,7 +12,7 @@ import CompositionSummary from './CompositionSummary'
 import {Button,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
-import {Add,AlignHorizontalCenter,ArrowLeft,ArrowsHorizontal,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,Receipt,Ruler,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
+import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,Receipt,Ruler,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
@@ -418,11 +418,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     })
     setCartStatus('')
   }
-  function insert(row,replace,position) {
+  function insert(row,position) {
     if(mode==='room' && chosen)setPinnedScene(chosen)
-    if(replace&&active) {
-      updateActive({...row,instanceId:active.instanceId,center:active.center});return
-    }
     if(wallItems.length>=maxWallItems)return
     const instanceId=`piece-${serial.current++}`
     const center=position || insertionPosition(row.geometry)
@@ -663,7 +660,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     <Button ref={cancelPlacementRef} kind="ghost" size="sm" hasIconOnly renderIcon={Close}
       iconDescription={t('Cancelar','Cancel')} onClick={cancelPreview} />
     <Button size="sm" disabled={!candidateProjection || wallItems.length>=maxWallItems}
-      onClick={()=>{insert(candidate.row,false,candidateCenter);setCandidate(null);setPanel('piece')}}>
+      onClick={()=>{insert(candidate.row,candidateCenter);setCandidate(null);setPanel('piece')}}>
       {t('Listo','Done')}
     </Button>
   </>
@@ -856,7 +853,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             {wallItems.map((row,index)=><SelectItem key={row.instanceId} value={row.instanceId} text={(index+1)+'. '+name(row)} />)}
           </Select>
           {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy}
-            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active,false)} />}
+            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
           <Button kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan}
             iconDescription={t('Quitar pieza','Remove piece')} onClick={discard} />
           {target && wallItems.some(row=>row.variant && row.instanceId!==active.instanceId) &&
@@ -943,18 +940,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
         <div className={styles.related}>{[...(initial.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
           <article key={row.artworkId} className={styles.card}>
-            <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 85vw, 24rem"
-              className={styles.cardImage} />
-            <div className={styles.cardOverlay}>
-              <strong>{name(row)}</strong>
-              <div className={styles.actions}>
-                <Button kind="ghost" size="md" hasIconOnly renderIcon={ArrowsHorizontal} tooltipPosition="top"
-                  iconDescription={t('Reemplazar pieza activa','Replace active piece')}
-                  disabled={!active} onClick={()=>{insert(row,true);setPanel('piece')}} />
-                <Button kind="tertiary" size="md" hasIconOnly renderIcon={Add} tooltipPosition="top"
-                  iconDescription={t('Agregar al muro','Add to wall')}
-                  disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)} />
-              </div>
+            <strong className={styles.cardTitle}>{name(row)}</strong>
+            <div className={styles.cardMedia}>
+              <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 80vw, 15rem"
+                className={styles.cardImage} />
+              <Button className={styles.cardAdd} kind="tertiary" size="md" hasIconOnly renderIcon={Add}
+                tooltipPosition="top" iconDescription={t('Agregar al muro','Add to wall')}
+                disabled={wallItems.length>=maxWallItems} onClick={()=>previewPrint(row)} />
             </div>
           </article>)}</div>
         {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
