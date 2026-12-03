@@ -17,7 +17,7 @@ import { useI18n } from '@/components/I18nProvider'
 import LanguageToggle from '@/components/LanguageToggle'
 import MarketSelector from '@/components/market/MarketSelector'
 import CurrencyToggle from '@/components/CurrencyToggle'
-import { publicCollectionNavigation } from '@/lib/publicNavigation'
+import { publicCollectionNavigation, usesCatalogHeader } from '@/lib/publicNavigation'
 
 
 import {
@@ -59,7 +59,7 @@ export default function Navbar({ storefront = false } = {}) {
   const { dark, toggleTheme } = useAppTheme()
   const { t } = useI18n()
   const pathname = usePathname()
-  const isHome = pathname === '/'
+  const catalogHeader = usesCatalogHeader(pathname)
 
   const itemCount = cart.reduce(
     (acc: number, item: any) => acc + (item.quantity || 1),
@@ -222,7 +222,7 @@ export default function Navbar({ storefront = false } = {}) {
    * =========================================================
    */
 
-  const publicNavigation = publicCollectionNavigation(t, { home: isHome })
+  const publicNavigation = publicCollectionNavigation(t, { catalogOnly: catalogHeader })
   const publicIcons = { catalog: Grid, prints: Printer, collectors: ImageIcon, about: Information }
 
   /*
@@ -269,7 +269,7 @@ export default function Navbar({ storefront = false } = {}) {
             PRIMARY CARBON HEADER
             =================================================== */}
 
-        <Header aria-label="JBU Art" className={isHome ? styles.homeHeader : undefined}>
+        <Header aria-label="JBU Art" className={catalogHeader ? styles.catalogHeader : undefined}>
 
           {/* Mobile menu button */}
           <div className="lg:hidden">
@@ -293,11 +293,11 @@ export default function Navbar({ storefront = false } = {}) {
           <HeaderName
             href="/"
             prefix=""
-            className={isHome ? styles.homeBrand : undefined}
+            className={catalogHeader ? styles.catalogBrand : undefined}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-              <LogoJBU variant={isHome ? "primary" : "neutral"} size={isHome ? 96 : 22} title="JBU"
-                className={isHome ? styles.homeLogo : undefined} />
+              <LogoJBU variant={catalogHeader ? "primary" : "neutral"} size={catalogHeader ? 96 : 22} title="JBU"
+                className={catalogHeader ? styles.catalogLogo : undefined} />
             </span>
           </HeaderName>
 
@@ -306,7 +306,7 @@ export default function Navbar({ storefront = false } = {}) {
               ================================================= */}
 
           {storefront ? <div className={styles.searchSlot}>
-            <Suspense><CatalogHeaderSearch revealOnInteraction={isHome} /></Suspense>
+            <Suspense><CatalogHeaderSearch revealOnInteraction={catalogHeader} /></Suspense>
           </div> : <HeaderNavigation
             aria-label={t('Navegación principal', 'Main navigation')}
             className="hidden lg:flex"

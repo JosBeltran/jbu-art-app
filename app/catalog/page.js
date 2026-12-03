@@ -29,7 +29,7 @@ export default async function CatalogPage({ searchParams }) {
 
   return (
     <main className={styles.shell}>
-      <CatalogHero count={artworks.length} />
+      <CatalogHero />
       <div className={styles.content}>
         <CatalogClient initialArtworks={artworks} seriesNames={seriesNames} printArtworkIds={printArtworkIds} printImageMap={printImageMap} countryOptions={countryOptions} />
       </div>

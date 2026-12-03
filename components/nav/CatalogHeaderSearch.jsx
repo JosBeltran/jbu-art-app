@@ -38,7 +38,7 @@ function SearchForm({ pathname, params, initialCatalog, initialQuery, revealOnIn
     router.push(catalog + (next.size ? '?' + next : ''))
   }
 
-  return <form className={`${styles.searchForm} ${revealOnInteraction ? styles.homeSearch : ''}`}
+  return <form className={`${styles.searchForm} ${revealOnInteraction ? styles.compactSearch : ''}`}
     data-has-query={Boolean(query.trim())} onSubmit={search}>
     <Search id={id} size={size} labelText={label} placeholder={placeholder} value={query}
       onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')} />

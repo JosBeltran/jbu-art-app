@@ -5,7 +5,7 @@ import { Home, Grid, Information, Image as ImageIcon, Printer, User, ShoppingCar
 import { useCart } from '@/context/CartContext'
 import { useI18n } from '@/components/I18nProvider'
 import MobileBottomNav from './MobileBottomNav'
-import { publicCollectionNavigation } from '@/lib/publicNavigation'
+import { publicCollectionNavigation, usesCatalogHeader } from '@/lib/publicNavigation'
 
 export default function PublicBottomNav() {
   const pathname = usePathname() || '/'
@@ -16,7 +16,7 @@ export default function PublicBottomNav() {
 
   const items = [
     { key: 'home', label: t('Inicio', 'Home'), icon: Home, href: '/', active: pathname === '/' || pathname === '/landing' },
-    ...publicCollectionNavigation(t, { home: pathname === '/' }).map(item => ({
+    ...publicCollectionNavigation(t, { catalogOnly: usesCatalogHeader(pathname) }).map(item => ({
       ...item,
       ...(item.key === 'collectors' ? { label: t('Galería', 'Gallery'), ariaLabel: item.label } : {}),
       icon: { catalog: Grid, prints: Printer, collectors: ImageIcon, about: Information }[item.key],
