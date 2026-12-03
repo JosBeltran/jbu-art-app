@@ -500,7 +500,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
     const url=URL.createObjectURL(data.blob);photoUrl.current=url
     setPhoto({url,width:data.width,height:data.height})
     setPreviousPositions(null);setArrangeMessage('')
-    if(candidate)setCandidate({...candidate,center:null})
+    setCandidate(null)
     setMode('photo');setPanel('scene');setCamera(false);setRectangle(defaultRectangle);setMeasurement({axis:'width',value:''});setPhotoError(false)
   }
   async function upload(event) {
@@ -516,7 +516,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,c
     finally {if(mounted.current && photoRequest.current===request)setPhotoBusy(false)}
   }
   function fallback() {
-    if(mounted.current){setAr('failed');setMode('photo')}
+    if(mounted.current){setCandidate(null);setAr('failed');setMode('photo')}
   }
   async function launchAR() {
     if(!wallItems.length || !xrModule.current)return
