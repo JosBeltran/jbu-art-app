@@ -34,7 +34,7 @@
   isolation: isolate;
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 9001;
   overflow-y: auto;
 }
 .preview *, .preview *::before, .preview *::after { box-sizing: border-box; letter-spacing: 0; }
