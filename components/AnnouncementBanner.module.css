@@ -7,12 +7,14 @@
   flex-shrink: 0;
   background: var(--cds-layer-02, var(--cds-layer));
   border-bottom: 1px solid var(--cds-border-subtle);
-  padding: 0.375rem 1rem;
+  /* El aviso respira: nunca queda pegado al borde superior ni a los lados. */
+  padding: 0.75rem 1.5rem;
   text-align: center;
 }
 
 .text {
-  margin: 0;
+  margin: 0 auto;
+  max-inline-size: 68rem;
   font-size: 0.75rem;
   line-height: 1.4;
   letter-spacing: 0.04em;
@@ -40,7 +42,7 @@
 }
 
 @media (max-width: 671px) {
-  .banner { padding: 0.375rem 0.75rem; }
+  .banner { padding: 0.625rem 0.875rem; }
   .text { font-size: 0.6875rem; }
 }
 
@@ -73,7 +75,7 @@
 @media (max-width: 47.99rem) {
   :global(.jbu-catalog-header-shell) .publicBanner {
     min-height: 2.75rem;
-    padding: .625rem .875rem;
+    padding: .875rem 1.125rem;
   }
   :global(.jbu-catalog-header-shell) .publicBanner .text { font-size: .875rem; }
 }
