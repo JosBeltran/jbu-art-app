@@ -41,3 +41,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Welcome promotion persistence uses guarded lib/promoStorage.js reads and writes; storage denial must never crash Home or turn a successful server claim into an error.
 
 - Cookie consent reads share a browser-document-scoped temporary choice when persistence is denied; the latest explicit grant or refusal must govern every optional integration without leaking consent across SSR requests.
+
+- Temporary visual theme proposals live entirely under app/preview-tema with route-scoped CSS tokens and static local samples; never import their styles into the shared shell or connect sample actions to commerce, so existing pages and purchase rules remain unchanged.
