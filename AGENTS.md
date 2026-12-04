@@ -39,3 +39,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Production builds explicitly use Webpack to avoid the Turbopack Google-font resolver failure while preserving the existing IBM Plex font configuration and Carbon styling.
 
 - Welcome promotion persistence uses guarded lib/promoStorage.js reads and writes; storage denial must never crash Home or turn a successful server claim into an error.
+
+- Cookie consent reads share a browser-document-scoped temporary choice when persistence is denied; the latest explicit grant or refusal must govern every optional integration without leaking consent across SSR requests.
