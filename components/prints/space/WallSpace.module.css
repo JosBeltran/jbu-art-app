@@ -112,27 +112,12 @@
 .calibrationCorner::after { content:''; position:absolute; inset:9px; border-radius:50%; background:white; border:2px solid var(--cds-focus); box-shadow:0 0 0 1px #161616a0; }
 .calibrationMove:focus-visible,.calibrationCorner:focus-visible { outline:2px solid var(--cds-focus); outline-offset:-2px; }
 
-/* Scoped to the portaled modal so Carbon controls share the JBU theme. */
-.modal {
-  --cds-button-primary:var(--jbu-purple);
-  --cds-button-primary-hover:var(--jbu-purple-hover);
-  --cds-button-primary-active:var(--jbu-purple-hover);
-  --cds-button-tertiary:var(--jbu-purple);
-  --cds-button-tertiary-hover:var(--jbu-purple);
-  --cds-button-tertiary-active:var(--jbu-purple-hover);
-  --cds-link-primary:var(--jbu-purple);
-  --cds-link-primary-hover:var(--jbu-purple-hover);
-  --cds-link-visited:var(--jbu-purple);
-  --cds-interactive:var(--jbu-purple);
-  --cds-focus:var(--jbu-purple);
-  --cds-border-interactive:var(--jbu-purple);
-  --cds-text-brand:var(--jbu-purple);
-}
+/* El modal portado hereda los mismos acentos globales que el resto de Carbon. */
 .modal :global(.cds--btn--primary:not(:disabled)),
 .modal :global(.cds--btn--tertiary:not(:disabled):hover),
 .modal :global(.cds--btn--tertiary:not(:disabled):focus),
-.modal :global(.cds--btn--tertiary:not(:disabled):active) { color:var(--jbu-on-color); }
-.modal :global(.cds--btn--ghost:not(:disabled)) { color:var(--jbu-purple); }
+.modal :global(.cds--btn--tertiary:not(:disabled):active) { color:var(--jbu-on-action); }
+.modal :global(.cds--btn--ghost:not(:disabled)) { color:var(--cds-link-primary); }
 .footer.footer {
   display:flex;
   align-items:center;

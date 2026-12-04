@@ -65,8 +65,11 @@
   text-decoration:none;
 }
 
-.links a:is(:hover, [aria-current='page']) { border-block-end-color:var(--jbu-purple); }
-.links a:focus-visible { outline:2px solid var(--jbu-purple); outline-offset:-2px; }
+.links a:is(:hover, [aria-current='page']) { border-block-end-color:var(--jbu-purple); color:var(--jbu-purple); }
+.links a[aria-current='page'] { font-weight:500; }
+.links a:focus-visible { outline:2px solid var(--cds-focus); outline-offset:-2px; }
+.storefront :global(.cds--header__action:hover),
+.storefront :global(.cds--header__menu-toggle:hover) { background:var(--jbu-lavender); }
 
 @media (max-width:63.99rem) {
   .storefront > :global(.cds--header) { grid-template-columns:auto auto minmax(0, 1fr); }

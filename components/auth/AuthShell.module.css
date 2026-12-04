@@ -48,12 +48,9 @@
 .footer a { color: var(--jbu-purple); }
 .footer a:hover { color: var(--jbu-purple-hover); }
 
-/* Carbon con acentos JBU */
-.formFrame :global(.cds--text-input:focus), .formFrame :global(.cds--password-input:focus), .formFrame :global(.cds--select-input:focus) { outline-color: var(--jbu-purple); }
-.formFrame :global(.cds--link) { color: var(--jbu-purple); }
-.formFrame :global(.cds--btn--primary) { background: var(--jbu-purple); color: var(--jbu-on-color); }
-.formFrame :global(.cds--btn--primary:hover) { background: var(--jbu-purple-hover); }
-.formFrame :global(.cds--checkbox:checked + .cds--checkbox-label::before) { background: var(--jbu-purple); border-color: var(--jbu-purple); }
+/* Los controles heredan el acento JBU compartido; aquí solo se conserva su composición. */
+.formFrame :global(.cds--text-input:focus), .formFrame :global(.cds--password-input:focus), .formFrame :global(.cds--select-input:focus) { outline-color: var(--cds-focus); }
+.formFrame :global(.cds--link) { color: var(--cds-link-primary); }
 
 @media (max-width: 800px) {
   .page { display: block; }

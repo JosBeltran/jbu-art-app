@@ -386,8 +386,8 @@
   align-items: center;
   gap: 0.375rem;
   padding: 0.25rem 0.625rem;
-  border-radius: 999px;
-  background-color: var(--cds-layer-02);
+  border-radius: 0;
+  background-color: var(--cds-layer-01);
   border: 1px solid var(--cds-border-subtle-01);
   color: var(--cds-text-secondary);
   font-size: 0.75rem;
@@ -548,8 +548,6 @@
 .purchase { position: relative; background-color: var(--jbu-surface); border: 0; border-top: 1px solid var(--jbu-accent-soft); }
 .priceLabel { color: var(--jbu-purple); letter-spacing: .16em; font-size: .6875rem; }
 .price { font-size: clamp(2rem, 3vw, 2.5rem); }
-.purchase :global(.cds--btn--primary) { background: var(--jbu-purple); color: var(--jbu-on-color); }
-.purchase :global(.cds--btn--primary:hover) { background: var(--jbu-purple-hover); }
 .dotPurple { background-color: var(--jbu-accent); }
 .seriesCard:hover .seriesTitle { color: var(--jbu-purple); }
 .statPill svg { fill: var(--jbu-purple); }
@@ -568,8 +566,6 @@
 .purchase { padding-inline: 0; background: transparent; border-color: var(--cds-border-subtle); }
 .title { font-size: clamp(2rem, 5vw, 4.75rem); line-height: 1.06; }
 
-.printInvitation :global(.cds--btn--primary) { background: var(--jbu-purple); color: var(--jbu-on-color); }
-.printInvitation :global(.cds--btn--primary:hover) { background: var(--jbu-purple-hover); }
 @media (max-width: 672px) {
   .backRow :global(.cds--breadcrumb) { display: flex; flex-wrap: wrap; row-gap: .25rem; }
 }

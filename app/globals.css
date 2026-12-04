@@ -2,24 +2,20 @@
 @import "tailwindcss";
 
 :root {
-  /* Carbon White / G10 Theme Tokens */
-  --cds-background: #ffffff;            /* $background */
-  --cds-layer-01: #f4f4f4;              /* $layer-01 (subtle gray) */
-  --cds-layer-02: #ffffff;              /* $layer-02 (card containers) */
-  --cds-field-01: #f4f4f4;              /* $field-01 (inputs/selects) */
-  
-  --cds-text-01: #161616;               /* $text-primary (Gray 100) */
-  --cds-text-02: #525252;               /* $text-secondary (Gray 70) */
-  --cds-border-subtle: #e0e0e0;         /* $border-subtle */
-  --cds-border-strong: #8d8d8d;         /* $border-strong */
+  color-scheme: light;
 
-  /* Carbon Dark High-Contrast Tokens (Botones e Interacción) */
-  --cds-button-primary: #161616;        /* $button-primary (Black) */
-  --cds-button-hover: #393939;          /* $button-primary-hover */
-  --cds-focus: #0f62fe;                 /* $focus (IBM Blue) */
-  --cds-support-gold: #d97706;          /* $support-warning / XP */
+  /* Carbon White / G10: superficies neutras para que la obra tenga protagonismo. */
+  --cds-background: #ffffff;
+  --cds-layer-01: #f4f4f4;
+  --cds-layer-02: #ffffff;
+  --cds-field-01: #f4f4f4;
+  --cds-text-01: #161616;
+  --cds-text-02: #525252;
+  --cds-border-subtle: #e0e0e0;
+  --cds-border-strong: #8d8d8d;
+  --cds-support-gold: #d97706;
 
-  /* JBU editorial identity — accents layered on top of Carbon */
+  /* Identidad editorial JBU: el morado se reserva para acciones y selección. */
   --jbu-purple: #6929c4;
   --jbu-logo-inverse: #f7f2ff;
   --jbu-purple-hover: #491d8b;
@@ -27,11 +23,18 @@
   --jbu-surface: #fbfaff;
   --jbu-accent: #8a3ffc;
   --jbu-accent-soft: #e8daff;
+  --jbu-action: #6929c4;
+  --jbu-action-hover: #491d8b;
+  --jbu-action-active: #31135e;
+  --jbu-on-action: #ffffff;
   --jbu-on-color: #ffffff;
+  --jbu-tag-hover: #dcc7ff;
+  --jbu-tag-border: #be95ff;
 }
 
-/* Tema oscuro global (se activa con el botón de tema; clase .jbu-dark en <html>) */
+/* El modo oscuro conserva contraste Carbon sin convertir las superficies en morado. */
 .jbu-dark {
+  color-scheme: dark;
   --cds-background: #161616;
   --cds-layer-01: #262626;
   --cds-layer-02: #393939;
@@ -40,20 +43,67 @@
   --cds-text-02: #c6c6c6;
   --cds-border-subtle: #393939;
   --cds-border-strong: #6f6f6f;
-  --cds-button-primary: #f4f4f4;
-  --cds-button-hover: #e0e0e0;
   --jbu-purple: #be95ff;
   --jbu-purple-hover: #d4bbff;
   --jbu-lavender: #241f2b;
   --jbu-surface: #1c1a1f;
   --jbu-accent: #be95ff;
   --jbu-accent-soft: #3d2f50;
+  --jbu-action: #a56eff;
+  --jbu-action-hover: #be95ff;
+  --jbu-action-active: #d4bbff;
+  --jbu-on-action: #161616;
   --jbu-on-color: #161616;
+  --jbu-tag-hover: #4a3860;
+  --jbu-tag-border: #8a3ffc;
 }
 
 .jbu-dark body {
   background: var(--cds-background);
   color: var(--cds-text-01);
+}
+
+/* Carbon Theme define estos tokens en su contenedor; se mapean también allí y en portales. */
+:root,
+.cds--g10,
+.cds--g100 {
+  --cds-button-primary: var(--jbu-action);
+  --cds-button-primary-hover: var(--jbu-action-hover);
+  --cds-button-primary-active: var(--jbu-action-active);
+  --cds-button-tertiary: var(--jbu-purple);
+  --cds-button-tertiary-hover: var(--jbu-action-hover);
+  --cds-button-tertiary-active: var(--jbu-action-active);
+  --cds-link-primary: var(--jbu-purple);
+  --cds-link-primary-hover: var(--jbu-purple-hover);
+  --cds-link-visited: var(--jbu-purple);
+  --cds-focus: var(--jbu-purple);
+  --cds-interactive: var(--jbu-purple);
+  --cds-border-interactive: var(--jbu-purple);
+  --cds-icon-interactive: var(--jbu-purple);
+  --cds-text-brand: var(--jbu-purple);
+  --cds-selected-ui: var(--jbu-lavender);
+  --cds-selected-ui-hover: var(--jbu-accent-soft);
+  --cds-highlight: var(--jbu-lavender);
+  --cds-tag-background-purple: var(--jbu-accent-soft);
+  --cds-tag-color-purple: var(--jbu-purple);
+  --cds-tag-border-purple: var(--jbu-tag-border);
+  --cds-tag-hover-purple: var(--jbu-tag-hover);
+}
+
+/* Los estados de acción comparten contraste en ambos temas; disabled sigue siendo Carbon. */
+.cds--btn--primary:not(:disabled):not(.cds--btn--disabled),
+.cds--btn--primary:not(:disabled):not(.cds--btn--disabled):hover,
+.cds--btn--primary:not(:disabled):not(.cds--btn--disabled):focus,
+.cds--btn--primary:not(:disabled):not(.cds--btn--disabled):active,
+.cds--btn--tertiary:not(:disabled):not(.cds--btn--disabled):hover,
+.cds--btn--tertiary:not(:disabled):not(.cds--btn--disabled):focus,
+.cds--btn--tertiary:not(:disabled):not(.cds--btn--disabled):active {
+  color: var(--jbu-on-action);
+}
+
+::selection {
+  background: var(--jbu-accent-soft);
+  color: var(--cds-text-primary);
 }
 
 @theme inline {
@@ -72,7 +122,7 @@
   --color-carbon-border-strong: var(--cds-border-strong);
 
   --color-carbon-btn: var(--cds-button-primary);
-  --color-carbon-btn-hover: var(--cds-button-hover);
+  --color-carbon-btn-hover: var(--cds-button-primary-hover);
   --color-carbon-gold: var(--cds-support-gold);
   --color-jbu-purple: var(--jbu-purple);
   --color-jbu-purple-hover: var(--jbu-purple-hover);

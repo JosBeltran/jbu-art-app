@@ -11,10 +11,11 @@ import WelcomePromoBadge from '@/components/promo/WelcomePromoBadge'
 import { useCart } from '@/context/CartContext'
 import { useState, useEffect } from 'react'
 import { Button, InlineLoading, InlineNotification, Select, SelectItem } from '@carbon/react'
-import { ShoppingCart, TrashCan, ArrowRight, Login } from '@carbon/icons-react'
+import { ShoppingCart, Login } from '@carbon/icons-react'
 import { supabase } from '@/lib/supabaseClient'
 import { useI18n } from '@/components/I18nProvider'
 import { useCurrency, ExchangeNote } from '@/components/CurrencyProvider'
+import styles from './Cart.module.css'
 
 export default function CartDrawer() {
   const { globalCountries } = useShipping()
@@ -94,7 +95,7 @@ export default function CartDrawer() {
 
   if (checkingAuth) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center' }}>
+      <div className={styles.loading}>
         <InlineLoading description={t('Verificando sesión...', 'Checking session...')} />
       </div>
     )
@@ -102,86 +103,54 @@ export default function CartDrawer() {
 
   if (cart.length === 0) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--cds-text-secondary)' }}>
-        <ShoppingCart size={32} style={{ marginBottom: '0.5rem' }} />
-        <p style={{ fontSize: '0.875rem', margin: 0 }}>{t('Tu carrito está vacío', 'Your cart is empty')}</p>
+      <div className={styles.empty}>
+        <ShoppingCart size={32} className={styles.emptyIcon} />
+        <p className={styles.emptyText}>{t('Tu carrito está vacío', 'Your cart is empty')}</p>
       </div>
     )
   }
 
   return (
-    <div style={{ 
-      display: 'flex', 
-      flexDirection: 'column', 
-      height: '100%', 
-      backgroundColor: 'var(--cds-background)', 
-      color: 'var(--cds-text-primary)',
-      padding: '1.5rem',
-      boxSizing: 'border-box'
-    }}>
-      
+    <div className={styles.page}>
       <CartShippingNotice items={checkoutItems} />
       {error && <InlineNotification kind="error" title={t('No se pudo procesar el pago', 'Could not process payment')} subtitle={error} onCloseButtonClick={() => setError('')} />}
-      {/* Cabecera */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--cds-border-subtle)', paddingBottom: '0.75rem' }}>
-        <h2 style={{ fontSize: '1rem', fontWeight: '600', margin: 0 }}>
+      <div className={styles.header}>
+        <h2 className={styles.heading}>
           {t('Tu Carrito', 'Your Cart')} ({cart.length})
         </h2>
-        <button
-          onClick={clearCart}
-          style={{ background: 'none', border: 'none', color: 'var(--cds-link-primary)', fontSize: '0.75rem', cursor: 'pointer', padding: 0 }}
-        >
+        <button onClick={clearCart} className={styles.clearButton}>
           {t('Vaciar carrito', 'Empty cart')}
         </button>
       </div>
 
-      {/* Lista de Items con Scroll propio si es larga */}
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
+      <div className={styles.items}>
         {cart.map((item, idx) => (
-          <div 
-            key={idx} 
-            style={{ 
-              display: 'flex', 
-              gap: '1rem', 
-              alignItems: 'center', 
-              backgroundColor: 'var(--cds-layer-01)', 
-              padding: '0.75rem', 
-              borderRadius: '4px',
-              border: '1px solid var(--cds-border-subtle)'
-            }}
-          >
-            {/* Miniatura de la obra */}
+          <div key={idx} className={styles.item}>
             {(item.image || item.image_url) ? (
-              <img 
-                src={item.image || item.image_url} 
+              <img
+                src={item.image || item.image_url}
                 alt={item.title}
+                className={styles.itemImage}
                 onError={(e) => {
                   const fallback = item.primary_image_url
                   if (fallback && e.currentTarget.src !== fallback) e.currentTarget.src = fallback
                   else e.currentTarget.style.visibility = 'hidden'
                 }}
-                style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '2px' }} 
               />
             ) : (
-              <div style={{ width: '50px', height: '50px', backgroundColor: 'var(--cds-layer-02)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px' }}>
+              <div className={styles.imagePlaceholder}>
                 {t('Arte', 'Art')}
               </div>
             )}
 
-            {/* Información */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ fontSize: '0.875rem', fontWeight: '600', margin: '0 0 0.25rem 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {item.title}
-              </p>
-              <p style={{ fontSize: '0.75rem', color: 'var(--cds-text-secondary)', margin: '0 0 0.25rem 0' }}>
-                SKU: {item.sku || item.id}
-              </p>
-              <p style={{ fontSize: '0.875rem', fontWeight: 'bold', color: 'var(--cds-interactive)', margin: 0 }}>
+            <div className={styles.itemInfo}>
+              <p className={styles.itemTitle}>{item.title}</p>
+              <p className={styles.itemSku}>SKU: {item.sku || item.id}</p>
+              <p className={styles.itemPrice}>
                 {item.type === fineArtLineType ? catalogMoney(item.amountMinor,item.currency,locale) : displayPrice(item.price || 0).text}
               </p>
             </div>
 
-            {/* Botón Eliminar */}
             {item.type === fineArtLineType && <Select id={'catalog-quantity-'+item.variantId}
               labelText={t('Cantidad','Quantity')} value={String(item.quantity)} disabled={loading}
               onChange={event=>setFineArtQuantity(item.variantId,Number(event.target.value))}>
@@ -189,7 +158,7 @@ export default function CartDrawer() {
             </Select>}
             <button
               onClick={() => removeFromCart(item.id, item.type, item.variantId)}
-              style={{ background: 'none', border: 'none', color: 'var(--cds-support-error)', cursor: 'pointer', fontSize: '0.75rem', padding: '0.25rem' }}
+              className={styles.removeButton}
               title={t('Eliminar', 'Remove')}
             >
               {t('Eliminar', 'Remove')}
@@ -198,20 +167,19 @@ export default function CartDrawer() {
         ))}
       </div>
 
-      {/* Sección Inferior fija: Subtotal y Botón de Pago */}
-      <div style={{ borderTop: '1px solid var(--cds-border-subtle)', paddingTop: '1rem', marginTop: 'auto' }}>
-        {mixed && <Select id="cart-payment-group" labelText={t('Artículos para este pago','Items for this payment')} value={paymentGroup}
+      <div className={styles.footer}>
+        {mixed && <Select id="cart-payment-group" className={styles.paymentGroup} labelText={t('Artículos para este pago','Items for this payment')} value={paymentGroup}
           onChange={event=>{ setPaymentGroup(event.target.value);setError('') }} disabled={loading}>
           <SelectItem value="catalog" text={t('Presentaciones de Product Studio','Product Studio presentations')} />
           <SelectItem value="legacy" text={t('Otros artículos del carrito','Other cart items')} />
         </Select>}
-        {!catalogCompatible && <p role="alert">{t('Paga las presentaciones de Product Studio por separado, con el destino y la moneda que seleccionaste.','Check out Product Studio presentations separately in the original destination and currency.')}</p>}
+        {!catalogCompatible && <p role="alert" className={styles.compatibility}>{t('Paga las presentaciones de Product Studio por separado, con el destino y la moneda que seleccionaste.','Check out Product Studio presentations separately in the original destination and currency.')}</p>}
         {user && !hasFineArt && <WelcomePromoBadge />}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--cds-text-secondary)', letterSpacing: '0.5px' }}>
+        <div className={styles.subtotal}>
+          <span className={styles.subtotalLabel}>
             {t('SUBTOTAL', 'SUBTOTAL')}
           </span>
-          <span style={{ fontSize: '1.125rem', fontWeight: 'bold', color: 'var(--cds-text-primary)' }}>
+          <span className={styles.subtotalValue}>
             {cartTotal.text}
             {cartTotal.approximate && <ExchangeNote />}
           </span>
@@ -220,20 +188,19 @@ export default function CartDrawer() {
         {!user && !checkoutItems.every(i => i.type === 'PRINT' && i.variantId && i.edition_type === 'OPEN') ? (
           <Button
             kind="tertiary"
+            className={styles.checkoutButton}
             disabled={!shipping.compatible || !marketCompatible || !catalogCompatible}
             renderIcon={Login}
             onClick={handleCheckout}
-            style={{ width: '100%', justifyContent: 'space-between' }}
           >
             {t('Inicia Sesión para Pagar', 'Sign In to Pay')}
           </Button>
         ) : (
           hasFineArt || checkoutItems.every(i => i.type === 'PRINT' && i.variantId && i.edition_type === 'OPEN')
-          ? <Button onClick={handleCheckout} disabled={loading || !shipping.compatible || !marketCompatible || !catalogCompatible} style={{ width: '100%' }}>{t('Pagar reproducciones', 'Checkout prints')}</Button>
+          ? <Button className={styles.checkoutButton} onClick={handleCheckout} disabled={loading || !shipping.compatible || !marketCompatible || !catalogCompatible}>{t('Pagar reproducciones', 'Checkout prints')}</Button>
           : <PaymentDelivery items={checkoutItems} onOnline={handleCheckout} disabled={loading || !shipping.compatible || !marketCompatible || !catalogCompatible} onlineLabel={t('Proceder al pago','Proceed to payment')} />
         )}
       </div>
-
     </div>
   )
 }

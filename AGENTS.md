@@ -42,4 +42,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Cookie consent reads share a browser-document-scoped temporary choice when persistence is denied; the latest explicit grant or refusal must govern every optional integration without leaking consent across SSR requests.
 
-- Temporary visual theme proposals live entirely under app/preview-tema with route-scoped CSS tokens and static local samples; never import their styles into the shared shell or connect sample actions to commerce, so existing pages and purchase rules remain unchanged.
+- Shared Carbon controls inherit the JBU purple action, focus, link and purple-tag tokens from app/globals.css; page modules own layout and surfaces only, so commerce behavior and theme contrast remain unchanged.
