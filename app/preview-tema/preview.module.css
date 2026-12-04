@@ -32,6 +32,10 @@
   letter-spacing: 0;
   width: 100%;
   isolation: isolate;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
 }
 .preview *, .preview *::before, .preview *::after { box-sizing: border-box; letter-spacing: 0; }
 .preview a { color: inherit; text-decoration: none; }
