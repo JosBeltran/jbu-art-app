@@ -31,6 +31,7 @@ import { useCurrency } from '@/components/CurrencyProvider'
 
 type Artwork = {
   id: string
+  is_historical_version?: boolean
   sku?: string
   title?: string
   series?: string
@@ -154,8 +155,11 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
       const haystack = [L(artwork, 'title'), L(artwork, 'medium'), artwork.series, seriesLabel(artwork.series), artwork.sku].filter(Boolean).join(' ').toLocaleLowerCase(locale)
       const editionState = !printsOnly && isPhysicalEdition(artwork) ? editionAvailability(artwork.editionCounts) : null
       const status = editionState ? (['limited', 'available'].includes(editionState) && artworkStatus(artwork) === 'AVAILABLE' ? 'AVAILABLE' : 'SOLD') : artworkStatus(artwork)
-      const matchesStatus = statusFilter === 'ALL' || (statusFilter === 'AVAILABLE' ? status === 'AVAILABLE' : status !== 'AVAILABLE')
-      return (!query || haystack.includes(query)) && (selectedSeries === 'ALL' || matchesSeriesFilter(artwork.series, selectedSeries, seriesNames, lang)) && matchesStatus && (printsOnly ? hasPrints.has(String(artwork.id)) : itemAvailableInCountry(artwork, selectedCountryCode))
+      const originalAvailable = !artwork.is_historical_version && status === 'AVAILABLE'
+      const matchesStatus = statusFilter === 'ALL' || (statusFilter === 'AVAILABLE' ? originalAvailable : !originalAvailable)
+      const matchesDestination = printsOnly ? hasPrints.has(String(artwork.id))
+        : artwork.is_historical_version || itemAvailableInCountry(artwork, selectedCountryCode)
+      return (!query || haystack.includes(query)) && (selectedSeries === 'ALL' || matchesSeriesFilter(artwork.series, selectedSeries, seriesNames, lang)) && matchesStatus && matchesDestination
     })
 
     const priceForSort = (artwork: Artwork) => printsOnly ? printImageMap[artwork.id]?.startingPriceMxn || 0 : artworkPrice(artwork)
@@ -321,13 +325,15 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
                 return <EditorialCard key={artwork.id} heading="h3" title={title} sku={artwork.sku}
                   href={originalHref}
                   image={printInfo ? printInfo.general : originalArtworkImage(artwork)}
-                  status={edition ? editionDesignation(artwork.physical_edition_size, t)
+                  status={artwork.is_historical_version ? t('Versión histórica', 'Historical version') : edition ? editionDesignation(artwork.physical_edition_size, t)
                     : status === 'SOLD' ? t('Vendida', 'Sold') : null}
-                  context={[seriesLabel(artwork.series), artwork.year, !edition && status !== 'SOLD' && publicStatusLabel(artwork, t)].filter(Boolean).join(' · ')}
+                  context={[seriesLabel(artwork.series), artwork.year, artwork.is_historical_version
+                    ? t('Original no disponible', 'Original not for sale')
+                    : !edition && status !== 'SOLD' && publicStatusLabel(artwork, t)].filter(Boolean).join(' · ')}
                   price={printsOnly && printInfo?.startingPriceMxn ? t('Prints desde ', 'Prints from ') + displayPrice(printInfo.startingPriceMxn).text
-                    : !printsOnly && commerce.showPrice ? displayPrice(commerce.price).text : null}
+                    : !printsOnly && !artwork.is_historical_version && commerce.showPrice ? displayPrice(commerce.price).text : null}
                   secondary={hasPrints.has(artwork.id) ?
-                    <Link href={printsHref}>{t('Explorar Fine Art Prints', 'Explore Fine Art Prints')}</Link> : null} />
+                    <Link href={printsHref}>{artwork.is_historical_version ? t('Configurar print', 'Configure print') : t('Explorar Fine Art Prints', 'Explore Fine Art Prints')}</Link> : null} />
               })}
             </div>
           )}
