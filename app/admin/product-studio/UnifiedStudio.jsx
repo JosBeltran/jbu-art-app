@@ -4,9 +4,9 @@ import {commercialAttributes} from '@/lib/productCatalog/presentations'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Button, Checkbox, ProgressIndicator, ProgressStep, Select, SelectItem, TextInput } from '@carbon/react'
+import { Button, Checkbox, ProgressIndicator, ProgressStep, Select, SelectItem } from '@carbon/react'
 import { useI18n } from '@/components/I18nProvider'
-import OptimizedImg from '@/components/media/OptimizedImg'
+import ArtworkStudioSearch from './ArtworkStudioSearch'
 import { CatalogFeedback, named } from '@/components/admin/productCatalog/CatalogFields'
 import StudioEditorial, { studioProductContent } from '@/components/admin/productCatalog/StudioEditorial'
 import NativeCatalogBrowser from '@/components/admin/productCatalog/NativeCatalogBrowser'
@@ -35,7 +35,6 @@ export default function UnifiedStudio({ initialProvider = 'all' }) {
   const { run, busy, error } = useCatalog()
   const reads = useCatalogReads()
   const [step, setStep] = useState(0)
-  const [artworks, setArtworks] = useState([])
   const [context, setContext] = useState(null)
   const [session, setSession] = useState(null)
   const [providerFilter,setProviderFilter] = useState(initialProvider)
@@ -326,20 +325,9 @@ export default function UnifiedStudio({ initialProvider = 'all' }) {
     {step === 0 && <section className={shared.section}>
       <h2>{t('Selecciona una obra','Choose an artwork')}</h2>
       <Link href="/admin/products?new=1">{t('Crear un borrador sin obra vinculada','Create an unlinked draft')}</Link>
-      <form className={styles.controls} onSubmit={event => {
-        event.preventDefault()
-        const query = named(event, 'query').trim()
-        if (query) run(async () => setArtworks(await callCatalog('artworkSearch', { query })))
-      }}>
-        <TextInput id="wall-artwork-search" name="query" labelText={t('Título de la obra','Artwork title')} required />
-        <Button type="submit" disabled={busy}>{t('Buscar obras','Find artworks')}</Button>
-      </form>
-      <div className={styles.cards}>{artworks.map(item => <button key={item.id} type="button"
-        className={`${styles.card} ${artwork?.id === item.id ? styles.selected : ''}`}
-        disabled={busy} onClick={() => run(async () => setContext(await callCatalog('artworkAssets',{ artworkId: item.id })))}>
-        {item.primary_image_url && <OptimizedImg src={item.primary_image_url} className={styles.art} alt="" sizes="200px" />}
-        <strong>{lang === 'en' ? item.title_en || item.title : item.title}</strong><span>{item.sku}</span>
-      </button>)}</div>
+      <ArtworkStudioSearch artwork={artwork} disabled={busy} onSelect={item =>
+        run(async () => setContext(await callCatalog('artworkAssets', { artworkId: item.id })))
+      } />
       {artwork?.primary_image_url && <form className={styles.controls} onSubmit={event => {
         event.preventDefault()
         const asset = named(event, 'asset')
