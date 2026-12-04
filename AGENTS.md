@@ -37,3 +37,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Editorial sharing reuses ArtworkShare and singleton site_settings.social_sharing; public image routes use narrow anonymous reads, bounded allowlisted assets, IBM Plex and fixed contain layouts, while Admin writes require separate-role authorization and row readback.
 - Production builds explicitly use Webpack to avoid the Turbopack Google-font resolver failure while preserving the existing IBM Plex font configuration and Carbon styling.
+
+- Welcome promotion persistence uses guarded lib/promoStorage.js reads and writes; storage denial must never crash Home or turn a successful server claim into an error.

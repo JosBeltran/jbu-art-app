@@ -6,13 +6,14 @@ import { Close } from '@carbon/icons-react'
 import LogoJBU from '@/components/jbu/LogoJBU'
 import { useI18n } from '@/components/I18nProvider'
 import { getArtworks } from '@/lib/artworks'
+import { readPromoStorage, writePromoStorage } from '@/lib/promoStorage'
 import styles from './WelcomePromo.module.css'
 
 const DISMISS_KEY = 'jbu-welcome-promo-dismissed'
 const DISMISS_DAYS = 14
 
 function recentlyDismissed() {
-  const at = Number(window.localStorage.getItem(DISMISS_KEY) || 0)
+  const at = Number(readPromoStorage('localStorage', DISMISS_KEY) || 0)
   return at && Date.now() - at < DISMISS_DAYS * 86400000
 }
 
@@ -31,7 +32,7 @@ export default function WelcomePromoModal({ session }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (session || recentlyDismissed() || window.sessionStorage.getItem(DISMISS_KEY)) return
+    if (session || recentlyDismissed() || readPromoStorage('sessionStorage', DISMISS_KEY)) return
     let active = true
     fetch('/api/promo').then((r) => r.json()).then((d) => { if (active && d?.active) setPromo(d) }).catch(() => {})
     return () => { active = false }
@@ -43,7 +44,7 @@ export default function WelcomePromoModal({ session }) {
       const max = document.documentElement.scrollHeight - window.innerHeight
       if (max > 0 && window.scrollY / max >= 0.3) {
         setOpen(true)
-        window.sessionStorage.setItem(DISMISS_KEY, '1')
+        writePromoStorage('sessionStorage', DISMISS_KEY, '1')
         window.removeEventListener('scroll', onScroll)
       }
     }
@@ -80,7 +81,7 @@ export default function WelcomePromoModal({ session }) {
   }, [open])
 
   function dismiss() {
-    window.localStorage.setItem(DISMISS_KEY, String(Date.now()))
+    writePromoStorage('localStorage', DISMISS_KEY, String(Date.now()))
     setOpen(false)
   }
 
@@ -98,7 +99,7 @@ export default function WelcomePromoModal({ session }) {
       const data = await res.json()
       if (data?.status === 'CLAIMED') {
         setPhase('success')
-        window.localStorage.setItem(DISMISS_KEY, String(Date.now()))
+        writePromoStorage('localStorage', DISMISS_KEY, String(Date.now()))
       } else if (data?.status === 'INVALID_EMAIL') {
         setError(t('Escribe un correo válido.', 'Enter a valid email address.'))
         setPhase('form')
