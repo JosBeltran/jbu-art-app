@@ -25,7 +25,7 @@ export default async function CatalogPage({ searchParams }) {
   const params = await searchParams
   if(params?.prints==='true')return PrintsPage({searchParams:Promise.resolve(params)})
   const { artworks, seriesNames, printArtworkIds, printImageMap, countryOptions } =
-    await getCatalogData({ country: params?.country, printsOnly: params?.prints === 'true', artworkType: params?.type })
+    await getCatalogData({ country: params?.country, includeHistorical: true, printsOnly: params?.prints === 'true', artworkType: params?.type })
 
   return (
     <main className={styles.shell}>
