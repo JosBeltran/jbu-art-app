@@ -16,6 +16,7 @@ import { notFound } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 import { serviceClient } from '@/lib/offersAuth'
 import { socialContext } from '@/lib/social/data.server'
+import { loadArtistByProfileId } from '@/lib/artistPublic.server'
 
 import { artworkJsonLd } from '@/lib/seo'
 import { getPublicPrintArtworks } from '@/lib/publicPrintDiscovery.server'
@@ -215,6 +216,9 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
   }
 
   const social = printPage ? null : await socialContext(artwork).catch(() => null)
+  // Autor público de la obra: la propia política de artist_profiles decide si
+  // el enlace aparece. Si no hay perfil visible, la ficha queda igual que antes.
+  const artist = printPage ? null : await loadArtistByProfileId(artwork.artist_profile_id)
 
   const db = serviceClient()
   const [shippingConfig, commentsEnabled] = await Promise.all([
@@ -257,6 +261,7 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(artworkJsonLd(artwork)).replace(/</g, '\\u003c') }} />
     <ArtworkDetailClient key={sku} printCountries={printCountries} country={country} artwork={artwork} siteSettings={siteSettings} commentsEnabled={commentsEnabled}
+      artist={artist}
       social={social ? { ...social, titleEn: artwork.title_en || '' } : null} />
   </>
 }

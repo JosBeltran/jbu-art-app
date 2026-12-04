@@ -79,10 +79,12 @@ interface ArtworkDetailClientProps {
   printCountries?: string[]
   siteSettings?: any
   social?: { config: object; presentation: { title: string; artist: string; description: string; domain: string }; version: string; titleEn: string } | null
+  /** Autor público de la obra (artist_profiles); null si no hay perfil visible. */
+  artist?: { profile_id: string; display_name: string; slug: string | null } | null
 }
 
 
-export default function ArtworkDetailClient({ artwork, siteSettings = null, social = null, printCountries = [], country = null, commentsEnabled = false }: ArtworkDetailClientProps) {
+export default function ArtworkDetailClient({ artwork, siteSettings = null, social = null, printCountries = [], country = null, commentsEnabled = false, artist = null }: ArtworkDetailClientProps) {
   const market = useMarket()
   const params = useSearchParams()
   const destination = browsingCountry(params.get('country'), market.country || country)
@@ -613,6 +615,15 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
               <p className={styles.meta}>
                 {[localized(artwork,'medium'), artwork.dimensions ? artwork.dimensions + (inches ? ` (${inches})` : '') : null, artwork.year].filter(Boolean).join(' · ')}
               </p>
+
+              {/* Enlace al autor: solo cuando la plataforma ya lo declaró público. */}
+              {artist?.slug && (
+                <p className={styles.artistLine}>
+                  <Link href={`/artist/${artist.slug}`} className={styles.artistLink}>
+                    {artist.display_name}
+                  </Link>
+                </p>
+              )}
 
             </div>
 

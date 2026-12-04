@@ -43,3 +43,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Cookie consent reads share a browser-document-scoped temporary choice when persistence is denied; the latest explicit grant or refusal must govern every optional integration without leaking consent across SSR requests.
 
 - Shared Carbon controls inherit the JBU purple action, focus, link and purple-tag tokens from app/globals.css; page modules own layout and surfaces only, so commerce behavior and theme contrast remain unchanged.
+
+- Artist onboarding, visibility and ownership are SQL-owned: applications and approvals live in artist_applications, editorial identity in artist_profiles, money terms in artist_commerce, roles only in user_roles; public exposure is decided by artist_is_visible (approved and paid month in force) so an expired month hides the artist without deleting work, and artist field guards keep sale and ownership state writable only by Admin or server paths.

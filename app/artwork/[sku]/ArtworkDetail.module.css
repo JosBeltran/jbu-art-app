@@ -690,3 +690,19 @@
 
 .backRow :global(.cds--breadcrumb-item) { min-width: 0; }
 .backRow :global(.cds--breadcrumb-item .cds--link) { overflow-wrap: anywhere; }
+
+/* Enlace al autor público de la obra (artist_profiles). */
+.artistLine {
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+}
+
+.artistLink {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
+.artistLink:hover {
+  text-decoration-thickness: 2px;
+}
