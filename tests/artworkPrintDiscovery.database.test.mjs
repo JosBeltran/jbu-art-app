@@ -101,6 +101,7 @@ before(async()=>{
   await db.exec("create function fine_art_studio_mockups(uuid[]) returns jsonb language sql as $$select '{}'::jsonb$$;create view fixture_existing_mockup_dependency as select fine_art_studio_mockups('{}'::uuid[]) payload")
   try {await db.exec(await migration('20261230_print_presentations.sql'));await db.exec(await migration('20270101_studio_default_commercial_mockup.sql'));await db.exec(await migration('20270101_studio_default_commercial_mockup.sql'))}
   catch(error){console.error('Presentation migration diagnostics',error.message,error.position,error.internalPosition,error.internalQuery,error.where);throw error}
+  await db.exec(await migration('20261205083616_4e9ad03e-83a3-466b-9828-8bda51df89b2.sql'))
 })
 after(()=>db.close())
 
@@ -115,7 +116,7 @@ test('migration backfills only recognized sizes without changing Artwork Print I
 })
 
 test('selection and draft pin a print without a master, then resolve only that print after attachment',async()=>{
-  const {id:source}=await one("insert into artwork_prints(id,artwork_id,title,size,size_code,is_active) values(gen_random_uuid(),$1,'Source A2','Portrait paper with border','A2',true) returning id",[art])
+  const {id:source}=await one("insert into artwork_prints(id,artwork_id,title,size,size_code,is_active) values(gen_random_uuid(),$1,'Source A2','Portrait paper with border','A2',false) returning id",[art])
   const {id:other}=await one("insert into artwork_prints(id,artwork_id,title,size,is_active) values(gen_random_uuid(),$1,'Other A2','A2',true) returning id",[art])
   const spec={externalVariantId:'a2',title:'A2',widthMm:420,heightMm:594,attributes:{size:'A2',orientation:'portrait'}}
   await one("insert into provider_catalog_products(provider_code,external_id,title) values('gelato','reference-paper','Paper')")
@@ -130,15 +131,17 @@ test('selection and draft pin a print without a master, then resolve only that p
   await one("select set_studio_print_selection($1,$2,$3,'{}',$4)",[actor,session,candidate,other])
   await one("select remove_studio_print_selection($1,$2,$3,'{}',$4)",[actor,session,candidate,other])
   assert.equal((await one('select criteria from product_discovery_sessions where id=$1',[session])).criteria.matrixSelections[0].artworkPrintId,source)
+  await assert.rejects(one("select set_studio_print_selection($1,$2,$3,'{}',$4)",[crypto.randomUUID(),session,candidate,source]),/wall_art_session_invalid/)
+  await assert.rejects(one("select set_studio_print_selection($1,$2,$3,'{}',$4)",[actor,session,candidate,crypto.randomUUID()]),/studio_artwork_print_required/)
   const payload=[{family:'fine_art_print',titleEs:'Pinned draft',variants:[{candidateId:candidate,artworkPrintId:source,
     attributes:{size:'A2',orientation:'portrait'},fit:'contain',borderMm:0,scenes:['gallery'],primaryScene:'gallery',prices:[]}]}]
   await one('update artwork_prints set is_active=false where id=$1',[source])
-  await assert.rejects(one('select save_wall_art_studio($1,$2,$3) ids',[actor,session,JSON.stringify(payload)]),/studio_artwork_print_required/)
-  await one('update artwork_prints set is_active=true where id=$1',[source])
   const {ids}=await one('select save_wall_art_studio($1,$2,$3) ids',[actor,session,JSON.stringify(payload)])
   const variant=await one('select * from product_variants where product_id=$1',[ids[0]])
   assert.equal(variant.artwork_print_id,source)
   assert.equal(variant.status,'draft')
+  assert.equal((await one('select is_active from artwork_prints where id=$1',[source])).is_active,false)
+  assert.equal((await db.query('select id from public_fine_art_variant_ids(null,array[$1]::uuid[])',[variant.id])).rows.length,0)
   await assert.rejects(one("update product_variants set artwork_print_id=$2 where id=$1",[variant.id,other]),/print_identity_locked/)
   await assert.rejects(one("update artwork_prints set size_code='A1' where id=$1",[source]),/print_identity_locked/)
   await assert.rejects(one('delete from artwork_prints where id=$1',[source]),/foreign key/)

@@ -9,14 +9,14 @@ No orders, checkout or fulfillment feature is introduced or changed.
 
 The Artwork Print editor has a normalized size selector. Recognized historical
 labels are backfilled without replacing records; unrecognized labels need an
-explicit choice. The descriptive size text remains independent. Only active
-Artwork Prints with a normalized size enable discovery configurations. Supplier
+explicit choice. The descriptive size text remains independent. In Admin Product Studio,
+Artwork Prints with a normalized size enable draft discovery whether active or inactive. Supplier
 availability, dimensions and orientation still apply; no file or DPI is required
 to discover, select or save a draft.
 
 Selections pin the exact Artwork Print ID in the existing session matrix
 manifest. Saved variants keep an FK in `product_variants.artwork_print_id`.
-Deactivating a selected print blocks saving; a different print of the same size
+Deactivating a selected print does not block draft preparation or activate any public sale; a different print of the same size
 does not silently replace it. Deletion and identity changes are restricted once
 a draft references the record. Existing saved products are not guessed or
 backfilled onto arbitrary source prints.
@@ -52,3 +52,5 @@ The focused pure-JavaScript tests run locally. PostgreSQL/image tests and the fu
 build run in the repository's print integration CI; the editing host could not
 clone or install packages because outbound DNS was unavailable.
 
+
+Admin title/SKU search includes artworks independently of print setup. An artwork without sizes can be selected and linked to its existing Artwork Prints editor; compatible normalized sizes are still required to select supplier configurations. The isolated Studio matching helpers must not be reused by storefront or checkout.

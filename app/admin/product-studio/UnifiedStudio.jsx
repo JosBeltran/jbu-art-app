@@ -12,7 +12,7 @@ import StudioEditorial, { studioProductContent } from '@/components/admin/produc
 import NativeCatalogBrowser from '@/components/admin/productCatalog/NativeCatalogBrowser'
 import NativeConfigurator from '@/components/admin/productCatalog/NativeConfigurator'
 import {artworkGeometry,variantOrientation} from '@/lib/productCatalog/configuration'
-import {compatibleArtworkPrints,expandPrintPresentations} from '@/lib/printPresentation'
+import {compatibleStudioPrints as compatibleArtworkPrints,expandStudioPrintPresentations as expandPrintPresentations} from '@/lib/productCatalog/studioPrints'
 import { SHIPPING_COUNTRY_CODES } from '@/lib/shippingCountries'
 import { studioValue, studioGroup,
   gelatoSeries, describeStudioVariant } from '@/lib/productCatalog/studioDiscovery'
@@ -363,6 +363,7 @@ export default function UnifiedStudio({ initialProvider = 'all' }) {
           }}>{t('Continuar publicación','Continue publishing')}</Button>
         </li>))}</ul>
       </details>}
+      {artwork && availablePrints.length===0 && <Link href={'/admin/prints?artwork='+artwork.id}>{t('Configurar tamaños en Artwork Prints','Configure sizes in Artwork Prints')}</Link>}
       {artwork && !artwork.primary_image_url && <p>{t('Añade una imagen principal a esta obra para continuar.','Add a primary image to this artwork to continue.')}</p>}
     </section>}
 
@@ -370,7 +371,7 @@ export default function UnifiedStudio({ initialProvider = 'all' }) {
       <h2>{t('Analizar obra','Analyze artwork')}</h2>
       <p>{geometry.known ? `${geometry.widthPx} × ${geometry.heightPx} px · ${geometry.orientation==='portrait' ? t('Vertical','Portrait') : geometry.orientation==='landscape' ? t('Horizontal','Landscape') : t('Cuadrada','Square')} · ${geometry.aspectRatio.toFixed(3)}:1`
         : t('Dimensiones en píxeles sin confirmar. Selecciona un archivo de producción con metadatos para estimar compatibilidad.','Pixel dimensions unconfirmed. Choose a production file with metadata to estimate compatibility.')}</p>
-      <p>{availablePrints.length} {t('Artwork Prints activos habilitan sus tamaños. El maestro puede cargarse después.','Active Artwork Prints enable their sizes. The master can be uploaded later.')}</p>
+      <p>{availablePrints.length} {t('tamaños configurados en Artwork Prints. El maestro puede cargarse después.','configured Artwork Print sizes. The master can be uploaded later.')}</p>
       <p>{t('El tamaño, recorte y resolución se revisarán para cada configuración. La orientación no cambia la identidad del producto.','Size, cropping and resolution are reviewed for each configuration. Artwork orientation does not change product identity.')}</p>
     </section>}
     {session && <NativeCatalogBrowser country={destination} key={session.id} providers={session.criteria?.providers || Object.keys(suppliers)}

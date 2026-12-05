@@ -6,7 +6,7 @@ import {useI18n} from '@/components/I18nProvider'
 import {configurationLabel} from '@/lib/productCatalog/presentations'
 import {studioValue} from '@/lib/productCatalog/studioDiscovery'
 import {configurationCompatibility,matchesAttributes,previewConfiguration,variantOrientation} from '@/lib/productCatalog/configuration'
-import {expandPrintPresentations} from '@/lib/printPresentation'
+import {expandStudioPrintPresentations as expandPrintPresentations} from '@/lib/productCatalog/studioPrints'
 import {readStudioMatrix,newMatrixCheckpoint,matrixConfigurationId,matrixDimensions,matrixCells,matrixCacheKey} from '@/lib/productCatalog/dynamicMatrix'
 import {callCatalog} from './useCatalog'
 import {supportsPrintBorder} from '@/lib/productCatalog/wallArt'
@@ -146,8 +146,8 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
           {t('Configurar tamaños en Artwork Prints','Configure sizes in Artwork Prints')}
         </Link>}
       </div>
-      {!eligible.length && <p role="status">{t('No hay un Artwork Print activo con un tamaño compatible para esta presentación.','No active Artwork Print has a compatible size for this presentation.')}</p>}
-      {eligible.length>0 && <p>{t('Tamaño habilitado por un Artwork Print activo. El maestro puede cargarse después; producción requiere validación.','Size enabled by an active Artwork Print. Upload the master later; production still requires validation.')}</p>}
+      {!eligible.length && <p role="status">{t('No hay un Artwork Print con un tamaño compatible para esta presentación.','No Artwork Print has a compatible size for this presentation.')}</p>}
+      {eligible.length>0 && <p>{t('Tamaño configurado en Artwork Prints. El maestro puede cargarse después; producción requiere validación.','Size configured in Artwork Prints. Upload the master later; production still requires validation.')}</p>}
       {orientations.size>1 && <Select id="studio-config-orientation" labelText={t('Orientación de la variante','Variant orientation')} value={orientations.has(orientation) ? orientation : ''}
         onChange={event=>{setOrientation(event.target.value);setFilters({});setFocus('');setCost(null);setVisible(100)}}>
         <SelectItem value="" text={t('Todas las orientaciones compatibles','All compatible orientations')} />

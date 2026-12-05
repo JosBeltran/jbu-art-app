@@ -58,8 +58,8 @@ export default function ArtworkStudioSearch({ artwork, disabled, onSelect }) {
         ? t('Buscando obras…', 'Searching artworks…')
         : current.failed
           ? t('No se pudo completar la búsqueda.', 'The search could not be completed.')
-          : current.items.length === 0 && t('No hay obras con especificaciones de print para esta búsqueda.',
-            'No artworks with print specifications match this search.'))}
+          : current.items.length === 0 && t('No hay obras con este título o SKU.',
+            'No artworks match this title or SKU.'))}
     </div>
   </div>
 }
