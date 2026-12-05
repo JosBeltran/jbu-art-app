@@ -6,6 +6,11 @@ import { Button } from '@carbon/react'
 import { useI18n } from '@/components/I18nProvider'
 import styles from '@/app/catalog/Catalog.module.css'
 
+export function PrintLoading() {
+  const {t}=useI18n()
+  return <p className={styles.empty} role="status">{t('Cargando prints…','Loading prints…')}</p>
+}
+
 export default function PrintLoadError({ partial = false } = {}) {
   const router = useRouter()
   const [retrying,startRetry] = useTransition()

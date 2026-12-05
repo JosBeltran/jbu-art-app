@@ -1,4 +1,5 @@
-import PrintLoadError from './PrintLoadError'
+import { Suspense } from 'react'
+import PrintLoadError, { PrintLoading } from './PrintLoadError'
 import { getPublicPrintCollection } from '@/lib/publicPrintDiscovery.server'
 import { promotionalPageMetadata } from '@/lib/social/promotional.server'
 import PrintCollection from './PrintCollection'
@@ -12,13 +13,19 @@ export async function generateMetadata({ searchParams }) {
   return promotionalPageMetadata('prints', { language: q?.lang })
 }
 
-export default async function PrintsPage({ searchParams }) {
+async function Collection({searchParams}) {
   const query = await searchParams
-  const { options: printOptions, countries, loadFailed, partial } = await getPublicPrintCollection(query?.country)
+  const { options, countries, loadFailed, partial } = await getPublicPrintCollection(query?.country)
+  return loadFailed ? <PrintLoadError /> : <PrintCollection options={options} countries={countries} partial={partial} />
+}
+
+export default function PrintsPage({ searchParams }) {
   return <main className={styles.shell}>
     <PrintsHero />
     <div className={styles.content}>
-      {loadFailed ? <PrintLoadError /> : <PrintCollection options={printOptions} countries={countries} partial={partial} />}
+      <Suspense fallback={<PrintLoading />}>
+        <Collection searchParams={searchParams} />
+      </Suspense>
     </div>
   </main>
 }

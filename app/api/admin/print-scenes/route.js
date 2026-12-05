@@ -1,4 +1,4 @@
-import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
+import { invalidatePrintScenes } from '@/lib/printDetailCache.server'
 import sharp from 'sharp'
 import {randomUUID} from 'node:crypto'
 import {requireCertificateAdmin,serviceClient,HttpError} from '@/lib/certificates/adminAuth.server'
@@ -16,7 +16,7 @@ async function admin(request,action) {
   try {
     await requireCertificateAdmin(request)
     const result = await action(serviceClient())
-    if (request.method!=='GET') invalidatePrintDetail()
+    if (request.method!=='GET') invalidatePrintScenes()
     return Response.json(result)
   } catch(error) {
     if (error?.code==='23505') return Response.json({error:'scene_target_already_assigned'},{status:409})

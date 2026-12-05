@@ -1,10 +1,9 @@
 import {createHash} from 'node:crypto'
 import {resolveMediaUrl} from '@/lib/artworkMedia'
 import {getRequestUser,serviceClient} from '@/lib/offersAuth'
-import {cachePrintDetail} from '@/lib/printDetailCache.server'
-import {loadShippingSettings} from '@/lib/shippingSettings.server'
+import {cachePrintDetail,cachePrintScenes} from '@/lib/printDetailCache.server'
 import {checked} from '@/lib/productCatalog/service'
-import {loadFineArtVariants} from '@/lib/productCatalog/commerce.server'
+import {readPublicPrintCatalog} from '@/lib/publicPrintCatalog.server'
 import {loadPrintRoomScenes} from '@/lib/productCatalog/roomScene.server'
 import {matchingRoomScenes} from '@/lib/productCatalog/roomScene'
 import {resolveWallPrintSpecification,wallPrintPage,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
@@ -29,39 +28,22 @@ const loadArtworkPrintFormats=cachePrintDetail('wall-artwork-print-formats',asyn
   })))
 })
 
-const loadWallCatalog=cachePrintDetail('wall-catalog-v1',async ()=>{
-  const db=serviceClient()
-  const shipping=await loadShippingSettings(db)
-  const [candidates,series]=await Promise.all([
-    loadFineArtVariants(db,shipping,{listing:true,deferPriceValidity:true,onPartialError:error=>{throw error}}),
-    checked(db.from('series').select('id,title')),
-  ])
-  const seriesTitles=new Map(series.map(row=>[row.id,row.title]))
-  const artworkIds=[...new Set(candidates.map(item=>item.artworkId))]
-  const artworks=new Map()
-  for(let start=0;start<artworkIds.length;start+=150) {
-    const rows=await checked(db.from('artworks_discoverable').select(
-      'id,series_id,series,primary_image_url,version_parent_id'
-    ).in('id',artworkIds.slice(start,start+150)))
-    for(const row of rows)artworks.set(row.id,row)
-  }
+const readSeries=cachePrintDetail('wall-series-titles',async()=>
+  Object.fromEntries((await checked(serviceClient().from('series').select('id,title'))).map(row=>[row.id,row.title])))
+
+async function loadWallCatalog() {
+  const [{rows,error},series]=await Promise.all([readPublicPrintCatalog(),readSeries()])
+  if(error)throw error
   const groups=new Map()
-  for(const item of candidates) {
-    const artwork=artworks.get(item.artworkId)
-    if(!artwork || !(item.previewGeometry?.widthMm>0 && item.previewGeometry?.heightMm>0))continue
-    if(!groups.has(item.artworkId))groups.set(item.artworkId,[])
-    const {widthMm,heightMm,borderMm,fit}=item.previewGeometry
-    const {id,artworkId,artworkSku,artworkTitle,artworkTitleEn,productId,productFamily,size,attributes,
-      countries,priceBooks,entries,presentationBorder,frameProfile}=item
-    groups.get(artworkId).push({id,artworkId,artworkSku,artworkTitle,artworkTitleEn,productId,productFamily,size,attributes,
-      series:seriesTitles.get(artwork.series_id) || artwork.series,seriesId:artwork.series_id,lineage:artwork.version_parent_id || artworkId,
-      countries,priceBooks,entries,presentationBorder,frameProfile,previewGeometry:{widthMm,heightMm,borderMm,fit},
-      gallery:item.gallery.slice(0,1),spaceImage:resolveMediaUrl(artwork.primary_image_url)})
+  for(const row of rows) {
+    if(!(row.previewGeometry?.widthMm>0 && row.previewGeometry?.heightMm>0))continue
+    if(!groups.has(row.artworkId))groups.set(row.artworkId,[])
+    groups.get(row.artworkId).push({...row,series:series[row.seriesId] || row.series})
   }
   return [...groups.values()]
-})
+}
 
-const loadSpace=cachePrintDetail('wall-space-v3',async id=>{
+const loadSpace=cachePrintScenes('wall-space-v3',async id=>{
   const db=serviceClient()
   const source=await checked(db.from('artworks_discoverable')
     .select('id,title,title_en,series,series_id,dimensions,primary_image_url,is_historical_version,version_kind,version_published_at,version_parent_id')
@@ -83,12 +65,22 @@ const loadSpace=cachePrintDetail('wall-space-v3',async id=>{
   }
 })
 
-const loadReferenceScenes=cachePrintDetail('wall-reference-scenes',async (id,productIds)=>{
+const loadReferenceScenes=cachePrintScenes('wall-reference-scenes',async (id,productIds)=>{
   const {scenes}=await loadPrintRoomScenes(serviceClient(),id,productIds.map(productId=>({productId})),null)
   return scenes
 })
 
+const sceneProductIds=cachePrintDetail('wall-scene-product-ids',async id=>{
+  const db=serviceClient()
+  const visible=await checked(db.from('artworks_discoverable').select('id').eq('id',id).maybeSingle())
+  if(!visible)return null
+  const rows=await checked(db.from('artwork_products').select('product_id,products!inner(status)')
+    .eq('artwork_id',id).eq('is_primary',true).eq('products.status','published'))
+  return [...new Set(rows.map(row=>row.product_id))].sort()
+})
+
 export async function GET(request) {
+  const started=performance.now()
   const {searchParams}=new URL(request.url)
   const id=searchParams.get('artwork')
   const country=searchParams.get('country')
@@ -99,33 +91,42 @@ export async function GET(request) {
     !fineArtCurrencies.includes(currency) || !Number.isSafeInteger(offset) || offset<0)
     return Response.json({error:'invalid_search'},{status:400})
   try {
-    const [data,catalog]=await Promise.all([loadSpace(id),loadWallCatalog()])
-    if(!data)return Response.json({error:'artwork_unavailable'},{status:404})
-    const referenceGroup=catalog.find(group=>group[0].artworkId===referenceId)
-    const referenceProductIds=[...new Set(referenceGroup?.map(row=>row.productId).filter(Boolean))].sort()
+    if(searchParams.get('scope')==='source') {
+      const data=await loadSpace(id)
+      return data ? Response.json(data) : Response.json({error:'artwork_unavailable'},{status:404})
+    }
     if(searchParams.get('scope')==='scenes') {
-      const referenceScenes=referenceGroup ? await loadReferenceScenes(referenceId,referenceProductIds) : []
+      const products=await sceneProductIds(referenceId)
+      const referenceScenes=products ? await loadReferenceScenes(referenceId,products) : []
       return Response.json({referenceScenes})
     }
+    if(searchParams.get('scope')==='formats') {
+      const ids=[...new Set(searchParams.getAll('item'))].sort()
+      if(!ids.length || ids.length>maxWallItems || !ids.every(isCommerceId))
+        return Response.json({error:'invalid_search'},{status:400})
+      const publicRows=await checked(serviceClient().from('artworks_discoverable').select('id').in('id',ids))
+      const visibleIds=publicRows.map(row=>row.id).sort()
+      return Response.json({artworkPrintFormats:visibleIds.length ? await loadArtworkPrintFormats(visibleIds) : {}})
+    }
+    const [data,catalog]=await Promise.all([loadSpace(id),loadWallCatalog()])
+    if(!data)return Response.json({error:'artwork_unavailable'},{status:404})
+    const dataReady=performance.now()
+    const referenceGroup=catalog.find(group=>group[0].artworkId===referenceId)
+    const referenceProductIds=[...new Set(referenceGroup?.map(row=>row.productId).filter(Boolean))].sort()
     const reference=referenceGroup?.[0] ||
       {series:data.sourceSeries,seriesId:data.sourceSeriesId,lineage:data.root}
     const {related,facets,nextOffset}=wallPrintPage(catalog,{reference,referenceId,country,currency,offset,searchParams})
-    const ids=[...new Set([id,...related.map(group=>group[0].artworkId)])].sort()
-    const [artworkPrintFormats,referenceScenes]=await Promise.all([
-      loadArtworkPrintFormats(ids).catch(error=>{
-        console.error('[print-space artwork prints]',error?.code || error?.message)
+    const referenceScenes=referenceId!==id && referenceGroup
+      ? await loadReferenceScenes(referenceId,referenceProductIds).catch(error=>{
+        console.error('[print-space scenes]',error?.code || error?.message)
         return null
-      }),
-      referenceId!==id && referenceGroup
-        ? loadReferenceScenes(referenceId,referenceProductIds).catch(error=>{
-          console.error('[print-space scenes]',error?.code || error?.message)
-          return null
-        }) : null,
-    ])
+      }) : null
     const lineage=Object.fromEntries(related.map(group=>[group[0].artworkId,group[0].lineage]))
     lineage[id]=data.root
     lineage[referenceId]=reference.lineage
-    return Response.json({...data,related,lineage,artworkPrintFormats,referenceScenes,facets,nextOffset})
+    return Response.json({...data,related,lineage,referenceScenes,facets,nextOffset},{
+      headers:{'Server-Timing':`print_data;dur=${(dataReady-started).toFixed(1)}, print_page;dur=${(performance.now()-dataReady).toFixed(1)}`},
+    })
   } catch(error) {
     console.error('[print-space]',error?.code || error?.message)
     return Response.json({error:'space_unavailable'},{status:503})

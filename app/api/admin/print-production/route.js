@@ -101,7 +101,6 @@ export function POST(request) {
       })
       if (error) throw error
       if (!data) throw new HttpError(409, 'approval_required')
-      invalidatePrintDetail()
       return { approved: true }
     }
     if (!['compare', 'generate', 'regenerate_preview'].includes(input.action) ||

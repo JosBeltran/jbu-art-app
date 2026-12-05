@@ -128,6 +128,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const closeHeadingRef=useRef(null)
   const [saveStatus,setSaveStatus]=useState('')
   const [space,setSpace]=useState(null)
+  const [sourceSpace,setSourceSpace]=useState(null)
+  const [formats,setFormats]=useState({})
   const [scenesByArtwork,setScenesByArtwork]=useState({})
   const [relatedError,setRelatedError]=useState(false)
   const sceneChoice=restored?.sceneChoice
@@ -190,7 +192,18 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   },[])
 
   const sceneGroups=roomScenes?.scenes
-  const fallbackScenes=space?.scenes
+  const fallbackScenes=space?.scenes || sourceSpace?.scenes
+  const needsSource=!sceneGroups?.length && !space
+  useEffect(()=>{
+    if(!needsSource || !sourceArtworkId || !country || !chargeCurrency)return
+    const request=new AbortController()
+    const query=new URLSearchParams({artwork:sourceArtworkId,country,currency:chargeCurrency,scope:'source'})
+    fetch('/api/prints/space?'+query,{signal:request.signal})
+      .then(response=>{if(!response.ok)throw new Error('space_unavailable');return response.json()})
+      .then(data=>{if(!request.signal.aborted)setSourceSpace(data)})
+      .catch(()=>{})
+    return ()=>request.abort()
+  },[needsSource,sourceArtworkId,country,chargeCurrency])
   const activeArtworkId=active?.artworkId || sourceArtworkId
   const activeProductId=active?.variant?.productId
   const referenceScenes=scenesByArtwork[activeArtworkId]
@@ -271,9 +284,11 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const searchKey=query.toString()
   const offset=page?.key===searchKey && space?.key===searchKey ? page.offset : 0
   const currentSearch=space?.key===searchKey ? space : null
+  const browse=panel==='prints' && showPiecePanel
+  const needsCatalog=browse && (!currentSearch || currentSearch.offset!==offset)
   const loading=Boolean(country && chargeCurrency && (!currentSearch || currentSearch.offset!==offset) && relatedError!==searchKey+'|'+offset)
   useEffect(()=>{
-    if(!country || !chargeCurrency)return
+    if(!country || !chargeCurrency || !needsCatalog)return
     const request=new AbortController()
     fetch('/api/prints/space?'+searchKey+'&offset='+offset,{signal:request.signal})
       .then(response=>{if(!response.ok)throw new Error('space_unavailable');return response.json()})
@@ -283,13 +298,12 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         setSpace(previous=>({...data,key:searchKey,offset,
           related:offset && previous?.key===searchKey ? [...previous.related,...data.related] : data.related,
           lineage:{...previous?.lineage,...data.lineage},
-          artworkPrintFormats:{...previous?.artworkPrintFormats,...data.artworkPrintFormats},
         }))
         setRelatedError(false)
       })
       .catch(()=>{if(!request.signal.aborted)setRelatedError(searchKey+'|'+offset)})
     return ()=>request.abort()
-  },[searchKey,offset,country,chargeCurrency])
+  },[searchKey,offset,country,chargeCurrency,needsCatalog])
 
   const marketGroups=useMemo(()=>(currentSearch?.related || []).map(options=>({
     options,
@@ -355,6 +369,32 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     setPage(null)
   }
 
+  // Technical formats are only needed when a placed piece has no purchasable
+  // variant matching the specification to apply.
+  const formatIds=target && panel==='piece' && showPiecePanel && country && chargeCurrency
+    ? [...new Set(wallItems.flatMap(row=>{
+      if(!row.variant || row.instanceId===active.instanceId || row.artworkId in formats)return []
+      const result=resolveWallPrintSpecification(row.options.filter(option=>option.previewGeometry),
+        row.variant,target,active.variant.previewGeometry,null,country,chargeCurrency)
+      return result.variant ? [] : [row.artworkId]
+    }))].sort().join(',') : ''
+  useEffect(()=>{
+    if(!formatIds)return
+    const request=new AbortController()
+    const ids=formatIds.split(',')
+    const query=new URLSearchParams({artwork:sourceArtworkId,country,currency:chargeCurrency,scope:'formats'})
+    for(const id of ids)query.append('item',id)
+    function finish(data) {
+      if(request.signal.aborted)return
+      setFormats(previous=>({...previous,...Object.fromEntries(ids.map(id=>[id,data?.[id] || null]))}))
+    }
+    fetch('/api/prints/space?'+query,{signal:request.signal})
+      .then(response=>{if(!response.ok)throw new Error('space_unavailable');return response.json()})
+      .then(data=>finish(data.artworkPrintFormats))
+      .catch(()=>finish(null))
+    return ()=>request.abort()
+  },[formatIds,sourceArtworkId,country,chargeCurrency])
+
   function applySpecification() {
     if(!target)return
     const outcomes={}
@@ -362,7 +402,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     const next=wallItems.map(row=>{
       if(!row.variant || row.instanceId===active.instanceId)return row
       const options=row.options.filter(option=>option.previewGeometry)
-      const result=resolveWallPrintSpecification(options,row.variant,target,active.variant.previewGeometry,space?.artworkPrintFormats?.[row.artworkId],country,chargeCurrency)
+      const result=resolveWallPrintSpecification(options,row.variant,target,active.variant.previewGeometry,formats[row.artworkId],country,chargeCurrency)
       if(!result.variant) {
         outcomes[row.instanceId]={variantId:row.variant.id,status:result.status,referenceVariantId:active.variant.id}
         return row
@@ -885,7 +925,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           {target && wallItems.some(row=>row.variant && row.instanceId!==active.instanceId) &&
             <Button kind="tertiary" size="sm" hasIconOnly renderIcon={PaintBrush} tooltipPosition="bottom"
               iconDescription={t('Aplicar especificación a las demás piezas','Apply specification to other pieces')}
-              disabled={!space && !relatedError} onClick={applySpecification} />}
+              disabled={Boolean(formatIds)} onClick={applySpecification} />}
           {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy} tooltipPosition="bottom"
             iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
           <Button kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan} tooltipPosition="bottom"
