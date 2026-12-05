@@ -7,29 +7,36 @@ const root=path.resolve(__dirname,'..')
 ;(async()=>{
  const dir=await fs.mkdtemp('/tmp/jbu-curation-')
  const mocks={
- 'next/dynamic':'export default ()=>()=>null',
- 'next/navigation':'export const useRouter=()=>({push(){}})',
+ 'next/dynamic':"import WallSpace from '@/components/prints/space/WallSpace'; export default load=>String(load).includes('WallSpace') ? WallSpace : ()=>null",
+ '@/components/market/MarketProvider':"export const useMarket=()=>({country:null})",
+ '@/components/shipping/ShippingProvider':"export const useShipping=()=>({globalCountries:['MX']})",
+ 'next/navigation':'export const useRouter=()=>({push(path){window.destination=path}})',
  '@/components/I18nProvider':"export const useI18n=()=>({locale:'es-MX',t:es=>es})",
  '@/components/CurrencyProvider':"export const useCurrency=()=>({chargeCurrency:'MXN'})",
  '@/context/CartContext':'export const useCart=()=>({addFineArtPrints(){}})',
  '@/lib/supabaseClient':'export const supabase={auth:{getUser:async()=>({data:{user:null}})}}',
  }
- const entry=`import {createRoot} from 'react-dom/client';import WallSpace from './components/prints/space/WallSpace';
+ const entry=`import {createRoot} from 'react-dom/client';import WallSpace from './components/prints/space/WallSpace';import CurationEntry from './app/curation/CurationEntry';
  const scene={id:'wall',targets:[{}],url:'/wall.svg',width:1200,height:800,placement:{corners:[[0,0],[1,0],[1,1],[0,1]],center:[.5,.5],widthCm:150,heightCm:100}};
  const first={id:'a',artworkId:'a',artworkTitle:'Pieza',productId:'product',countries:[],gallery:[{primary:true,illustration:true,url:'/art.svg'}],productFamily:'fine_art_print',size:'40x50',attributes:[],previewGeometry:{widthMm:400,heightMm:500,borderMm:0}};
  const companion={...first,id:'b',artworkId:'b',artworkTitle:'Segundo print',previewGeometry:{widthMm:150,heightMm:200,borderMm:0}};
  const later={...companion,id:'c',artworkId:'c',artworkTitle:'Tercer print'};
+ const purchasable={...companion,countries:['MX'],priceBooks:[{id:'book',status:'active',country:'MX',currency:'MXN',channel:'storefront'}],
+   entries:[{id:'entry',price_book_id:'book',product_variant_id:'b',status:'active',amount_minor:100000}]};
+ const alternative={...purchasable,id:'b-large',size:'50x70',previewGeometry:{widthMm:500,heightMm:700,borderMm:0},
+   entries:purchasable.entries.map(row=>({...row,product_variant_id:'b-large'}))};
+ const standalone=location.pathname==='/curation';
  window.searches=[];
  window.fetch=async url=>{
    const query=new URL(url,location.href).searchParams;
    window.searches.push(query.toString());
    if(query.has('offset')) {
      const firstPage=query.get('offset')==='0';
-     return {ok:true,json:async()=>({related:[[firstPage?companion:later]],scenes:[],nextOffset:firstPage?1:null})};
+     return {ok:true,json:async()=>({related:[firstPage?(standalone?[purchasable,alternative]:[companion]):[later]],scenes:[],nextOffset:firstPage?1:null})};
    }
    return {ok:true,json:async()=>({referenceScenes:[],artworkPrintFormats:{}})};
  };
- createRoot(document.getElementById('root')).render(<WallSpace initial={{variant:first}} variants={[first]} roomScenes={{scenes:[scene]}} country="MX" onClose={()=>{}}/>);`
+ createRoot(document.getElementById('root')).render(standalone?<CurationEntry/>:<WallSpace initial={{variant:first}} variants={[first]} roomScenes={{scenes:[scene]}} country="MX" onClose={()=>{}}/>);`
  await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,outfile:path.join(dir,'bundle.js'),jsx:'automatic',alias:{'@':root},plugins:[{name:'fixture',setup(b){
  b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined)
  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}))
@@ -37,7 +44,7 @@ const root=path.resolve(__dirname,'..')
  const carbon=await fs.readFile(path.join(root,'node_modules/@carbon/styles/css/styles.css'),'utf8')
  const server=http.createServer(async(req,res)=>{
  if(req.url.endsWith('.svg')){res.setHeader('Content-Type','image/svg+xml');return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="purple"/></svg>')}
- if(req.url==='/'){res.setHeader('Content-Type','text/html');return res.end(`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${carbon}</style><link rel="stylesheet" href="/bundle.css"><div id="root"></div><script src="/bundle.js"></script>`)}
+ if(req.url==='/' || req.url==='/curation'){res.setHeader('Content-Type','text/html');return res.end(`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${carbon}</style><link rel="stylesheet" href="/bundle.css"><div id="root"></div><script src="/bundle.js"></script>`)}
  if(req.url==='/bundle.js' || req.url==='/bundle.css'){
    res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':'text/css')
    return res.end(await fs.readFile(path.join(dir,req.url.slice(1))))
@@ -70,5 +77,29 @@ const root=path.resolve(__dirname,'..')
  assert.deepEqual(catalog,['0','1'])
  assert.deepEqual(errors,[])
  console.log('PASS: added a print and returned to both loaded pages without another catalog request')
+ for(const isMobile of [true,false]){
+   const direct=await browser.newPage({viewport:isMobile?{width:390,height:844}:{width:1440,height:900},isMobile,hasTouch:isMobile})
+   direct.setDefaultTimeout(5000)
+   direct.on('pageerror',e=>errors.push(e.message))
+   await direct.goto('http://127.0.0.1:'+server.address().port+'/curation')
+   await direct.getByText('Segundo print',{exact:true}).waitFor()
+   const buy=direct.getByRole('button',{name:'Comprar',exact:true})
+   assert.equal(await buy.isDisabled(),true)
+   assert.equal(await direct.getByRole('button',{name:'Pieza',exact:true}).count(),0)
+   const params=await direct.evaluate(()=>searches.find(q=>new URLSearchParams(q).has('offset')))
+   assert.ok(params && !new URLSearchParams(params).has('artwork'),'empty composition browses without a seed artwork')
+   await direct.getByRole('button',{name:'Agregar al muro',exact:true}).press('Enter')
+   await direct.getByRole('button',{name:'Listo',exact:true}).press('Enter')
+   await direct.getByRole('button',{name:'Segundo print',exact:true}).waitFor()
+   await direct.getByLabel('Tamaño',{exact:true}).selectOption('50x70')
+   await direct.getByRole('tab',{name:'Selección',exact:true}).press('Enter')
+   await buy.click()
+   await direct.waitForFunction(()=>window.destination==='/checkout/selection')
+   assert.deepEqual(await direct.evaluate(()=>JSON.parse(sessionStorage.getItem('jbu_curated_selection')).lines),
+     [{id:'b',variantId:'b-large',quantity:1}])
+   assert.deepEqual(errors,[])
+   await direct.close()
+ }
+ console.log('PASS: empty Curaduría to the existing checkout on mobile and desktop')
  }finally{await browser?.close();await new Promise(r=>server.close(r));await fs.rm(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

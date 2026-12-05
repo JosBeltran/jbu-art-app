@@ -87,15 +87,16 @@ export async function GET(request) {
   const currency=searchParams.get('currency')
   const referenceId=searchParams.get('reference') || id
   const offset=Number(searchParams.get('offset') || 0)
-  if(!isCommerceId(id) || !isCommerceId(referenceId) || !/^[A-Z]{2}$/.test(country || '') ||
+  if((id!==null && !isCommerceId(id)) || (referenceId!==null && !isCommerceId(referenceId)) || !/^[A-Z]{2}$/.test(country || '') ||
     !fineArtCurrencies.includes(currency) || !Number.isSafeInteger(offset) || offset<0)
     return Response.json({error:'invalid_search'},{status:400})
   try {
     if(searchParams.get('scope')==='source') {
-      const data=await loadSpace(id)
+      const data=id ? await loadSpace(id) : {scenes:await loadReferenceScenes(null,[])}
       return data ? Response.json(data) : Response.json({error:'artwork_unavailable'},{status:404})
     }
     if(searchParams.get('scope')==='scenes') {
+      if(!referenceId)return Response.json({error:'invalid_search'},{status:400})
       const products=await sceneProductIds(referenceId)
       const referenceScenes=products ? await loadReferenceScenes(referenceId,products) : []
       return Response.json({referenceScenes})
@@ -108,7 +109,7 @@ export async function GET(request) {
       const visibleIds=publicRows.map(row=>row.id).sort()
       return Response.json({artworkPrintFormats:visibleIds.length ? await loadArtworkPrintFormats(visibleIds) : {}})
     }
-    const [data,catalog]=await Promise.all([loadSpace(id),loadWallCatalog()])
+    const [data,catalog]=await Promise.all([id ? loadSpace(id) : {},loadWallCatalog()])
     if(!data)return Response.json({error:'artwork_unavailable'},{status:404})
     const dataReady=performance.now()
     const referenceGroup=catalog.find(group=>group[0].artworkId===referenceId)
@@ -122,8 +123,8 @@ export async function GET(request) {
         return null
       }) : null
     const lineage=Object.fromEntries(related.map(group=>[group[0].artworkId,group[0].lineage]))
-    lineage[id]=data.root
-    lineage[referenceId]=reference.lineage
+    if(id)lineage[id]=data.root
+    if(referenceId)lineage[referenceId]=reference.lineage
     return Response.json({...data,related,lineage,referenceScenes,facets,nextOffset},{
       headers:{'Server-Timing':`print_data;dur=${(dataReady-started).toFixed(1)}, print_page;dur=${(performance.now()-dataReady).toFixed(1)}`},
     })

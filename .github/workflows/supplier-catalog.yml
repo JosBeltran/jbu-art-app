@@ -14,6 +14,7 @@ on:
       - 'supabase/migrations/*studio_default_commercial_mockup.sql'
       - 'supabase/migrations/*studio_commercial_publication.sql'
       - 'app/prints/**'
+      - 'app/curation/**'
       - 'app/api/prints/**'
       - 'components/prints/space/**'
       - 'lib/publicPrint*.server.js'
