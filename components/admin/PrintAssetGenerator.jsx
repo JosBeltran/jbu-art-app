@@ -11,7 +11,7 @@ import { Download } from '@carbon/icons-react'
 import { useI18n } from '@/components/I18nProvider'
 import { authHeaders } from '@/lib/authHeaders'
 import { supabase } from '@/lib/supabaseClient'
-import { MAX_PRINT_SOURCE_BYTES, PRINT_ASSET_SIZES, PRINT_SOURCE_TYPES } from '@/lib/printAssetPresets'
+import { MAX_PRINT_SOURCE_BYTES, PRINT_ASSET_FAMILIES, PRINT_ASSET_SIZES, PRINT_SOURCE_TYPES } from '@/lib/printAssetPresets'
 import { uploadPrintSource } from '@/lib/printSourceUpload'
 
 import PrintProductionPanel, { printProductionLabel } from './PrintProductionPanel'
@@ -19,8 +19,12 @@ import { PRINT_OUTPUT_DPI } from '@/lib/printAssetLayout'
 import {printBorderMm} from '@/lib/printPresentation'
 import ArtworkPrintMasterUpload from './ArtworkPrintMasterUpload'
 
-const formats = Object.keys(PRINT_ASSET_SIZES)
-const empty = { master: false, paperType: '', source: 'primary', imageId: '', mode: 'preset', border_unit:'percent',border_value:5,borderMm: null, balancedDpi: null, outputDpi: null, edition: 'OPEN', editionLimit: '', title: '', description: '', price: '', replace: false, targets: {} }
+const formatGroups = PRINT_ASSET_FAMILIES.map(family => ({
+  ...family,
+  formats: Object.keys(PRINT_ASSET_SIZES).filter(size => PRINT_ASSET_SIZES[size].family === family.id)
+    .sort(family.id === 'iso-a' ? (a, b) => b.localeCompare(a) : undefined),
+}))
+const empty = { master: false, paperType: '', source: 'primary', imageId: '', orientation: 'auto', mode: 'preset', border_unit:'percent',border_value:5,borderMm: null, balancedDpi: null, outputDpi: null, edition: 'OPEN', editionLimit: '', title: '', description: '', price: '', replace: false, targets: {} }
 
 async function requestAssets(artworkId, { query = '', body, signal } = {}) {
   const response = await fetch('/api/admin/artworks/' + artworkId + '/print-assets' + query, {
@@ -63,8 +67,8 @@ export default function PrintAssetGenerator({ artworkId }) {
     return () => controller.abort()
   }, [artworkId])
 
-  const matching = Object.fromEntries(sizes.map(size => [size, (data?.variants || []).filter(row => row.format === size && row.edition_type === options.edition && (!preview || !row.orientation || row.orientation===(preview.previews.find(row=>row.size===size)?.width===preview.previews.find(row=>row.size===size)?.height ? 'square' : preview.previews.find(row=>row.size===size)?.width>preview.previews.find(row=>row.size===size)?.height ? 'landscape' : 'portrait')) && (options.mode!=='preset' || Math.abs(printBorderMm(row,size)-printBorderMm(options,size))<0.01))]))
-  const existingMaster = size => data?.variants.find(row=>row.format===size && row.edition_type==='OPEN' && (options.mode!=='preset' || Math.abs(printBorderMm(row,size)-printBorderMm(options,size))<0.01) && row.generated?.status==='MASTER_READY')
+  const matching = Object.fromEntries(sizes.map(size => [size, (data?.variants || []).filter(row => row.format === size && row.edition_type === options.edition && (!preview || !row.orientation || row.orientation===(preview.previews.find(row=>row.size===size)?.width===preview.previews.find(row=>row.size===size)?.height ? 'square' : preview.previews.find(row=>row.size===size)?.width>preview.previews.find(row=>row.size===size)?.height ? 'landscape' : 'portrait')) && (options.mode!=='preset' || Math.abs(printBorderMm(row,size)-printBorderMm(options,size))<0.1))]))
+  const existingMaster = size => data?.variants.find(row=>row.format===size && row.edition_type==='OPEN' && (options.mode!=='preset' || Math.abs(printBorderMm(row,size)-printBorderMm(options,size))<0.1) && row.generated?.status==='MASTER_READY')
   const pendingSizes=requested
   const hasReplacement = Object.values(matching).some(rows => rows.length > 0)
   const hasNew = Object.values(matching).some(rows => rows.length === 0)
@@ -113,6 +117,7 @@ export default function PrintAssetGenerator({ artworkId }) {
     setFile(null)
     setNotice(null)
     setResults([])
+    setRequested(next)
     setSizes(next)
   }
 
@@ -233,14 +238,30 @@ export default function PrintAssetGenerator({ artworkId }) {
         onClick={() => choose(['A2','A1'])}>{t('Preparar A2 y A1 pendientes', 'Prepare remaining A2 and A1')}</Button>
     </div>
     {data && <fieldset disabled={Boolean(busy)}>
-      <legend>{t('Tamaños para máster de edición abierta','Open edition master sizes')}</legend>
-      <div className="flex flex-wrap gap-3">
-        {formats.map(size=>{
-          const master=existingMaster(size)
-          const preset=PRINT_ASSET_SIZES[size]
-          return <Checkbox key={size} id={`print-master-size-${artworkId}-${size}`} checked={requested.includes(size)}
-            labelText={`${preset.label || size} · ${preset.mm.join(' × ')} mm${master ? ` · ${t('Máster existente','Existing master')} · ${measurement(master.generated.effectiveDpi)} DPI` : ''}`}
-            onChange={(_, {checked})=>setRequested(previous=>checked ? [...previous,size] : previous.filter(value=>value!==size))} />
+      <legend>{t('Tamaños de impresión','Print sizes')}</legend>
+      <p className="mb-2">{t('Tamaños seleccionados','Selected sizes')}: {requested.length}</p>
+      <div className="mb-3 grid gap-2">
+        {formatGroups.map(({ id, labels, formats }) => {
+          const selected = formats.filter(size => requested.includes(size)).length
+          return <details key={id} className="grid">
+            <summary className="cursor-pointer">{t(...labels)} · {selected}/{formats.length}</summary>
+            <div className="grid gap-1 py-2 pl-4">
+              {formats.length > 1 && <Checkbox id={`print-family-${artworkId}-${id}`}
+                labelText={t('Seleccionar toda la familia','Select the entire family')}
+                checked={selected === formats.length} indeterminate={selected > 0 && selected < formats.length}
+                onChange={() => setRequested(previous => selected === formats.length
+                  ? previous.filter(size => !formats.includes(size))
+                  : [...new Set([...previous, ...formats])])} />}
+              {formats.map(size => {
+                const master = existingMaster(size)
+                const preset = PRINT_ASSET_SIZES[size]
+                const label = preset.unit === 'mm' ? `${preset.label} · ${preset.mm.join(' × ')} mm` : preset.label
+                return <Checkbox key={size} id={`print-master-size-${artworkId}-${size}`} checked={requested.includes(size)}
+                  labelText={label + (master ? ` · ${t('Máster existente','Existing master')} · ${measurement(master.generated.effectiveDpi)} DPI` : '')}
+                  onChange={(_, { checked }) => setRequested(previous => checked ? [...previous, size] : previous.filter(value => value !== size))} />
+              })}
+            </div>
+          </details>
         })}
       </div>
       <Button size="sm" disabled={!pendingSizes.length} onClick={()=>choose(pendingSizes)}>{t('Preparar tamaños seleccionados','Prepare selected sizes')}</Button>
@@ -259,9 +280,9 @@ export default function PrintAssetGenerator({ artworkId }) {
     {sizes.length > 0 && <Tile>
       <form onSubmit={generate}>
         <fieldset disabled={Boolean(busy)} className="grid gap-4">
-          <h3>{t('Preparar para Prodigi', 'Prepare for Prodigi')} · {sizes.join(' / ')}</h3>
-          <p>{sizes.map(size => size + ' · ' + PRINT_ASSET_SIZES[size].mm.join(' × ') + ' mm').join(' / ')}</p>
-          <p>{t('Papel Enhanced Matte Art de 200 g/m². Las opciones nuevas se guardan como borrador.', 'Enhanced Matte Art 200 gsm paper. New options are saved as drafts.')}</p>
+          <h3>{t('Preparar archivos de impresión', 'Prepare print files')} · {sizes.join(' / ')}</h3>
+          <p>{sizes.map(size => PRINT_ASSET_SIZES[size].label).join(' / ')}</p>
+          <p>{t('Los Artwork Prints nuevos se guardan como borrador.', 'New Artwork Prints are saved as drafts.')}</p>
           <Select id="print-asset-deliverable" labelText={t('Qué guardar', 'What to save')} value={options.master ? 'both' : 'preview'}
             onChange={event => change('master', event.target.value === 'both')}>
             <SelectItem value="preview" text={t('Solo vista previa. Generar máster después', 'Preview only. Generate master later')} />
@@ -271,6 +292,13 @@ export default function PrintAssetGenerator({ artworkId }) {
             'Conserva tu archivo original. Para producir esta revisión más adelante, podrás volver a subirlo o elegir una fuente compatible.',
             'Keep your original file. When preparing this revision later, you can upload it again or choose a compatible source.',
           )}</p>}
+          {sizes.some(size => PRINT_ASSET_SIZES[size].orientations.includes('landscape')) &&
+            <Select id="print-asset-orientation" labelText={t('Orientación del papel','Paper orientation')}
+              value={options.orientation} onChange={event => changeLayout('orientation', event.target.value)}>
+              <SelectItem value="auto" text={t('Según la imagen de origen','Match the source image')} />
+              <SelectItem value="portrait" text={t('Vertical','Portrait')} />
+              <SelectItem value="landscape" text={t('Horizontal','Landscape')} />
+            </Select>}
           <Select id="print-asset-source" labelText={t('Origen', 'Source')} value={options.source}
             onChange={event => { resetPreview(); setOptions(previous => ({ ...previous, source: event.target.value, imageId: '' })) }}>
             <SelectItem value="primary" text={t('Fotografía principal guardada', 'Saved primary photo')} />
@@ -395,7 +423,8 @@ export default function PrintAssetGenerator({ artworkId }) {
         {row.generated.status === 'MASTER_READY' && <Button size="sm" kind="secondary" renderIcon={Download} disabled={Boolean(busy)} onClick={() => void download(row.id)}>{t('Descargar archivo maestro', 'Download master')}</Button>}
         <Button kind="ghost" size="sm" disabled={Boolean(busy)} onClick={()=>{
           choose([row.format])
-          setOptions({...empty,border_unit:row.border_unit || 'none',border_value:row.border_value || 0,edition:row.edition_type,targets:{[row.format]:row.id}})
+          setOptions({...empty,border_unit:row.border_unit || 'none',border_value:row.border_value || 0,
+            orientation:row.orientation==='square' ? 'auto' : row.orientation || 'auto',edition:row.edition_type,targets:{[row.format]:row.id}})
         }}>{t('Preparar otra revisión','Prepare another revision')}</Button>
         <Button as={Link} href={'/admin/prints?artwork=' + artworkId + '&variant=' + row.id} kind="ghost" size="sm">{t('Abrir opción de print', 'Open print option')}</Button>
       </div>

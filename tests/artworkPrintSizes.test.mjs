@@ -38,7 +38,7 @@ test('editing and duplicating preserve the normalized code and validate the allo
   const input={...row,id:active.id,create:false,currency:'MXN',price:100,edition_type:'OPEN',finish:'FINE_ART'}
   assert.equal(validatePrintForm(input).size_code,'A2')
   assert.throws(()=>validatePrintForm({...input,size_code:'arbitrary'}),/invalid_print_size/)
-  assert.equal(Object.keys(PRINT_SIZE_CATALOG).length,25)
+  assert.equal(Object.keys(PRINT_SIZE_CATALOG).length,28)
 })
 
 
