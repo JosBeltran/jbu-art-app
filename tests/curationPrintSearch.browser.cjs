@@ -1,0 +1,74 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Optional standalone browser runner. */
+/* Real WallSpace, Carbon controls and image components; only IO boundaries are mocked. */
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),http=require('node:http')
+const {build}=require(process.env.ESBUILD_MODULE || 'esbuild')
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const root=path.resolve(__dirname,'..')
+;(async()=>{
+ const dir=await fs.mkdtemp('/tmp/jbu-curation-')
+ const mocks={
+ 'next/dynamic':'export default ()=>()=>null',
+ 'next/navigation':'export const useRouter=()=>({push(){}})',
+ '@/components/I18nProvider':"export const useI18n=()=>({locale:'es-MX',t:es=>es})",
+ '@/components/CurrencyProvider':"export const useCurrency=()=>({chargeCurrency:'MXN'})",
+ '@/context/CartContext':'export const useCart=()=>({addFineArtPrints(){}})',
+ '@/lib/supabaseClient':'export const supabase={auth:{getUser:async()=>({data:{user:null}})}}',
+ }
+ const entry=`import {createRoot} from 'react-dom/client';import WallSpace from './components/prints/space/WallSpace';
+ const scene={id:'wall',targets:[{}],url:'/wall.svg',width:1200,height:800,placement:{corners:[[0,0],[1,0],[1,1],[0,1]],center:[.5,.5],widthCm:150,heightCm:100}};
+ const first={id:'a',artworkId:'a',artworkTitle:'Pieza',productId:'product',countries:[],gallery:[{primary:true,illustration:true,url:'/art.svg'}],productFamily:'fine_art_print',size:'40x50',attributes:[],previewGeometry:{widthMm:400,heightMm:500,borderMm:0}};
+ const companion={...first,id:'b',artworkId:'b',artworkTitle:'Segundo print',previewGeometry:{widthMm:150,heightMm:200,borderMm:0}};
+ const later={...companion,id:'c',artworkId:'c',artworkTitle:'Tercer print'};
+ window.searches=[];
+ window.fetch=async url=>{
+   const query=new URL(url,location.href).searchParams;
+   window.searches.push(query.toString());
+   if(query.has('offset')) {
+     const firstPage=query.get('offset')==='0';
+     return {ok:true,json:async()=>({related:[[firstPage?companion:later]],scenes:[],nextOffset:firstPage?1:null})};
+   }
+   return {ok:true,json:async()=>({referenceScenes:[],artworkPrintFormats:{}})};
+ };
+ createRoot(document.getElementById('root')).render(<WallSpace initial={{variant:first}} variants={[first]} roomScenes={{scenes:[scene]}} country="MX" onClose={()=>{}}/>);`
+ await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,outfile:path.join(dir,'bundle.js'),jsx:'automatic',alias:{'@':root},plugins:[{name:'fixture',setup(b){
+ b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined)
+ b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}))
+ }}]})
+ const carbon=await fs.readFile(path.join(root,'node_modules/@carbon/styles/css/styles.css'),'utf8')
+ const server=http.createServer(async(req,res)=>{
+ if(req.url.endsWith('.svg')){res.setHeader('Content-Type','image/svg+xml');return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="purple"/></svg>')}
+ if(req.url==='/'){res.setHeader('Content-Type','text/html');return res.end(`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${carbon}</style><link rel="stylesheet" href="/bundle.css"><div id="root"></div><script src="/bundle.js"></script>`)}
+ if(req.url==='/bundle.js' || req.url==='/bundle.css'){
+   res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':'text/css')
+   return res.end(await fs.readFile(path.join(dir,req.url.slice(1))))
+ }
+ res.writeHead(404).end()
+ });await new Promise(r=>server.listen(0,'127.0.0.1',r))
+ let browser
+ try {
+ browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']})
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ page.setDefaultTimeout(5000)
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.goto('http://127.0.0.1:'+server.address().port)
+ const browse=page.getByRole('button',{name:'Más prints',exact:true})
+ await browse.waitFor()
+ assert.deepEqual(await page.evaluate(()=>searches.filter(query=>new URLSearchParams(query).has('offset'))),[],
+   'opening Curaduría must not fetch the catalog before browsing')
+ await browse.press('Enter')
+ await page.getByText('Segundo print',{exact:true}).waitFor()
+ await page.getByRole('button',{name:'Ver más prints',exact:true}).press('Enter')
+ await page.getByText('Tercer print',{exact:true}).waitFor()
+ await page.getByRole('button',{name:'Agregar al muro',exact:true}).last().press('Enter')
+ await page.getByRole('button',{name:'Listo',exact:true}).press('Enter')
+ await page.getByRole('button',{name:'Tercer print',exact:true}).waitFor()
+ await browse.press('Enter')
+ await page.getByText('Segundo print',{exact:true}).waitFor()
+ await page.getByText('Tercer print',{exact:true}).waitFor()
+ const catalog=await page.evaluate(()=>searches.map(q=>new URLSearchParams(q)).filter(p=>p.has('offset')).map(p=>p.get('offset')))
+ assert.deepEqual(catalog,['0','1'])
+ assert.deepEqual(errors,[])
+ console.log('PASS: added a print and returned to both loaded pages without another catalog request')
+ }finally{await browser?.close();await new Promise(r=>server.close(r));await fs.rm(dir,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -7,7 +7,7 @@ import { Reset } from '@carbon/icons-react'
 import { useMarket } from '@/components/market/MarketProvider'
 import { browsingCountry } from '@/lib/market'
 import { artworkPrintHref } from '@/lib/printRoutes'
-import { catalogMoney, marketVariant } from '@/lib/productCatalog/commerce'
+import { catalogMoney } from '@/lib/productCatalog/commerce'
 import { useCurrency } from '@/components/CurrencyProvider'
 import { useI18n } from '@/components/I18nProvider'
 import EditorialCard from '@/components/catalog/EditorialCard'
@@ -57,8 +57,8 @@ export default function PrintCollection({ options, countries = [], partial = fal
   const collections = [...new Set(published.map(row => row.series).filter(Boolean))].sort()
   const groups = new Map()
   for (const option of published) {
-    const quote = country ? marketVariant(option,country,chargeCurrency) : null
-    const row = { ...option, price:quote?.amountMinor / 100 || null }
+    const amount=country ? option.prices[country]?.[chargeCurrency] : null
+    const row = { ...option, price:amount==null ? null : amount / 100 }
     if ((size && row.size !== size) || (edition && row.edition !== edition) || (series && row.series !== series) ||
       ![row.title, row.titleEn, row.artworkTitle, row.artworkTitleEn, row.size].filter(Boolean).join(' ').toLocaleLowerCase(locale).includes(phrase)) continue
     if (!groups.has(row.artworkSku)) groups.set(row.artworkSku, [])
