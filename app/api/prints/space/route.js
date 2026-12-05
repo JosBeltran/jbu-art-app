@@ -102,6 +102,11 @@ export async function GET(request) {
     const [data,catalog]=await Promise.all([loadSpace(id),loadWallCatalog()])
     if(!data)return Response.json({error:'artwork_unavailable'},{status:404})
     const referenceGroup=catalog.find(group=>group[0].artworkId===referenceId)
+    const referenceProductIds=[...new Set(referenceGroup?.map(row=>row.productId).filter(Boolean))].sort()
+    if(searchParams.get('scope')==='scenes') {
+      const referenceScenes=referenceGroup ? await loadReferenceScenes(referenceId,referenceProductIds) : []
+      return Response.json({referenceScenes})
+    }
     const reference=referenceGroup?.[0] ||
       {series:data.sourceSeries,seriesId:data.sourceSeriesId,lineage:data.root}
     const {related,facets,nextOffset}=wallPrintPage(catalog,{reference,referenceId,country,currency,offset,searchParams})
@@ -112,7 +117,7 @@ export async function GET(request) {
         return null
       }),
       referenceId!==id && referenceGroup
-        ? loadReferenceScenes(referenceId,[...new Set(referenceGroup.map(row=>row.productId).filter(Boolean))].sort()).catch(error=>{
+        ? loadReferenceScenes(referenceId,referenceProductIds).catch(error=>{
           console.error('[print-space scenes]',error?.code || error?.message)
           return null
         }) : null,

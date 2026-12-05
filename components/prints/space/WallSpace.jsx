@@ -128,6 +128,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const closeHeadingRef=useRef(null)
   const [saveStatus,setSaveStatus]=useState('')
   const [space,setSpace]=useState(null)
+  const [scenesByArtwork,setScenesByArtwork]=useState({})
   const [relatedError,setRelatedError]=useState(false)
   const sceneChoice=restored?.sceneChoice
   const [pinnedScene,setPinnedScene]=useState(null)
@@ -192,7 +193,20 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const fallbackScenes=space?.scenes
   const activeArtworkId=active?.artworkId || sourceArtworkId
   const activeProductId=active?.variant?.productId
-  const referenceScenes=space?.referenceScenes?.[activeArtworkId]
+  const referenceScenes=scenesByArtwork[activeArtworkId]
+  useEffect(()=>{
+    if(!country || !chargeCurrency || !activeArtworkId || activeArtworkId===sourceArtworkId || referenceScenes)return
+    const request=new AbortController()
+    const params=new URLSearchParams({artwork:sourceArtworkId,reference:activeArtworkId,
+      country,currency:chargeCurrency,scope:'scenes'})
+    fetch('/api/prints/space?'+params,{signal:request.signal})
+      .then(response=>{if(!response.ok)throw new Error('space_unavailable');return response.json()})
+      .then(({referenceScenes:scenes})=>{
+        if(!request.signal.aborted)setScenesByArtwork(previous=>({...previous,[activeArtworkId]:scenes || []}))
+      })
+      .catch(()=>{}) // Supplemental ambient scenes are optional.
+    return ()=>request.abort()
+  },[activeArtworkId,sourceArtworkId,country,chargeCurrency,referenceScenes])
   const sceneTarget=useMemo(()=>({artworkId:activeArtworkId,productId:activeProductId}),
     [activeArtworkId,activeProductId])
   const sceneScope=roomSceneScope(sceneTarget)
@@ -248,7 +262,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const activeGeometry=active?.geometry
   const target=useMemo(()=>wallPrintSpecification(activeVariant),[activeVariant])
   const matchingActive=Boolean(sameSpecification && target)
-  const query=new URLSearchParams({artwork:sourceArtworkId,reference:seedId || sourceArtworkId,
+  // Keep catalog pagination tied to the work that opened the composition.
+  const query=new URLSearchParams({artwork:sourceArtworkId,
     country:country || '',currency:chargeCurrency || ''})
   for(const [field,value] of Object.entries(matchingActive ? {...filters,...target} : filters)) {
     if(value)query.set(field,value)
@@ -268,14 +283,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         setSpace(previous=>({...data,key:searchKey,offset,
           related:offset && previous?.key===searchKey ? [...previous.related,...data.related] : data.related,
           lineage:{...previous?.lineage,...data.lineage},
-          referenceScenes: data.referenceScenes ? {...previous?.referenceScenes,[seedId || sourceArtworkId]:data.referenceScenes} : previous?.referenceScenes,
           artworkPrintFormats:{...previous?.artworkPrintFormats,...data.artworkPrintFormats},
         }))
         setRelatedError(false)
       })
       .catch(()=>{if(!request.signal.aborted)setRelatedError(searchKey+'|'+offset)})
     return ()=>request.abort()
-  },[searchKey,offset,country,chargeCurrency,seedId,sourceArtworkId])
+  },[searchKey,offset,country,chargeCurrency])
 
   const marketGroups=useMemo(()=>(currentSearch?.related || []).map(options=>({
     options,
