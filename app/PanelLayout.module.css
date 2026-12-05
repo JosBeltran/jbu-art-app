@@ -82,6 +82,13 @@
   }
 }
 
+@media (min-width: 66rem) {
+  .adminShell[data-nav-expanded='false'] .adminMain { margin-left: 3rem; }
+  .adminShell[data-nav-expanded='true'] .adminMain { margin-left: 16rem; }
+  .adminShell[data-nav-expanded='false'] .sideNav { width: 3rem; }
+  .adminShell[data-nav-expanded='true'] .sideNav { width: 16rem; }
+}
+
 /* Admin móvil: la barra inferior sustituye al botón de menú; "Más" abre el menú lateral. */
 @media (max-width: 47.99rem) {
   .adminHeader :global(.cds--header__menu-toggle) { display: none !important; }

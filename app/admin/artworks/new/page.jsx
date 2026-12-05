@@ -27,6 +27,8 @@ import CreateSeriesModal from '@/components/CreateSeriesModal'
 import { useI18n } from '@/components/I18nProvider'
 import { optimizeImageInBackground } from '@/lib/mediaOptimizer'
 import styles from './NewArtwork.module.css'
+import ArtworkIdentityFields from '@/components/admin/ArtworkIdentityFields'
+import { artworkIdentityPayload } from '@/lib/artworkIdentity'
 
 export default function NewArtworkPage() {
   const router = useRouter()
@@ -42,6 +44,8 @@ export default function NewArtworkPage() {
   const [isSeriesModalOpen, setIsSeriesModalOpen] = useState(false)
 
   const [title, setTitle] = useState('')
+  const [kind, setKind] = useState('PAINTING')
+  const [artistId, setArtistId] = useState('')
   const [series, setSeries] = useState('DECO')
   const [seriesNumber, setSeriesNumber] = useState('')
   const [medium, setMedium] = useState('Acrílico y resina epóxica sobre madera')
@@ -69,32 +73,14 @@ export default function NewArtworkPage() {
         return
       }
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', session.user.id)
-        .maybeSingle()
-
-      const { data: userRow } = await supabase
-        .from('users')
-        .select('role')
-        .eq('id', session.user.id)
-        .maybeSingle()
-
-      const roleUpper = String(profile?.role || userRow?.role || '').toUpperCase()
-      const adminEmails = String(process.env.NEXT_PUBLIC_ADMIN_EMAILS || '')
-        .split(',')
-        .map((email) => email.trim().toLowerCase())
-        .filter(Boolean)
-      const isAdmin =
-        roleUpper === 'ADMIN' ||
-        roleUpper === 'ADMINISTRADOR' ||
-        adminEmails.includes(String(session.user.email || '').toLowerCase())
+      const { data: isAdmin } = await supabase.rpc('is_jbu_admin')
 
       if (!isAdmin) {
         router.push('/collection')
         return
       }
+
+      setArtistId(session.user.id)
 
       const { data: seriesData } = await supabase
         .from('series')
@@ -201,6 +187,7 @@ export default function NewArtworkPage() {
       const parsedBasePrice = basePrice ? parseFloat(basePrice) : null
 
       const newArtworkData = {
+        ...artworkIdentityPayload(kind, artistId),
         title: title.trim(),
         sku: sku.toLowerCase(),
         series: series,
@@ -374,6 +361,7 @@ export default function NewArtworkPage() {
           <section className={styles.section}>
             <p className={styles.sectionLabel}>{t('Datos de la pieza', 'Artwork details')}</p>
             <div className={styles.fields}>
+              <ArtworkIdentityFields kind={kind} artistId={artistId} onKindChange={setKind} onArtistChange={setArtistId} />
               <div className={styles.full}>
                 <TextInput
                   id="title"

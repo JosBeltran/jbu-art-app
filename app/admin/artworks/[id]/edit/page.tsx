@@ -34,6 +34,8 @@ import {
 } from '@carbon/react'
 import { ArrowLeft, Save, TrashCan, Add, ArrowUp, ArrowDown, StarFilled, Video, Image as ImageIcon, Draggable } from '@carbon/icons-react'
 import styles from './EditArtwork.module.css'
+import ArtworkIdentityFields from '@/components/admin/ArtworkIdentityFields'
+import { artworkKind, artworkIdentityPayload } from '@/lib/artworkIdentity'
 
 interface AdditionalImage {
   id?: string // Si ya existe en la BD
@@ -78,6 +80,8 @@ export default function EditArtworkPage({ params, searchParams }: {
 
   const [formData, setFormData] = useState({
     title: '',
+    artwork_kind: 'PAINTING',
+    artist_profile_id: '',
     sku: '',
     series: 'DECO',
     series_id: '',
@@ -173,6 +177,8 @@ export default function EditArtworkPage({ params, searchParams }: {
         setVersionFlags({ historical: artwork.is_historical_version === true, draft: artwork.version_kind === 'SUCCESSOR' && !artwork.version_published_at })
         setFormData({
           title: artwork.title || '',
+          artwork_kind: artworkKind(artwork.artwork_kind),
+          artist_profile_id: artwork.artist_profile_id || '',
           sku: artwork.sku || '',
           series: artwork.series || 'DECO',
           series_id: artwork.series_id || '',
@@ -340,7 +346,15 @@ export default function EditArtworkPage({ params, searchParams }: {
     setErrorMsg('')
     setSuccessMsg('')
 
+    let identity
+    try { identity = artworkIdentityPayload(formData.artwork_kind, formData.artist_profile_id) }
+    catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : t('Identificación inválida', 'Invalid artwork identity'))
+      setSaving(false)
+      return
+    }
     const updatePayload = {
+      ...identity,
       title: formData.title.trim(),
       sku: formData.sku.trim(),
       series: formData.series,
@@ -389,13 +403,15 @@ export default function EditArtworkPage({ params, searchParams }: {
     }
 
     // 1. Actualizar la obra principal
-    const { error: artworkError } = await supabase
+    const { data: savedArtwork, error: artworkError } = await supabase
       .from('artworks')
       .update(updatePayload)
       .eq('id', id)
+      .select('id, artwork_kind, artist_profile_id')
+      .single()
 
-    if (artworkError) {
-      setErrorMsg(t('Error al actualizar obra: ', 'Error updating artwork: ') + artworkError.message)
+    if (artworkError || !savedArtwork || savedArtwork.artwork_kind !== identity.artwork_kind || savedArtwork.artist_profile_id !== identity.artist_profile_id) {
+      setErrorMsg(t('Error al actualizar obra: ', 'Error updating artwork: ') + (artworkError?.message || t('No se confirmó el guardado.', 'Save could not be confirmed.')))
       setSaving(false)
       return
     }
@@ -516,6 +532,9 @@ export default function EditArtworkPage({ params, searchParams }: {
                 </div>
               </div>
               <div className={styles.grid2}>
+                <ArtworkIdentityFields kind={formData.artwork_kind} artistId={formData.artist_profile_id}
+                  onKindChange={(value: string) => setFormData(prev => ({ ...prev, artwork_kind: value }))}
+                  onArtistChange={(value: string) => setFormData(prev => ({ ...prev, artist_profile_id: value }))} />
                 <TextInput id="title" name="title" labelText={t('Título', 'Title')} value={formData.title} onChange={handleChange} required />
                 <TextInput id="sku" name="sku" labelText={t('SKU', 'SKU')} value={formData.sku} onChange={handleChange} required />
                 <div>

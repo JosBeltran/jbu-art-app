@@ -71,26 +71,8 @@ export default function AdminLayout({ children }) {
         return
       }
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .maybeSingle()
-
-      // Roles viven en la tabla separada user_roles (RLS: cada usuario lee los suyos).
-      // La columna users.role no existe; consultarla provocaba un 400 en consola.
-      const { data: roleRows } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', user.id)
-
-      const role = profile?.role || roleRows?.[0]?.role || ''
-      const roleUpper = String(role).toUpperCase()
-      const adminEmails = (process.env.NEXT_PUBLIC_ADMIN_EMAILS || '')
-        .split(',')
-        .map((email) => email.trim().toLowerCase())
-        .filter(Boolean)
-      const isUserAdmin = roleUpper === 'ADMIN' || roleUpper === 'ADMINISTRADOR' || adminEmails.includes((user.email || '').toLowerCase())
+      // The database validates the separate role using this user's session.
+      const { data: isUserAdmin } = await supabase.rpc('is_jbu_admin')
 
       if (!isUserAdmin) {
         window.location.href = '/'
@@ -139,11 +121,12 @@ export default function AdminLayout({ children }) {
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${styles.adminShell}`} data-nav-expanded={isSideNavExpanded ? 'true' : 'false'}>
       <Header aria-label="JBU Studio Backoffice" className={`cds--header cds--header--g100 ${styles.adminHeader}`}>
         <HeaderMenuButton
           aria-label={isSideNavExpanded ? t('Cerrar menú', 'Close menu') : t('Abrir menú', 'Open menu')}
           isActive={isSideNavExpanded}
+          aria-expanded={isSideNavExpanded}
           onClick={() => setIsSideNavExpanded((expanded) => !expanded)}
           isCollapsible
         />
@@ -169,6 +152,9 @@ export default function AdminLayout({ children }) {
           aria-label={t('Menú de administración', 'Admin menu')}
           expanded={isSideNavExpanded}
           isPersistent={isDesktop}
+          isRail={isDesktop}
+          addMouseListeners={false}
+          addFocusListeners={false}
           className={styles.sideNav}
           onOverlayClick={() => setIsSideNavExpanded(false)}
         >

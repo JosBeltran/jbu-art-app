@@ -1,4 +1,5 @@
 'use client'
+import { matchesArtworkKind } from '@/lib/artworkIdentity'
 import { getAvailability, publicStatusLabel } from '@/lib/artworkStatus'
 import { localizedSeriesName, getLocalizedSeriesContent } from '@/lib/seriesContent'
 import { catalogArtworkType, catalogQueryHref } from '@/lib/catalogUrl'
@@ -31,6 +32,7 @@ import { useCurrency } from '@/components/CurrencyProvider'
 
 type Artwork = {
   id: string
+  artwork_kind?: string
   sku?: string
   title?: string
   series?: string
@@ -95,6 +97,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
   const searchQuery = searchParams.get('q') || ''
   const market = useMarket()
   const selectedCountryCode = searchParams.has('country') ? selectedCountry(searchParams.get('country')) : market.country
+  const kindFilter = ['PAINTING', 'PHOTOGRAPHY'].includes(searchParams.get('kind') || '') ? searchParams.get('kind') || 'ALL' : 'ALL'
   const artworkType = catalogArtworkType(searchParams.get('type'))
   const artworkTypeOptions = [
     { id: 'ALL', text: t('Todas las obras', 'All Artworks') },
@@ -130,7 +133,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     // silently restores the original selection on the next render.
     const query = new URLSearchParams(searchParams)
     query.delete('page')
-    if (changes.clear) for (const key of ['q', 'sort', 'status']) query.delete(key)
+    if (changes.clear) for (const key of ['q', 'sort', 'status', 'kind']) query.delete(key)
     const keepLanding = landingSeries && changes.series === undefined
     router.push(catalogQueryHref(keepLanding ? pathname : '/catalog', query.toString(), {
       ...(landingPrints ? { prints: true } : {}),
@@ -155,7 +158,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
       const editionState = !printsOnly && isPhysicalEdition(artwork) ? editionAvailability(artwork.editionCounts) : null
       const status = editionState ? (['limited', 'available'].includes(editionState) && artworkStatus(artwork) === 'AVAILABLE' ? 'AVAILABLE' : 'SOLD') : artworkStatus(artwork)
       const matchesStatus = statusFilter === 'ALL' || (statusFilter === 'AVAILABLE' ? status === 'AVAILABLE' : status !== 'AVAILABLE')
-      return (!query || haystack.includes(query)) && (selectedSeries === 'ALL' || matchesSeriesFilter(artwork.series, selectedSeries, seriesNames, lang)) && matchesStatus && (printsOnly ? hasPrints.has(String(artwork.id)) : itemAvailableInCountry(artwork, selectedCountryCode))
+      return matchesArtworkKind(artwork, kindFilter) && (!query || haystack.includes(query)) && (selectedSeries === 'ALL' || matchesSeriesFilter(artwork.series, selectedSeries, seriesNames, lang)) && matchesStatus && (printsOnly ? hasPrints.has(String(artwork.id)) : itemAvailableInCountry(artwork, selectedCountryCode))
     })
 
     const priceForSort = (artwork: Artwork) => printsOnly ? printImageMap[artwork.id]?.startingPriceMxn || 0 : artworkPrice(artwork)
@@ -165,7 +168,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
       if (sortOrder === 'TITLE') return String(L(a, 'title') || '').localeCompare(String(L(b, 'title') || ''), locale)
       return String(b.created_at || '').localeCompare(String(a.created_at || ''))
     })
-  }, [initialArtworks, searchQuery, selectedSeries, statusFilter, sortOrder, printsOnly, hasPrints, L, locale, seriesNames, lang, selectedCountryCode, printImageMap])
+  }, [initialArtworks, searchQuery, selectedSeries, statusFilter, sortOrder, printsOnly, hasPrints, L, locale, seriesNames, lang, selectedCountryCode, printImageMap, kindFilter])
 
   const page = Math.min(Math.max(1, Math.ceil(filteredArtworks.length / pageSize)), Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1)
   const displayedArtworks = filteredArtworks.slice((page - 1) * pageSize, page * pageSize)
@@ -185,8 +188,8 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     router.push(catalogQueryHref(pathname, query.toString()), { scroll: false })
   }
 
-  const hasActiveFilters = Boolean(searchQuery.trim() || selectedSeries !== 'ALL' || statusFilter !== 'ALL' || printsOnly || selectedCountryCode || artworkType !== 'ALL' || sortOrder !== 'RECENT')
-  const activeFilterCount = Number(Boolean(searchQuery.trim())) + Number(selectedSeries !== 'ALL') + Number(statusFilter !== 'ALL') + Number(printsOnly) + Number(sortOrder !== 'RECENT') + Number(artworkType !== 'ALL')
+  const hasActiveFilters = Boolean(searchQuery.trim() || selectedSeries !== 'ALL' || statusFilter !== 'ALL' || printsOnly || selectedCountryCode || artworkType !== 'ALL' || kindFilter !== 'ALL' || sortOrder !== 'RECENT')
+  const activeFilterCount = Number(Boolean(searchQuery.trim())) + Number(selectedSeries !== 'ALL') + Number(statusFilter !== 'ALL') + Number(printsOnly) + Number(sortOrder !== 'RECENT') + Number(artworkType !== 'ALL') + Number(kindFilter !== 'ALL')
   const selectedSeriesOption = seriesOptions.find((option) => matchesSeriesFilter(option.id, selectedSeries, seriesNames, lang) || (option.id === 'ALL' && selectedSeries === 'ALL')) || seriesOptions[0]
   const seriesRow = selectedSeries !== 'ALL'
     ? seriesNames.find((s) => sameSeries(s.title, selectedSeries))
@@ -239,6 +242,15 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
             updateCatalogQuery({ series: next })
           }}
         />
+      </section>
+
+      <section className={styles.filterSection}>
+        <Select id="catalog-artwork-kind" labelText={t('Pintura / Fotografía', 'Painting / Photography')} value={kindFilter}
+          onChange={event => updateLocalFilter('kind', event.target.value === 'ALL' ? undefined : event.target.value)}>
+          <SelectItem value="ALL" text={t('Todas', 'All')} />
+          <SelectItem value="PAINTING" text={t('Pintura', 'Painting')} />
+          <SelectItem value="PHOTOGRAPHY" text={t('Fotografía', 'Photography')} />
+        </Select>
       </section>
 
       {!printsOnly && <section className={styles.filterSection}>
