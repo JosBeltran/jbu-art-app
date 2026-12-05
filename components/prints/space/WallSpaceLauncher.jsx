@@ -12,10 +12,10 @@ function Loading() {
 
 const WallSpace=dynamic(()=>import('./WallSpace'),{ssr:false,loading:Loading})
 
-/** @param {{initial: any, variants?: any[], roomScenes?: any, country?: string | null, curate?: boolean, renderPreview?: (open: () => void) => import("react").ReactNode}} props */
-export default function WallSpaceLauncher({initial,variants=[],roomScenes=null,country=null,curate=false,renderPreview}) {
+/** @param {{initial: any, variants?: any[], roomScenes?: any, country?: string | null, curate?: boolean, openInitially?: boolean, renderPreview?: (open: () => void) => import("react").ReactNode}} props */
+export default function WallSpaceLauncher({initial,variants=[],roomScenes=null,country=null,curate=false,openInitially=false,renderPreview}) {
   const {t}=useI18n()
-  const [open,setOpen]=useState(false)
+  const [open,setOpen]=useState(openInitially)
   const openSpace=()=>setOpen(true)
   return <>
     {renderPreview?.(openSpace)}

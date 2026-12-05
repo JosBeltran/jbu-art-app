@@ -25,6 +25,8 @@ import styles from './WallSpace.module.css'
 const Camera=dynamic(()=>import('./WallCamera'),{ssr:false})
 const fields={paper:['Papel','Paper'],frame:['Marco','Frame'],size:['Tamaño','Size'],border:['Borde','Margin'],series:['Serie','Series'],orientation:['Orientación','Orientation']}
 const emptySources={}
+const blankWall={id:'blank-wall',width:1200,height:800,
+  placement:{corners:[[0,0],[1,0],[1,1],[0,1]],center:[.5,.5],widthCm:300,heightCm:200}}
 const views=[['space','Espacio','Space',Image],['selection','Selección','Selection',Receipt]]
 const fullPhoto=[0,0,1,1]
 const defaultRectangle=[.18,.15,.82,.78]
@@ -109,6 +111,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const xrOverlay=useRef(null)
   const mounted=useRef(false)
   const [wallItems,setWallItems]=useState(()=>{
+    if(!restored && !initial)return []
     if(!restored)return [{...(initial.variant ? printItem(initial.variant,variants,roomScenes?.sources || {}) : initial),instanceId:'piece-0',center:null}]
     return restored.items.map((item,index)=>{
       const options=variants.filter(row=>row.artworkId===item.artworkId && row.previewGeometry)
@@ -144,7 +147,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const [camera,setCamera]=useState(false)
   const [rectangle,setRectangle]=useState(restored?.rectangle || defaultRectangle)
   const [measurement,setMeasurement]=useState(null)
-  const [panel,setPanel]=useState('piece')
+  const [panel,setPanel]=useState(initial ? 'piece' : 'prints')
   const [revealedPrint,setRevealedPrint]=useState(null)
   const [candidate,setCandidate]=useState(null)
   const cancelPlacementRef=useRef(null)
@@ -171,7 +174,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     ? Number(restored?.widthCm) || estimatePhotoWallWidth(photo,rectangle,active?.geometry) : null)
 
 
-  const sourceArtworkId=initial.artworkId || initial.variant?.artworkId
+  const sourceArtworkId=initial?.artworkId || initial?.variant?.artworkId
   useEffect(()=>{
     mounted.current=true
     const request=new AbortController()
@@ -193,11 +196,12 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
 
   const sceneGroups=roomScenes?.scenes
   const fallbackScenes=space?.scenes || sourceSpace?.scenes
-  const needsSource=!sceneGroups?.length && !space
+  const needsSource=!sceneGroups?.length && !sourceSpace && (!sourceArtworkId || !space)
   useEffect(()=>{
-    if(!needsSource || !sourceArtworkId || !country || !chargeCurrency)return
+    if(!needsSource || !country || !chargeCurrency)return
     const request=new AbortController()
-    const query=new URLSearchParams({artwork:sourceArtworkId,country,currency:chargeCurrency,scope:'source'})
+    const query=new URLSearchParams({country,currency:chargeCurrency,scope:'source'})
+    if(sourceArtworkId)query.set('artwork',sourceArtworkId)
     fetch('/api/prints/space?'+query,{signal:request.signal})
       .then(response=>{if(!response.ok)throw new Error('space_unavailable');return response.json()})
       .then(data=>{if(!request.signal.aborted)setSourceSpace(data)})
@@ -210,8 +214,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   useEffect(()=>{
     if(!country || !chargeCurrency || !activeArtworkId || activeArtworkId===sourceArtworkId || referenceScenes)return
     const request=new AbortController()
-    const params=new URLSearchParams({artwork:sourceArtworkId,reference:activeArtworkId,
+    const params=new URLSearchParams({reference:activeArtworkId,
       country,currency:chargeCurrency,scope:'scenes'})
+    if(sourceArtworkId)params.set('artwork',sourceArtworkId)
     fetch('/api/prints/space?'+params,{signal:request.signal})
       .then(response=>{if(!response.ok)throw new Error('space_unavailable');return response.json()})
       .then(({referenceScenes:scenes})=>{
@@ -223,9 +228,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const sceneTarget=useMemo(()=>({artworkId:activeArtworkId,productId:activeProductId}),
     [activeArtworkId,activeProductId])
   const sceneScope=roomSceneScope(sceneTarget)
-  const availableScenes=useMemo(()=>compositionRoomScenes(sceneGroups || [],
-    [...(fallbackScenes || []),...(referenceScenes || [])],sceneTarget),
-    [sceneGroups,fallbackScenes,referenceScenes,sceneTarget])
+  const includeBlankWall=!sourceArtworkId || sceneChoice?.id===blankWall.id
+  const blankWallName=t('Muro vacío','Blank wall')
+  const availableScenes=useMemo(()=>{
+    const rooms=compositionRoomScenes(sceneGroups || [],
+      [...(fallbackScenes || []),...(referenceScenes || [])],sceneTarget)
+    return includeBlankWall ? [{...blankWall,name:blankWallName},...rooms] : rooms
+  },[sceneGroups,fallbackScenes,referenceScenes,sceneTarget,includeBlankWall,blankWallName])
   const chosen=pinnedScene || (sceneChoice && availableScenes.find(scene=>scene.id===sceneChoice.id)) || availableScenes[0]
   const selectableScenes=chosen && !availableScenes.some(scene=>scene.id===chosen.id) ? [chosen,...availableScenes] : availableScenes
   const mode=viewMode || (photo ? 'photo' : chosen ? 'room' : 'photo')
@@ -242,8 +251,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const scene=useMemo(()=>mode==='photo' ? (photo ? {...photo,placement:photoPlacement} : null) : mode==='room' ? compositionRoomWall(chosen) : null,
     [mode,photo,photoPlacement,chosen])
   const sceneUrl=scene?.url
+  const hasScene=Boolean(sceneUrl || scene?.id===blankWall.id)
   const wall=useMemo(()=>calibratedWall(scene),[scene])
-  const estimatedRoom=mode==='room' && Boolean(wall) && scene!==chosen
+  const estimatedRoom=mode==='room' && Boolean(wall) && (scene!==chosen || scene?.id===blankWall.id)
   const centerFor=row=>row.center || wall?.center || [.5,.5]
   const result=useMemo(()=>wallItems.map(row=>({row,...placeWallItem(scene,row.geometry,row.center || wall?.center || [.5,.5])})),
     [wallItems,scene,wall])
@@ -261,13 +271,13 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const name=row=>t(row.title,row.titleEn || row.title)
   const priceLabel=price=>catalogMoney(price.amountMinor,price.currency,locale)
 
-  const stage=useStageSize(stageRef,mode+'|'+(sceneUrl || '')+'|'+selectionOpen+'|'+camera)
+  const stage=useStageSize(stageRef,mode+'|'+(sceneUrl || scene?.id || '')+'|'+selectionOpen+'|'+camera)
   const hasVisiblePiece=visibleResult.some(item=>item.projection?.corners && item.row.image)
   const canBrowseEmptyWall=wall && !wallItems.length
   const showPiecePanel=(hasVisiblePiece || (canBrowseEmptyWall && panel==='prints')) && !selectionOpen && !camera && !candidate && !expandedWall && !preparingPhoto
   const candidateCenter=candidate && (candidate.center || insertionPosition(candidate.row.geometry))
   const candidateProjection=wall && candidate && placeWallItem(scene,candidate.row.geometry,candidateCenter).projection
-  const crampedWall=sceneUrl && stage?.[1]<120 && !expandedWall
+  const crampedWall=hasScene && stage?.[1]<120 && !expandedWall
 
   const seedImage=active?.image
   const seedId=active?.artworkId
@@ -276,8 +286,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const target=useMemo(()=>wallPrintSpecification(activeVariant),[activeVariant])
   const matchingActive=Boolean(sameSpecification && target)
   // Keep catalog pagination tied to the work that opened the composition.
-  const query=new URLSearchParams({artwork:sourceArtworkId,
-    country:country || '',currency:chargeCurrency || ''})
+  const query=new URLSearchParams({country:country || '',currency:chargeCurrency || ''})
+  if(sourceArtworkId)query.set('artwork',sourceArtworkId)
   for(const [field,value] of Object.entries(matchingActive ? {...filters,...target} : filters)) {
     if(value)query.set(field,value)
   }
@@ -348,7 +358,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     return filtered.map(({options,matches})=>{
       let best=null
       for(const {variant,choices} of matches) {
-        const score=wallPrintAffinity(variant,reference,space?.lineage || {},colors?.seedImage===seedImage ? colors.values : null)+
+        const score=wallPrintAffinity(variant,reference,space?.lineage || {},colors?.seedImage===seedImage ? colors?.values : null)+
           (target && wallPrintMatches(choices,target) ? 0.5 : 0)
         if(!best || score>best.score)best={variant,score}
       }
@@ -382,7 +392,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     if(!formatIds)return
     const request=new AbortController()
     const ids=formatIds.split(',')
-    const query=new URLSearchParams({artwork:sourceArtworkId,country,currency:chargeCurrency,scope:'formats'})
+    const query=new URLSearchParams({country,currency:chargeCurrency,scope:'formats'})
+    if(sourceArtworkId)query.set('artwork',sourceArtworkId)
     for(const id of ids)query.append('item',id)
     function finish(data) {
       if(request.signal.aborted)return
@@ -632,7 +643,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       saveId.current=id
       const draft={
         id,name:saveName.trim(),
-        composition:{version:1,sourceArtworkId,viewMode:mode,rectangle,widthCm,heightCm,
+        composition:{version:1,sourceArtworkId:sourceArtworkId || wallItems[0].artworkId,viewMode:mode,rectangle,widthCm,heightCm,
           sceneChoice:chosen ? {scope:sceneScope,id:chosen.id} : null,
           activeIndex:Math.max(0,wallItems.findIndex(row=>row.instanceId===activeInstanceId)),
           photo:photo ? {width:photo.width,height:photo.height} : null,
@@ -828,11 +839,11 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
                 <div className={styles.photoActions}>{backToRoom}{photoControls}{arControl}</div>
                 {photoMessages}
               </div>}
-              {sceneUrl && <div className={styles.canvas} data-short={stage?.[1]<88}
+              {hasScene && <div className={styles.canvas} data-short={stage?.[1]<88}
                 style={{'--scene-ratio':scene.width/scene.height}}>
                 <div className={styles.stage} data-calibrated={!preparingPhoto} ref={stageRef} style={{aspectRatio:scene.width/scene.height}}>
                   {/* Local blobs stay local; remote backgrounds retain their decoded image during replacement. */}
-                  <StableSceneImage src={sceneUrl} className={styles.wallImage} alt={scene.name || t('Foto de la sala','Room photo')} />
+                  {sceneUrl && <StableSceneImage src={sceneUrl} className={styles.wallImage} alt={scene.name || t('Foto de la sala','Room photo')} />}
                   {mode==='photo' && !candidate && <PhotoCalibration rectangle={rectangle} onChange={setRectangle}
                     empty={preparingPhoto || !stage?.every(value=>value>0) || !hasVisiblePiece} />}
                   {stage?.every(value=>value>0) && visibleResult.map(({row,projection})=>{
@@ -989,7 +1000,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         {currentSearch && !related.length && !loading && <p role="status">{hasFilters
           ? t('Ningún print coincide con estos filtros.','No prints match these filters.')
           : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
-        <div className={styles.related}>{[...(initial.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
+        <div className={styles.related}>{[...(initial?.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
           <article key={row.artworkId} className={styles.card} data-revealed={revealedPrint===row.artworkId}>
             <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 85vw, 16rem"
               className={styles.cardImage} />
