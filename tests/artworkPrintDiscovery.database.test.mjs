@@ -1,6 +1,7 @@
 import {before,after,test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {PRINT_SIZE_CATALOG} from '../lib/artworkPrintSizes.js'
 import {PGlite} from '@electric-sql/pglite'
 const art='10000000-0000-4000-8000-000000000001'
 const print='10000000-0000-4000-8000-000000000002'
@@ -70,7 +71,9 @@ before(async()=>{
 
   for(const file of migrations)await db.exec(await migration(file))
   await db.exec(`
-    alter table artwork_prints add column image_url text,add column print_gallery_image_id uuid,add column print_provenance_image_id uuid;
+    alter table artworks add column description text,add column description_en text;
+    alter table artwork_prints add column currency text,add column title_en text,add column description text,
+      add column description_en text,add column max_edition_size int,add column image_url text,add column print_gallery_image_id uuid,add column print_provenance_image_id uuid;
     create table artwork_images(id uuid,artwork_id uuid,image_url text);
     create table provenance_event_images_public(id uuid,artwork_id uuid,image_url text);
     alter table print_asset_generations
@@ -101,6 +104,7 @@ before(async()=>{
   await db.exec("create function fine_art_studio_mockups(uuid[]) returns jsonb language sql as $$select '{}'::jsonb$$;create view fixture_existing_mockup_dependency as select fine_art_studio_mockups('{}'::uuid[]) payload")
   try {await db.exec(await migration('20261230_print_presentations.sql'));await db.exec(await migration('20270101_studio_default_commercial_mockup.sql'));await db.exec(await migration('20270101_studio_default_commercial_mockup.sql'))}
   catch(error){console.error('Presentation migration diagnostics',error.message,error.position,error.internalPosition,error.internalQuery,error.where);throw error}
+  await db.exec(await migration('20270111_artwork_print_photo_formats.sql'))
   await db.exec(await migration('20261205083616_4e9ad03e-83a3-466b-9828-8bda51df89b2.sql'))
 })
 after(()=>db.close())
@@ -112,7 +116,42 @@ test('migration backfills only recognized sizes without changing Artwork Print I
   assert.equal((await one("select normalized_artwork_print_size('50 × 70 cm') code")).code,'50X70CM')
   assert.equal((await one("select normalized_artwork_print_size('custom') code")).code,null)
   const catalog=(await db.query('select code,width_mm,height_mm from artwork_print_sizes')).rows
-  assert.equal(catalog.length,25)
+  assert.deepEqual(Object.fromEntries(catalog.map(row=>[row.code,[Number(row.width_mm),Number(row.height_mm)]])),
+    Object.fromEntries(Object.entries(PRINT_SIZE_CATALOG).map(([code,preset])=>[code,preset.mm])))
+})
+
+test('photo generation stores drafts with exact sizes and rejects equivalent duplicate presentations',async()=>{
+  const toPixels=mm=>Math.round(mm/25.4*150)
+  const commit=async({size,orientation,mode='preset',request=crypto.randomUUID(),selected=null,expected=null,unit='percent',border=5})=>{
+    const mm=PRINT_SIZE_CATALOG[size].mm
+    const [paperWidthMm,paperHeightMm]=orientation==='landscape' ? [...mm].reverse() : mm
+    const width=toPixels(paperWidthMm),height=toPixels(paperHeightMm)
+    const layout={algorithmVersion:1,size,mode,orientation,width,height,paperWidthMm,paperHeightMm,
+      left:1,top:1,artworkWidth:width-2,artworkHeight:height-2,outputDpi:150,minimumEffectiveDpi:0,
+      marginsMm:{left:1,top:1,bottom:1,right:1},paperType:'Photo paper',borderSpec:{unit,value:border}}
+    const {saved}=await one(`select commit_print_asset_revision($1,$2,$3,$4,$5,'OPEN',$6,$7,$8,
+      null,'/private-fixture.webp',$9,'margin',150,null,null,null,null,$10) saved`,[
+      art,request,actor,crypto.randomUUID(),size,selected,Boolean(selected),expected,
+      JSON.stringify({sha256:'fixture'}),JSON.stringify(layout),
+    ])
+    return saved
+  }
+  const portrait=await commit({size:'40X80CM',orientation:'portrait',mode:'quality',unit:'mm',border:20})
+  const landscape=await commit({size:'40X80CM',orientation:'landscape',mode:'quality',unit:'mm',border:20})
+  assert.notEqual(portrait.print_id,landscape.print_id)
+  const revised=await commit({size:'40X80CM',orientation:'portrait',mode:'quality',unit:'mm',border:20,
+    selected:portrait.print_id,expected:portrait.revision_id})
+  assert.equal(revised.print_id,portrait.print_id)
+  assert.notEqual(revised.revision_id,portrait.revision_id)
+
+  const request=crypto.randomUUID()
+  const original=await commit({size:'70X70CM',orientation:'square',request})
+  const retry=await commit({size:'70X70CM',orientation:'square',request})
+  assert.equal(retry.revision_id,original.revision_id)
+  await assert.rejects(commit({size:'70X70CM',orientation:'square',unit:'mm',border:35}),/generation_conflict/)
+  assert.deepEqual(await one('select size_code,orientation,is_active from artwork_prints where id=$1',[original.print_id]),
+    {size_code:'70X70CM',orientation:'square',is_active:false})
+  assert.equal((await one('select count(*)::int total from product_variants where artwork_print_id=$1',[original.print_id])).total,0)
 })
 
 test('selection and draft pin a print without a master, then resolve only that print after attachment',async()=>{

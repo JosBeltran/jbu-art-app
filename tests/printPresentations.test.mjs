@@ -59,3 +59,28 @@ test('A0 preset renders an actual 300 DPI master within the 50 MiB target',async
   assert.deepEqual([metadata.width,metadata.height,metadata.density],[9933,14043,300])
   assert.ok(master.length<50*1024*1024)
 })
+
+test('provider matching uses dimensions and orientation, not a similar metric or imperial label',()=>{
+  const photo={...prints[0],size_code:'40X50CM'}
+  const match=(widthMm,heightMm)=>expandPrintPresentations({...variant,widthMm,heightMm},[photo]).length
+  assert.equal(match(400,500),1)
+  assert.equal(match(406.4,508),0)
+  assert.equal(match(500,400),0)
+  const square={...photo,size_code:'70X70CM',orientation:'square'}
+  assert.equal(expandPrintPresentations({...variant,widthMm:700,heightMm:700,attributes:{orientation:'square'}},[square]).length,1)
+})
+
+test('a prepared panoramic preview keeps its embedded border without rendering another one',async()=>{
+  const source={width:1000,height:2000}
+  const geometry=printAssetGeometry('40X80CM',printLayoutOptions({mode:'preset',outputDpi:150,
+    border_unit:'mm',border_value:15},printLayoutPolicy({})),source)
+  const image=await sharp({create:{...source,channels:3,background:'#4c2184'}}).png().toBuffer()
+  const master=await renderPrintMaster(image,geometry)
+  const preview=await sharp(master).resize({height:800}).webp().toBuffer()
+  const print={size_code:'40X80CM',orientation:'portrait',border_unit:'mm',border_value:15}
+  const result=await assessPreparedFiles(print,preview,master)
+  assert.deepEqual([result.layout.width,result.layout.height],[geometry.width,geometry.height])
+  assert.equal(result.layout.left,0)
+  assert.equal(result.layout.artworkWidth,geometry.width)
+  assert.equal(Math.round(result.dpi),150)
+})
