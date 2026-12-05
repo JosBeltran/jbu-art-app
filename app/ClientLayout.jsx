@@ -26,7 +26,7 @@ function ThemedShell({ children }) {
   const isVerifyPage = pathname.startsWith('/verify');
   // El espacio del coleccionista tiene su propia cabecera y barra inferior.
   const isAccountPage = pathname === '/auctions' ||
-    ['/profile', '/collection', '/offers', '/notifications'].some(path => pathname === path || pathname.startsWith(`${path}/`));
+    ['/profile', '/collection', '/offers', '/notifications', '/studio'].some(path => pathname === path || pathname.startsWith(`${path}/`));
   const showPublicHeader = !isAuthPage && !isAdminPage && !isVerifyPage && !isAccountPage;
   const showPublicBottomNav = !isAdminPage && !isVerifyPage && !isAccountPage;
 

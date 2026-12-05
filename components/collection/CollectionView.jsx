@@ -14,6 +14,7 @@ import PhysicalEditionPendingPurchases from './PhysicalEditionPendingPurchases'
 import PhysicalEditionCollectionCard from './PhysicalEditionCollectionCard'
 import CollectionRegistry from './CollectionRegistry'
 import { InlineNotification } from '@carbon/react'
+import {collectionTab} from '@/lib/accountNavigation'
 
 const statusTag = (status, t) => {
   if (status === 'PENDING_CONFIRMATION') return {type:'gray',label:t('Pendiente de confirmación','Pending confirmation')}
@@ -46,10 +47,10 @@ export default function CollectionView({ previewData = null }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const tabParam = searchParams.get('tab')
-  const [selectedIndex, setSelectedIndex] = useState(tabParam === 'favorites' ? 2 : 0)
+  const [selectedIndex, setSelectedIndex] = useState(collectionTab(tabParam))
 
   useEffect(() => {
-    if (tabParam === 'favorites') setSelectedIndex(2)
+    setSelectedIndex(collectionTab(tabParam))
   }, [tabParam])
 
   useEffect(() => {
@@ -96,7 +97,15 @@ export default function CollectionView({ previewData = null }) {
   return <main className={styles.page}><div className={styles.shell}>
     <header className={styles.header}><p className={styles.eyebrow}>{t('Registro privado de arte', 'Private art registry')}</p><h1 className={styles.title}>{t('Colección de', 'Collection of')} {collectorName}</h1><p className={styles.subtitle}>{t('Obras vinculadas a tu cuenta, certificados de autenticidad y seguimiento de tus adquisiciones.', 'Artworks linked to your account, authenticity certificates and tracking of your purchases.')}</p></header>
     {registry?.warnings?.length > 0 && <InlineNotification kind="warning" hideCloseButton title={t('Lectura incompleta', 'Incomplete read')} subtitle={`${t('Algunos datos no pudieron consultarse. No significa que no existan.', 'Some data could not be read. This does not mean it does not exist.')} ${registry.warnings.map(w => `${w.section}: ${w.code}`).join(' · ')}`} />}
-    <Tabs selectedIndex={selectedIndex} onChange={({ selectedIndex: i }) => setSelectedIndex(i)}>
+    <Tabs selectedIndex={selectedIndex} onChange={({ selectedIndex: i }) => {
+      setSelectedIndex(i)
+      if (!readOnly) {
+        const next = new URLSearchParams(searchParams.toString())
+        const key = ['artworks', 'orders', 'favorites', 'certificates'][i]
+        if (key && i > 0) next.set('tab', key); else next.delete('tab')
+        router.replace(`/collection${next.size ? '?' + next.toString() : ''}`, {scroll:false})
+      }
+    }}>
       <TabList aria-label={t('Colección y compras', 'Collection and purchases')}>
         <Tab>{t('Mis obras', 'My artworks')} ({artworkReadFailed ? '—' : artworks.length + physicalUnits.length})</Tab>
         <Tab>{t('Envíos y compras', 'Shipments and purchases')} ({orders.length})</Tab>

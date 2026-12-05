@@ -2,7 +2,7 @@
 .shell { max-width: 72rem; margin: 0 auto; }
 .eyebrow { margin: 0 0 1.25rem; color: var(--jbu-purple); font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3rem; align-items: end; padding: 0 0 2.5rem; border-bottom: 1px solid var(--cds-border-subtle-01); }
-.title { margin: 0; font-size: clamp(2.25rem, 5vw, 3.75rem); font-weight: 300; line-height: 1.05; letter-spacing: -0.01em; }
+.title { margin: 0; font-size: 2.5rem; font-weight: 300; line-height: 1.05; letter-spacing: 0; }
 .role { margin: 0.75rem 0 0; color: var(--cds-text-primary); font-size: 1rem; font-weight: 400; }
 .email { margin: 0.25rem 0 0; color: var(--cds-text-secondary); font-size: 0.875rem; }
 .level { min-width: 16rem; padding: 1.5rem 1.75rem; background: var(--jbu-lavender); border-top: 2px solid var(--jbu-purple); }
@@ -49,3 +49,11 @@
   .progressHeader { flex-direction: column; }
   .helper { text-align: left; }
 }
+
+.preferences { margin:2rem 0; padding:1.5rem 0; border-bottom:1px solid var(--cds-border-subtle-01); }
+.preferences h2 { margin-bottom:1rem; font-size:1.5rem; font-weight:400; }
+.preferences p { margin-bottom:1rem; color:var(--cds-text-secondary); }
+.preferenceControls { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:1rem; }
+.comment { padding:1.5rem 0; border-bottom:1px solid var(--cds-border-subtle-01); }
+.comment header { display:flex; align-items:center; justify-content:space-between; gap:1rem; color:var(--cds-text-secondary); }
+.comment p { margin:1rem 0; white-space:pre-wrap; overflow-wrap:anywhere; }

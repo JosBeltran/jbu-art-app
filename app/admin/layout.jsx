@@ -219,6 +219,9 @@ export default function AdminLayout({ children }) {
             </SideNavLink>
             <SideNavLink renderIcon={DeliveryTruck} href="/admin/shipping" isActive={pathname.startsWith('/admin/shipping')}>{t('Envíos y gestión logística', 'Shipping & Fulfillment')}</SideNavLink>
             <SideNavDivider />
+            <SideNavLink renderIcon={UserMultiple} href="/admin/artists" isActive={pathname === '/admin/artists'}>
+              {t('Artistas y solicitudes', 'Artists and applications')}
+            </SideNavLink>
             <SideNavLink renderIcon={UserMultiple} href="/admin/users" isActive={pathname.startsWith('/admin/users')}>
               {t('Directorio Usuarios', 'User Directory')}
             </SideNavLink>

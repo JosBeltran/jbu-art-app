@@ -30,7 +30,7 @@ function amountMinor(value, currency) {
   return Math.round(Number(value) * 10 ** wallArtMoney(currency))
 }
 
-export default function UnifiedStudio({ initialProvider = 'all' }) {
+export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace = false }) {
   const { t, lang } = useI18n()
   const { run, busy, error } = useCatalog()
   const reads = useCatalogReads()
@@ -324,7 +324,7 @@ export default function UnifiedStudio({ initialProvider = 'all' }) {
 
     {step === 0 && <section className={shared.section}>
       <h2>{t('Selecciona una obra','Choose an artwork')}</h2>
-      <Link href="/admin/products?new=1">{t('Crear un borrador sin obra vinculada','Create an unlinked draft')}</Link>
+      {!artistWorkspace && <Link href="/admin/products?new=1">{t('Crear un borrador sin obra vinculada','Create an unlinked draft')}</Link>}
       <ArtworkStudioSearch artwork={artwork} disabled={busy} onSelect={item =>
         run(async () => setContext(await callCatalog('artworkAssets', { artworkId: item.id })))
       } />
@@ -363,7 +363,7 @@ export default function UnifiedStudio({ initialProvider = 'all' }) {
           }}>{t('Continuar publicación','Continue publishing')}</Button>
         </li>))}</ul>
       </details>}
-      {artwork && availablePrints.length===0 && <Link href={'/admin/prints?artwork='+artwork.id}>{t('Configurar tamaños en Artwork Prints','Configure sizes in Artwork Prints')}</Link>}
+      {artwork && availablePrints.length===0 && <Link href={(artistWorkspace ? '/studio/artworks?id=' : '/admin/prints?artwork=')+artwork.id}>{t('Configurar tamaños en Artwork Prints','Configure sizes in Artwork Prints')}</Link>}
       {artwork && !artwork.primary_image_url && <p>{t('Añade una imagen principal a esta obra para continuar.','Add a primary image to this artwork to continue.')}</p>}
     </section>}
 
@@ -470,12 +470,12 @@ export default function UnifiedStudio({ initialProvider = 'all' }) {
             return price ? `${book.country} ${currencyLabel(amountMinor(price,book.currency),book.currency)}` : null
           }).filter(Boolean).join(' · ') || t('Sin precio','No price')
         } {pinErrors[item.rowKey] && <strong role="alert">{pinErrors[item.rowKey]}</strong>}</li>)}</ul>
-        {saved?.[index] && <Link href={'/admin/products?id=' + saved[index]}>{t('Abrir producto','Open product')}</Link>}
+        {saved?.[index] && <Link href={(artistWorkspace ? '/studio/products?id=' : '/admin/products?id=') + saved[index]}>{t('Abrir producto','Open product')}</Link>}
       </article>)}
     </section>}
 
     {progress && busy && <p role="status">{progress.done} / {progress.total} {t('variantes procesadas','variants processed')}</p>}
-    {saved && <section className={shared.section}>
+    {saved && !artistWorkspace && <section className={shared.section}>
       <Button disabled={busy || (Object.keys(published).length>0 && Object.values(published).every(row=>row.published))} onClick={publishSaved}>{Object.values(published).some(row=>row.published===false)
         ? t('Reintentar pendientes','Retry pending variants') : t('Autorizar y publicar','Approve and publish')}</Button>
       {!!Object.keys(published).length && <ul className={styles.summary}>{Object.values(published).map(row=><li key={row.id}>

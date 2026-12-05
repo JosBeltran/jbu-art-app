@@ -10,8 +10,8 @@ export async function proxy(request: NextRequest) {
   })
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
     {
       cookies: {
         getAll() {
@@ -70,35 +70,19 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  // 3. Proteger las rutas de /admin (Sesión + Rol en BD)
-// 🛰️ LOG DE SESIÓN: Muestra si el servidor leyó la cookie
-  console.log(`[PROXY AUTH] Sesión detectada: ${Boolean(user)}`)
-
-  // Proteger la ruta de /admin
-  if (url.pathname.startsWith('/admin')) {
-    console.log('[PROXY ADMIN] 🔒 Evaluando acceso a /admin...')
-    
-    if (!user) {
-      console.log('[PROXY ADMIN] ⚠️ No hay usuario en la cookie. Cediendo paso al cliente...')
-      return response
-    }
-
-  // En proxy.ts dentro del bloque /admin:
-const { data: profile, error: profileError } = await supabase
-  .from('profiles')
-  .select('*') // Traemos todo el objeto para inspeccionarlo
-  .eq('id', user.id)
-  .maybeSingle()
-
-console.log('[PROXY ADMIN] 🔍 Objeto perfil completo desde BD:', profile)
-console.log('[PROXY ADMIN] ❌ Error de BD (si existe):', profileError)
-    if (profile && profile.role !== 'admin' && profile.role !== 'ADMINISTRADOR') {
-      console.log('[PROXY ADMIN] 🚫 Rol insuficiente. Redirigiendo a /collection...')
-      url.pathname = '/collection'
+  // Roles are verified in the separate role table through the session-scoped RPC.
+  if (url.pathname.startsWith('/admin') && user) {
+    const { data: isAdmin, error } = await supabase.rpc('is_jbu_admin')
+    if (error || isAdmin !== true) {
+      url.pathname = '/profile'
+      url.search = ''
       return NextResponse.redirect(url)
     }
-
-    console.log('[PROXY ADMIN] ✅ Acceso AUTORIZADO en el servidor')
+  }
+  if (url.pathname.startsWith('/studio') && !user) {
+    url.pathname = '/login'
+    url.searchParams.set('redirect', `${request.nextUrl.pathname}${request.nextUrl.search}`)
+    return NextResponse.redirect(url)
   }
 
   return response

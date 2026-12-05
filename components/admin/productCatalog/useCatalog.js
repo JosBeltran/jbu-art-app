@@ -5,7 +5,10 @@ import { authHeaders } from '@/lib/authHeaders'
 
 export async function callCatalog(operation, input = {}, { signal } = {}) {
   const timeout = AbortSignal.timeout(['wallArtCosts','nativeDiscover','nativeConfigure','nativeMatrixPage','nativeMatrixSnapshot','saveWallArtDrafts','nativeResolve','addNativeCandidate'].includes(operation) ? 55000 : 25000)
-  const request = await fetch('/api/admin/product-catalog', {
+  // Transport selection only. The artist endpoint independently verifies roles and every owned identifier.
+  const endpoint = typeof window !== 'undefined' && window.location.pathname.startsWith('/studio/')
+    ? '/api/artist/product-catalog' : '/api/admin/product-catalog'
+  const request = await fetch(endpoint, {
     method: 'POST', signal: signal ? AbortSignal.any([signal,timeout]) : timeout,
     headers: { ...await authHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ operation, input }),

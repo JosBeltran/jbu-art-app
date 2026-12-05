@@ -8,6 +8,7 @@ import Link from 'next/link'
 import CatalogHeaderSearch from '@/components/nav/CatalogHeaderSearch'
 import CatalogNavigationProgress from '@/components/nav/CatalogNavigationProgress'
 import styles from '@/components/nav/StorefrontHeader.module.css'
+import {useAccountAccess} from '@/components/account/useAccountAccess'
 
 import { supabase } from '@/lib/supabaseClient'
 import { useCart } from '@/context/CartContext'
@@ -60,6 +61,7 @@ export default function Navbar({ storefront = false } = {}) {
   const { dark, toggleTheme } = useAppTheme()
   const { t } = useI18n()
   const pathname = usePathname()
+  const access = useAccountAccess(user?.id)
   const catalogHeader = usesCatalogHeader(pathname)
 
   const itemCount = cart.reduce(
@@ -195,14 +197,7 @@ export default function Navbar({ storefront = false } = {}) {
    * =========================================================
    */
 
-  const roleUpper = profile?.role
-    ? String(profile.role).toUpperCase()
-    : ''
-
-  const isAdmin =
-    roleUpper === 'ADMIN' ||
-    roleUpper === 'ADMINISTRADOR' ||
-    user?.email === 'josue.beltran.u@gmail.com'
+  const isAdmin = access.isAdmin
 
   const userXp =
     profile?.user_xp ||
@@ -402,12 +397,12 @@ export default function Navbar({ storefront = false } = {}) {
                 </HGA>
               ) : (
                 <>
-                  {isAdmin && (
+                  {(isAdmin || access.isArtist) && (
                     <HGA
-                      aria-label={t('Panel de administración', 'Admin panel')}
+                      aria-label={isAdmin ? t('Panel de administración', 'Admin panel') : t('Mi estudio','My studio')}
                       tooltipAlignment="center"
                       as="a"
-                      href="/admin"
+                      href={isAdmin ? '/admin' : '/studio'}
                     >
                       <Settings size={20} />
                     </HGA>
@@ -513,16 +508,16 @@ export default function Navbar({ storefront = false } = {}) {
                       ADMIN
                       ================================================= */}
 
-                  {user && isAdmin && (
+                  {user && (isAdmin || access.isArtist) && (
                     <SideNavLink
-                      href="/admin"
+                      href={isAdmin ? '/admin' : '/studio'}
                       renderIcon={Settings}
                       isActive={pathname.startsWith(
                         '/admin'
                       )}
                       onClick={closeMobileNav}
                     >
-                      {t('Administración', 'Admin')}
+                      {isAdmin ? t('Administración', 'Admin') : t('Mi estudio','My studio')}
                     </SideNavLink>
                   )}
                 </>

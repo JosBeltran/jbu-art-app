@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 import { getUserLevelInfo } from '@/lib/userLevels'
 import { useI18n } from '@/components/I18nProvider'
@@ -21,12 +21,14 @@ import {
   SideNavDivider,
   InlineLoading
 } from '@carbon/react'
-import { User, Image as ImageIcon, Home, Logout, Money, Timer, Sun, Moon } from '@carbon/icons-react'
+import { User, Image as ImageIcon, Home, Logout, Money, Timer, Sun, Moon, Package, Rocket, Favorite, Chat, Settings, OverflowMenuHorizontal } from '@carbon/icons-react'
 import styles from '../PanelLayout.module.css'
 import collector from './CollectorLayout.module.css'
 import NotificationBell from '@/components/notifications/NotificationBell'
 import LogoJBU from '@/components/jbu/LogoJBU'
 import MobileBottomNav from '@/components/nav/MobileBottomNav'
+import {accountSections,artistSections,activeAccountSection} from '@/lib/accountNavigation'
+import {useAccountAccess} from '@/components/account/useAccountAccess'
 
 const DESKTOP_BREAKPOINT = '(min-width: 66rem)'
 
@@ -39,6 +41,10 @@ export default function AccountLayout({ children }) {
   const [isDesktop, setIsDesktop] = useState(false)
   const [isSideNavExpanded, setIsSideNavExpanded] = useState(false)
   const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const access = useAccountAccess(user?.id)
+  const activeSection = activeAccountSection(pathname,searchParams.get('tab'))
+  const icons = {user:User,image:ImageIcon,money:Money,timer:Timer,package:Package,rocket:Rocket,favorite:Favorite,chat:Chat}
 
   useEffect(() => {
     const media = window.matchMedia(DESKTOP_BREAKPOINT)
@@ -67,12 +73,12 @@ export default function AccountLayout({ children }) {
 
       const [profileRes, userRes] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-        supabase.from('users').select('user_xp, role, display_name, full_name').eq('id', user.id).maybeSingle()
+        supabase.from('users').select('user_xp, display_name, full_name').eq('id', user.id).maybeSingle()
       ])
 
       const pData = profileRes.data || userRes.data || {}
       const xpValue = pData.xp ?? pData.user_xp ?? 0
-      setProfile({ ...pData, role: pData.role || userRes.data?.role, user_xp: xpValue })
+      setProfile({ ...pData, user_xp: xpValue })
       setLoading(false)
     }
 
@@ -96,7 +102,7 @@ export default function AccountLayout({ children }) {
   const { currentLevel } = getUserLevelInfo(userXp)
   const levelTitle = currentLevel?.name || t('Coleccionista', 'Collector')
   const displayName = profile?.full_name || profile?.display_name || user?.email
-  const isAdmin = ['ADMIN', 'ADMINISTRADOR'].includes(String(profile?.role || '').toUpperCase()) || user?.email === 'josue.beltran.u@gmail.com'
+  const isAdmin = access.isAdmin
 
   return (
     <div className={`${styles.shell} ${collector.shell}`}>
@@ -110,11 +116,12 @@ export default function AccountLayout({ children }) {
         <HeaderName href="/profile" prefix="" className={collector.brand}>
           <LogoJBU variant="primary" size={20} decorative />
           <span className={collector.brandLabel}>
-          {t('Espacio del Coleccionista', "Collector's Space")}</span>
+          {t('Mi cuenta', 'My account')}</span>
         </HeaderName>
         <HeaderGlobalBar><MarketSelector/>
             <NotificationBell userId={user?.id}/>
           {isAdmin && <><LanguageToggle style={{ marginRight: '0.5rem' }} /><CurrencyToggle /></>}
+          {(isAdmin || access.isArtist) && <HeaderGlobalAction as="a" href={isAdmin ? '/admin' : '/studio'} aria-label={isAdmin ? t('Administración','Administration') : t('Mi estudio','My studio')}><Settings size={20}/></HeaderGlobalAction>}
           <HeaderGlobalAction aria-label={dark ? t('Cambiar a modo claro', 'Switch to light mode') : t('Cambiar a modo oscuro', 'Switch to dark mode')} onClick={toggleTheme} title={dark ? t('Modo claro', 'Light mode') : t('Modo oscuro', 'Dark mode')}>
             {dark ? <Sun size={20} /> : <Moon size={20} />}
           </HeaderGlobalAction>
@@ -144,19 +151,13 @@ export default function AccountLayout({ children }) {
               <p className={`${styles.userName} ${collector.userName}`}>{displayName}</p>
               <p className={`${styles.userLevel} ${collector.userLevel}`}>{t('Nivel', 'Level')} {currentLevel?.level ?? 1} · {levelTitle}</p>
             </div>
-            <SideNavLink renderIcon={User} href="/profile" isActive={pathname === '/profile'}>
-              {t('Mi Perfil & XP', 'My Profile & XP')}
-            </SideNavLink>
-            <SideNavLink renderIcon={ImageIcon} href="/collection" isActive={pathname === '/collection'}>
-              {t('Mi Colección Privada', 'My Private Collection')}
-            </SideNavLink>
-            <SideNavLink renderIcon={Money} href="/offers" isActive={pathname === '/offers'}>
-              {t('Mis Ofertas', 'My Offers')}
-            </SideNavLink>
+            {accountSections.map(item=><SideNavLink key={item.key} renderIcon={icons[item.icon]} href={item.href} isActive={activeSection===item.key}>{t(item.es,item.en)}</SideNavLink>)}
             <SideNavDivider />
-            <SideNavLink renderIcon={Timer} href="/auctions" isActive={pathname === '/auctions'}>
-              {t('Subastas', 'Auctions')}
-            </SideNavLink>
+            {(access.isArtist || isAdmin) && <>
+              {artistSections.map(item=><SideNavLink key={item.key} renderIcon={icons[item.icon]} href={item.href} isActive={pathname===item.href}>{t(item.es,item.en)}</SideNavLink>)}
+              <SideNavDivider />
+            </>}
+            {isAdmin && <SideNavLink renderIcon={Settings} href="/admin">{t('Administración','Administration')}</SideNavLink>}
             <SideNavLink renderIcon={Home} href="/catalog">
               {t('Explorar Catálogo', 'Explore Catalog')}
             </SideNavLink>
@@ -169,11 +170,11 @@ export default function AccountLayout({ children }) {
         <MobileBottomNav
           ariaLabel={t('Menú de cuenta', 'Account menu')}
           items={[
-            { key: 'profile', label: t('Perfil', 'Profile'), icon: User, href: '/profile', active: pathname === '/profile' },
-            { key: 'collection', label: t('Colección', 'Collection'), icon: ImageIcon, href: '/collection', active: pathname === '/collection' },
+            { key: 'profile', label: t('Perfil', 'Profile'), icon: User, href: '/profile', active: activeSection === 'profile' },
+            { key: 'collection', label: t('Colección', 'Collection'), icon: ImageIcon, href: '/collection', active: activeSection === 'collection' },
             { key: 'offers', label: t('Ofertas', 'Offers'), icon: Money, href: '/offers', active: pathname === '/offers' },
             { key: 'auctions', label: t('Subastas', 'Auctions'), icon: Timer, href: '/auctions', active: pathname === '/auctions' },
-            { key: 'catalog', label: t('Catálogo', 'Catalog'), icon: Home, href: '/catalog' },
+            { key: 'more', label: t('Más', 'More'), icon: OverflowMenuHorizontal, onClick:()=>setIsSideNavExpanded(value=>!value), expanded:isSideNavExpanded, active:isSideNavExpanded || !['profile','collection','offers','auctions'].includes(activeSection) },
           ]}
         />
       </div>

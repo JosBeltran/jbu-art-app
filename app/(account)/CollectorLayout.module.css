@@ -119,12 +119,11 @@
     display: none !important;
   }
 
-  .sideNav,
-  .shell .sideNav {
-    display: none !important;
-  }
-
   .main {
     padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
+}
+
+@media (max-width:65.99rem) {
+  .shell .sideNav { width:16rem !important; max-width:calc(100vw - 3rem); }
 }
