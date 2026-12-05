@@ -38,7 +38,11 @@ const root=path.resolve(__dirname,'..')
  const server=http.createServer(async(req,res)=>{
  if(req.url.endsWith('.svg')){res.setHeader('Content-Type','image/svg+xml');return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="purple"/></svg>')}
  if(req.url==='/'){res.setHeader('Content-Type','text/html');return res.end(`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${carbon}</style><link rel="stylesheet" href="/bundle.css"><div id="root"></div><script src="/bundle.js"></script>`)}
- res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':'text/css');res.end(await fs.readFile(path.join(dir,req.url.slice(1))))
+ if(req.url==='/bundle.js' || req.url==='/bundle.css'){
+   res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':'text/css')
+   return res.end(await fs.readFile(path.join(dir,req.url.slice(1))))
+ }
+ res.writeHead(404).end()
  });await new Promise(r=>server.listen(0,'127.0.0.1',r))
  let browser
  try {
