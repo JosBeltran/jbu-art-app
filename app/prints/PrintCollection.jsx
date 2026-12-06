@@ -76,14 +76,13 @@ export default function PrintCollection({ options, countries = [], partial = fal
   const count = [phrase, size, edition, series, sort].filter(Boolean).length
 
   return <>
-    <FilterToolbar label={t('Filtros', 'Filters')} count={count} destination={
+    <FilterToolbar label={t('Filtros', 'Filters')} count={count} primary={<Search id="print-collection-search" labelText={t('Buscar prints', 'Search prints')} placeholder={t('Buscar por título o tamaño', 'Search by title or size')}
+        value={query} onChange={event => update('q', event.target.value)} onClear={() => update('q')} />} destination={
       <Select id="print-collection-country" labelText={t('País de entrega', 'Delivery country')} value={country || ''} onChange={event => update('country', event.target.value)}>
         <SelectItem value="" text={t('Todos los países', 'All Countries')} />
         {countries.map(code => <SelectItem key={code} value={code} text={countryNames.of(code) || code} />)}
       </Select>
     }>
-      <Search id="print-collection-search" labelText={t('Buscar prints', 'Search prints')} placeholder={t('Buscar por título o tamaño', 'Search by title or size')}
-        value={query} onChange={event => update('q', event.target.value)} onClear={() => update('q')} />
       <Select id="print-collection-size" labelText={t('Tamaño', 'Size')} value={size} onChange={event => update('size', event.target.value)}>
         <SelectItem value="" text={t('Todos los tamaños', 'All sizes')} />
         {[...new Set([...(size ? [size] : []), ...sizes])].map(item => <SelectItem key={item} value={item} text={item} />)}
@@ -111,7 +110,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
         const title = t(row.artworkTitle, row.artworkTitleEn)
         const editions = row.editions.map(value => value === 'OPEN' ? t('Edición abierta', 'Open Edition') : t('Edición limitada', 'Limited Edition'))
         const href=artworkPrintHref(row.artworkSku,{variant:row.id,country:params.get('country') || country})
-        return <EditorialCard key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title}
+        return <EditorialCard key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category="Fine Art Print"
           context={[size, ...editions].filter(Boolean).join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
             : (row.multiplePrices ? t('Desde ', 'From ') : '') + catalogMoney(Math.round(row.startingPrice*100),chargeCurrency,locale)} />
       })}

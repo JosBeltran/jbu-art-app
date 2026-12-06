@@ -16,12 +16,13 @@ export default function PublicBottomNav() {
 
   const items = [
     { key: 'home', label: t('Inicio', 'Home'), icon: Home, href: '/', active: pathname === '/' || pathname === '/landing' },
-    ...publicCollectionNavigation(t, { catalogOnly: usesCatalogHeader(pathname) }).map(item => ({
+    ...publicCollectionNavigation(t, { catalogOnly: usesCatalogHeader(pathname) }).filter(item => item.key !== 'catalog' || item.href.endsWith('PAINTING')).map(item => ({
       ...item,
+      ...(item.key === 'catalog' ? {href: '/catalog', label: t('Obras', 'Artworks')} : {}),
       showPending: item.key === 'catalog' || item.key === 'prints',
       ...(item.key === 'collectors' ? { label: t('Galería', 'Gallery'), ariaLabel: item.label } : {}),
       icon: { catalog: Grid, prints: Printer, collectors: ImageIcon, about: Information }[item.key],
-      active: pathname.startsWith(item.href) || (item.key === 'catalog' && pathname.startsWith('/artwork')),
+      active: item.key === 'catalog' ? pathname === '/catalog' || pathname.startsWith('/artwork') : pathname.startsWith(item.href),
     })),
     { key: 'account', label: user ? t('Mi espacio', 'My space') : t('Entrar', 'Sign in'), icon: User, href: accountHref, active: pathname.startsWith('/login') || pathname.startsWith('/signup') },
     {

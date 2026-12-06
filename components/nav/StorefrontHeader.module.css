@@ -90,7 +90,8 @@
 @media (max-width:47.99rem) {
   .storefront { position:relative; top:auto; border-block-end:1px solid var(--cds-border-subtle); }
   .catalogLogo { inline-size:3.5rem; }
-  .links { display:none; }
+  .links { justify-content:flex-start; overflow-x:auto; scrollbar-width:none; }
+  .links a { flex:none; min-height:3rem; white-space:nowrap; }
 }
 
 @media (min-width:48rem) {

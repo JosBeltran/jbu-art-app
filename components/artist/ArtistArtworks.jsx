@@ -6,6 +6,7 @@ import {Button,Checkbox,InlineLoading,InlineNotification,Select,SelectItem,TextI
 import {Add,Edit,ArrowRight} from '@carbon/icons-react'
 import {useI18n} from '@/components/I18nProvider'
 import {authHeaders} from '@/lib/authHeaders'
+import {ARTWORK_KINDS, artworkKindLabel} from '@/lib/artworkIdentity'
 import styles from './ArtistWorkspace.module.css'
 const empty=()=>({title:'',title_en:'',artwork_kind:'PAINTING',year:new Date().getFullYear(),medium:'',dimensions:'',description:'',base_price_mxn:0})
 async function request(url,body){
@@ -53,7 +54,7 @@ export default function ArtistArtworks(){
       <h2 className={styles.wide}>{editing.id==='new'?t('Nueva obra en borrador','New artwork draft'):t('Editar obra','Edit artwork')}</h2>
       <TextInput id="artist-title" labelText={t('Título','Title')} required value={draft.title} onChange={e=>change('title',e.target.value)}/>
       <TextInput id="artist-title-en" labelText={t('Título en inglés','English title')} value={draft.title_en} onChange={e=>change('title_en',e.target.value)}/>
-      <Select id="artist-kind" labelText={t('Tipo de obra','Artwork type')} value={draft.artwork_kind} onChange={e=>change('artwork_kind',e.target.value)}><SelectItem value="PAINTING" text={t('Pintura','Painting')}/><SelectItem value="PHOTOGRAPHY" text={t('Fotografía','Photography')}/></Select>
+      <Select id="artist-kind" labelText={t('Tipo de obra','Artwork type')} value={draft.artwork_kind} onChange={e=>change('artwork_kind',e.target.value)}>{ARTWORK_KINDS.map(value=><SelectItem key={value} value={value} text={artworkKindLabel(value,t)}/>)}</Select>
       <NumberInput id="artist-year" label={t('Año','Year')} value={draft.year} min={1000} max={9999} onChange={(_e,{value})=>change('year',value)}/>
       <TextInput id="artist-medium" labelText={t('Técnica','Medium')} value={draft.medium} onChange={e=>change('medium',e.target.value)}/>
       <TextInput id="artist-dimensions" labelText={t('Dimensiones','Dimensions')} value={draft.dimensions} onChange={e=>change('dimensions',e.target.value)}/>
@@ -70,7 +71,7 @@ export default function ArtistArtworks(){
     </section>}
     <table className={styles.table}><thead><tr><th>{t('Obra','Artwork')}</th><th>{t('Tipo','Type')}</th><th>{t('Estado','Status')}</th><th>{t('Editar','Edit')}</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}>
       <td><div className={styles.identity}><img className={styles.image} src={row.primary_image_url} alt=""/><span>{lang==='en'?row.title_en || row.title:row.title}<small>{row.sku}</small></span></div></td>
-      <td>{row.artwork_kind==='PHOTOGRAPHY'?t('Fotografía','Photography'):t('Pintura','Painting')}</td><td><Tag type="gray">{row.status==='DRAFT'?t('Borrador','Draft'):row.availability_status==='SOLD'?t('Vendida','Sold'):row.status}</Tag></td>
+      <td>{artworkKindLabel(row.artwork_kind,t)}</td><td><Tag type="gray">{row.status==='DRAFT'?t('Borrador','Draft'):row.availability_status==='SOLD'?t('Vendida','Sold'):row.status}</Tag></td>
       <td><Button kind="ghost" hasIconOnly renderIcon={Edit} iconDescription={t('Editar obra','Edit artwork')} disabled={busy} onClick={()=>open(row)}/></td>
     </tr>)}</tbody></table>
     {!busy && !error && !rows.length && <p>{t('Aún no tienes obras registradas.','You have no registered artworks yet.')}</p>}

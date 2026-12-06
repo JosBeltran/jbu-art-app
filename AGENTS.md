@@ -55,3 +55,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Artist workspaces use separate authenticated server endpoints with explicit actor-owned artwork/product/session checks and a deny-by-default catalog operation allowlist; never relax global Admin endpoints to make a menu usable.
 - Artist product drafts are saved through the service-only atomic ownership wrapper; draft-size preparation creates inactive, unavailable prints and never grants publication, fulfillment, global price-book or payment privileges.
 - Account and public navigation obtain role flags from a verified user_roles read; profile fields and email addresses never authorize or advertise Admin access.
+
+- Catalog disciplines use the shared artworkIdentity registry and explicit artwork_kind, independent of edition/print eligibility; query-aware navigation preserves /catalog and /prints, and catalog page modules own layout without global token changes.

@@ -1,5 +1,5 @@
 'use client'
-import { matchesArtworkKind } from '@/lib/artworkIdentity'
+import { ARTWORK_KINDS, artworkKindLabel, matchesArtworkKind } from '@/lib/artworkIdentity'
 import { getAvailability, publicStatusLabel } from '@/lib/artworkStatus'
 import { localizedSeriesName, getLocalizedSeriesContent } from '@/lib/seriesContent'
 import { catalogArtworkType, catalogQueryHref } from '@/lib/catalogUrl'
@@ -7,12 +7,12 @@ import { useMarket } from '@/components/market/MarketProvider'
 import { selectedCountry, itemAvailableInCountry } from '@/lib/countryAvailability'
 import { sameSeries, uniqueArtworkSeries, resolveSeriesValue, matchesSeriesFilter } from '@/lib/catalogSeries'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   Button,
-  Checkbox,
+  DismissibleTag,
   Dropdown,
   Pagination,
   Search,
@@ -20,7 +20,6 @@ import {
   SelectItem,
 } from '@carbon/react'
 import { editionAvailability, editionDesignation, isPhysicalEdition } from '@/lib/physicalEdition'
-import { getArtworkCommercePresentation } from '@/lib/artworkCommerce'
 import { Reset } from '@carbon/icons-react'
 import { artworkPrintHref } from '@/lib/printRoutes'
 import { originalArtworkImage } from '@/lib/artworkMedia'
@@ -90,14 +89,14 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
   const searchParams = useSearchParams()
   const hasPrints = useMemo(() => new Set(printArtworkIds), [printArtworkIds])
   const { price: displayPrice } = useCurrency()
-  const seriesLabel = (name?: string) => localizedSeriesName(name, seriesNames, lang)
+  const seriesLabel = useCallback((name?: string) => localizedSeriesName(name, seriesNames, lang), [seriesNames, lang])
   const L = useLocalized()
   const STATUS_OPTIONS = useMemo(() => getStatusOptions(t), [t])
   const SORT_OPTIONS = useMemo(() => getSortOptions(t), [t])
   const searchQuery = searchParams.get('q') || ''
   const market = useMarket()
   const selectedCountryCode = searchParams.has('country') ? selectedCountry(searchParams.get('country')) : market.country
-  const kindFilter = ['PAINTING', 'PHOTOGRAPHY'].includes(searchParams.get('kind') || '') ? searchParams.get('kind') || 'ALL' : 'ALL'
+  const kindFilter = ARTWORK_KINDS.includes(searchParams.get('kind') || '') ? searchParams.get('kind') || 'ALL' : 'ALL'
   const artworkType = catalogArtworkType(searchParams.get('type'))
   const artworkTypeOptions = [
     { id: 'ALL', text: t('Todas las obras', 'All Artworks') },
@@ -112,19 +111,10 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     return [{ id: 'ALL', text: t('Todos los países', 'All Countries') },
       ...countryOptions.map(code => ({ id: code, text: display.of(code) || code }))]
   }, [countryOptions, lang, t])
-  const [selectedSeries, setSelectedSeries] = useState(() =>
-    resolveSeriesValue(landingSeries || searchParams.get('series'), initialArtworks, seriesNames, lang)
-  )
+  const selectedSeries = resolveSeriesValue(landingSeries || searchParams.get('series'), initialArtworks, seriesNames, lang)
   const statusFilter = STATUS_OPTIONS.find(option => option.id === searchParams.get('status'))?.id || 'ALL'
-  const [printsOnly, setPrintsOnly] = useState(() => landingPrints || searchParams.get('prints') === 'true')
+  const printsOnly = landingPrints || searchParams.get('prints') === 'true'
   const sortOrder = SORT_OPTIONS.find(option => option.id === searchParams.get('sort'))?.id || 'RECENT'
-
-  // The URL is authoritative for shareable filters; Next navigation handles
-  // client-side transitions and back/forward restores these two controls.
-  useEffect(() => {
-    setSelectedSeries(resolveSeriesValue(landingSeries || searchParams.get('series'), initialArtworks, seriesNames))
-    setPrintsOnly(landingPrints || searchParams.get('prints') === 'true')
-  }, [searchParams, initialArtworks, seriesNames, landingSeries, landingPrints, lang])
 
   function updateCatalogQuery(changes: { series?: string; prints?: boolean; country?: string; artworkType?: string; clear?: boolean }) {
     if (changes.country && changes.country !== 'ALL') market.setCountry(changes.country)
@@ -149,7 +139,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     if (selectedSeries !== 'ALL' && !values.some(value => matchesSeriesFilter(value, selectedSeries, seriesNames, lang)))
       values.push(selectedSeries)
     return [{ id: 'ALL', text: t('Todas las series', 'All series') }, ...values.map((value) => ({ id: value, text: seriesLabel(value) }))]
-  }, [initialArtworks, t, seriesNames, lang, selectedSeries])
+  }, [initialArtworks, t, seriesNames, lang, selectedSeries, seriesLabel])
 
   const filteredArtworks = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase(locale)
@@ -168,7 +158,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
       if (sortOrder === 'TITLE') return String(L(a, 'title') || '').localeCompare(String(L(b, 'title') || ''), locale)
       return String(b.created_at || '').localeCompare(String(a.created_at || ''))
     })
-  }, [initialArtworks, searchQuery, selectedSeries, statusFilter, sortOrder, printsOnly, hasPrints, L, locale, seriesNames, lang, selectedCountryCode, printImageMap, kindFilter])
+  }, [initialArtworks, searchQuery, selectedSeries, statusFilter, sortOrder, printsOnly, hasPrints, L, locale, seriesNames, lang, selectedCountryCode, printImageMap, kindFilter, seriesLabel])
 
   const page = Math.min(Math.max(1, Math.ceil(filteredArtworks.length / pageSize)), Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1)
   const displayedArtworks = filteredArtworks.slice((page - 1) * pageSize, page * pageSize)
@@ -189,7 +179,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
   }
 
   const hasActiveFilters = Boolean(searchQuery.trim() || selectedSeries !== 'ALL' || statusFilter !== 'ALL' || printsOnly || selectedCountryCode || artworkType !== 'ALL' || kindFilter !== 'ALL' || sortOrder !== 'RECENT')
-  const activeFilterCount = Number(Boolean(searchQuery.trim())) + Number(selectedSeries !== 'ALL') + Number(statusFilter !== 'ALL') + Number(printsOnly) + Number(sortOrder !== 'RECENT') + Number(artworkType !== 'ALL') + Number(kindFilter !== 'ALL')
+  const activeFilterCount = Number(Boolean(searchQuery.trim())) + Number(selectedSeries !== 'ALL') + Number(statusFilter !== 'ALL') + Number(Boolean(selectedCountryCode)) + Number(sortOrder !== 'RECENT') + Number(artworkType !== 'ALL') + Number(kindFilter !== 'ALL')
   const selectedSeriesOption = seriesOptions.find((option) => matchesSeriesFilter(option.id, selectedSeries, seriesNames, lang) || (option.id === 'ALL' && selectedSeries === 'ALL')) || seriesOptions[0]
   const seriesRow = selectedSeries !== 'ALL'
     ? seriesNames.find((s) => sameSeries(s.title, selectedSeries))
@@ -198,23 +188,12 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
   const selectedSortOption = SORT_OPTIONS.find((option) => option.id === sortOrder) || SORT_OPTIONS[0]
 
   function clearFilters() {
-    setSelectedSeries('ALL')
-    setPrintsOnly(false)
     updateCatalogQuery({ series: 'ALL', prints: false, country: 'ALL', artworkType: 'ALL', clear: true })
   }
 
   return (
     <>
-      <FilterToolbar label={t('Filtros', 'Filters')} count={activeFilterCount} destination={<Dropdown
-          id="country-filter"
-          titleText={t('País de entrega', 'Delivery country')}
-          label={t('Todos los países', 'All Countries')}
-          items={countryChoices}
-          itemToString={(item) => item?.text || ''}
-          selectedItem={countryChoices.find(option => option.id === selectedCountryValue) || countryChoices[0]}
-          onChange={({ selectedItem }) => updateCatalogQuery({ country: selectedItem?.id || 'ALL' })}
-        />} >
-      <section className={styles.filterSection}>
+      <FilterToolbar label={t('Filtros', 'Filters')} count={activeFilterCount} primary={      <section className={styles.filterSection}>
         <span className={styles.filterLabel}>{t('Buscar', 'Search')}</span>
         <Search
           id="artwork-search"
@@ -227,6 +206,15 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
           closeButtonLabelText={t('Limpiar búsqueda', 'Clear search')}
         />
       </section>
+} destination={<Dropdown
+          id="country-filter"
+          titleText={t('País de entrega', 'Delivery country')}
+          label={t('Todos los países', 'All Countries')}
+          items={countryChoices}
+          itemToString={(item) => item?.text || ''}
+          selectedItem={countryChoices.find(option => option.id === selectedCountryValue) || countryChoices[0]}
+          onChange={({ selectedItem }) => updateCatalogQuery({ country: selectedItem?.id || 'ALL' })}
+        />} >
 
       <section className={styles.filterSection}>
         <Dropdown
@@ -238,18 +226,16 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
           selectedItem={selectedSeriesOption}
           onChange={({ selectedItem }) => {
             const next = selectedItem?.id || 'ALL'
-            setSelectedSeries(next)
             updateCatalogQuery({ series: next })
           }}
         />
       </section>
 
       <section className={styles.filterSection}>
-        <Select id="catalog-artwork-kind" labelText={t('Pintura / Fotografía', 'Painting / Photography')} value={kindFilter}
+        <Select id="catalog-artwork-kind" labelText={t('Disciplina', 'Discipline')} value={kindFilter}
           onChange={event => updateLocalFilter('kind', event.target.value === 'ALL' ? undefined : event.target.value)}>
           <SelectItem value="ALL" text={t('Todas', 'All')} />
-          <SelectItem value="PAINTING" text={t('Pintura', 'Painting')} />
-          <SelectItem value="PHOTOGRAPHY" text={t('Fotografía', 'Photography')} />
+          {ARTWORK_KINDS.map(value => <SelectItem key={value} value={value} text={artworkKindLabel(value, t)} />)}
         </Select>
       </section>
 
@@ -265,18 +251,6 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
           onChange={event => updateLocalFilter('status', event.target.value === 'ALL' ? undefined : event.target.value)}>
           {STATUS_OPTIONS.map(option => <SelectItem key={option.id} value={option.id} text={option.text} />)}
         </Select>
-      </section>
-
-      <section className={styles.filterSection}>
-        <Checkbox
-          id="prints-only"
-          labelText={t('¿Tiene prints disponibles?', 'Prints Available')}
-          checked={printsOnly}
-          onChange={(_event, { checked }) => {
-            setPrintsOnly(Boolean(checked))
-            updateCatalogQuery({ prints: Boolean(checked) })
-          }}
-        />
       </section>
 
       <section className={styles.filterSection}><Dropdown
@@ -295,11 +269,18 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
         </div>
       )}
       </FilterToolbar>
+      {hasActiveFilters && <div className={styles.activeFilters} aria-label={t('Filtros activos', 'Active filters')}>
+        {kindFilter !== 'ALL' && <DismissibleTag type="purple" title={t('Quitar disciplina', 'Remove discipline')} text={artworkKindLabel(kindFilter, t)} onClose={() => updateLocalFilter('kind')} />}
+        {selectedSeries !== 'ALL' && <DismissibleTag type="gray" title={t('Quitar serie', 'Remove series')} text={selectedSeriesOption?.text} onClose={() => updateCatalogQuery({series: 'ALL'})} />}
+        {statusFilter !== 'ALL' && <DismissibleTag type="gray" title={t('Quitar disponibilidad', 'Remove availability')} text={STATUS_OPTIONS.find(option => option.id === statusFilter)?.text} onClose={() => updateLocalFilter('status')} />}
+        {artworkType !== 'ALL' && <DismissibleTag type="gray" title={t('Quitar tipo', 'Remove type')} text={artworkTypeOptions.find(option => option.id === artworkType)?.text} onClose={() => updateCatalogQuery({artworkType: 'ALL'})} />}
+        <Button kind="ghost" size="sm" renderIcon={Reset} onClick={clearFilters}>{t('Restablecer', 'Reset')}</Button>
+      </div>}
         <section className={styles.results} aria-live="polite">
           <header className={styles.resultHeader}>
             <div>
               <p className={styles.kicker}>{t('Obras', 'Artworks')}</p>
-              <h2 className={styles.resultTitle}>{seriesRow ? seriesContent.name || selectedSeriesOption?.text : selectedSeriesOption?.text}</h2>
+              <h2 className={styles.resultTitle}>{seriesRow ? seriesContent.name || selectedSeriesOption?.text : kindFilter !== 'ALL' ? artworkKindLabel(kindFilter, t) : t('Todas las obras', 'All artworks')}</h2>
               {seriesRow && <div className={styles.seriesContext}>
                 {seriesContent.subtitle && <p className={styles.seriesSubtitle}>{seriesContent.subtitle}</p>}
                 {seriesContent.shortDescription && <p className={styles.seriesDescription}>{seriesContent.shortDescription}</p>}
@@ -322,7 +303,6 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
             <div className={styles.grid}>
               {displayedArtworks.map((artwork) => {
                 const status = artworkStatus(artwork)
-                const commerce = getArtworkCommercePresentation(artwork)
                 const printInfo = printImageMap[artwork.id]
                 const title = L(artwork, 'title') || artwork.sku || ''
                 const edition = isPhysicalEdition(artwork)
@@ -332,12 +312,14 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
                   (country ? '?' + new URLSearchParams({ country }) : '')
                 return <EditorialCard key={artwork.id} heading="h3" title={title} sku={artwork.sku}
                   href={originalHref}
-                  image={printInfo ? printInfo.general : originalArtworkImage(artwork)}
+                  image={printsOnly ? printInfo?.general : originalArtworkImage(artwork)}
+                  category={artworkKindLabel(artwork.artwork_kind, t)}
+                  details={[L(artwork, 'medium'), artwork.dimensions].filter(Boolean).join(' · ')}
                   status={edition ? editionDesignation(artwork.physical_edition_size, t)
                     : status === 'SOLD' ? t('Vendida', 'Sold') : null}
                   context={[seriesLabel(artwork.series), artwork.year, !edition && status !== 'SOLD' && publicStatusLabel(artwork, t)].filter(Boolean).join(' · ')}
                   price={printsOnly && printInfo?.startingPriceMxn ? t('Prints desde ', 'Prints from ') + displayPrice(printInfo.startingPriceMxn).text
-                    : !printsOnly && commerce.showPrice ? displayPrice(commerce.price).text : null}
+                    : null}
                   secondary={hasPrints.has(artwork.id) ?
                     <Link href={printsHref}>{t('Explorar Fine Art Prints', 'Explore Fine Art Prints')}</Link> : null} />
               })}

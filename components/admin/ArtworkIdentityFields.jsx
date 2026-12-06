@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Select, SelectItem, InlineNotification } from '@carbon/react'
 import { supabase } from '@/lib/supabaseClient'
+import { ARTWORK_KINDS, artworkKindLabel } from '@/lib/artworkIdentity'
 import { useI18n } from '@/components/I18nProvider'
 
 export default function ArtworkIdentityFields({ kind, artistId, onKindChange, onArtistChange }) {
@@ -23,8 +24,7 @@ export default function ArtworkIdentityFields({ kind, artistId, onKindChange, on
   }, [])
   return <>
     <Select id="artwork_kind" labelText={t('Tipo de obra', 'Artwork kind')} value={kind} onChange={e => onKindChange(e.target.value)}>
-      <SelectItem value="PAINTING" text={t('Pintura', 'Painting')} />
-      <SelectItem value="PHOTOGRAPHY" text={t('Fotografía', 'Photography')} />
+      {ARTWORK_KINDS.map(value => <SelectItem key={value} value={value} text={artworkKindLabel(value, t)} />)}
     </Select>
     <Select id="artist_profile_id" labelText={t('Artista creador', 'Artist author')} value={artistId} onChange={e => onArtistChange(e.target.value)}>
       <SelectItem value="" text={t('Sin autor asignado', 'Unassigned author')} />

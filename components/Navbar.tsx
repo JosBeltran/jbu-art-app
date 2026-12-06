@@ -4,9 +4,8 @@ import NotificationBell from '@/components/notifications/NotificationBell'
 import LogoJBU from '@/components/jbu/LogoJBU'
 import { Suspense, useState, useEffect, useCallback } from 'react'
 import { usePathname } from 'next/navigation'
-import Link from 'next/link'
 import CatalogHeaderSearch from '@/components/nav/CatalogHeaderSearch'
-import CatalogNavigationProgress from '@/components/nav/CatalogNavigationProgress'
+import CollectionNavLink from '@/components/nav/CollectionNavLink'
 import styles from '@/components/nav/StorefrontHeader.module.css'
 import {useAccountAccess} from '@/components/account/useAccountAccess'
 
@@ -26,7 +25,6 @@ import {
   Header,
   HeaderName,
   HeaderNavigation,
-  HeaderMenuItem,
   HeaderGlobalBar,
   HeaderGlobalAction,
   HeaderMenuButton,
@@ -227,20 +225,6 @@ export default function Navbar({ storefront = false } = {}) {
    * =========================================================
    */
 
-  const isActive = (href: string) => {
-    if (href === '/catalog') {
-      return (
-        pathname === '/catalog' ||
-        pathname.startsWith('/artwork')
-      )
-    }
-
-    return (
-      pathname === href ||
-      pathname.startsWith(`${href}/`)
-    )
-  }
-
   /*
    * =========================================================
    * MOBILE NAV
@@ -308,15 +292,7 @@ export default function Navbar({ storefront = false } = {}) {
             className="hidden lg:flex"
           >
             {publicNavigation.map((item) => (
-              <HeaderMenuItem
-                key={item.href}
-                href={item.href}
-                isCurrentPage={isActive(
-                  item.href
-                )}
-              >
-                {item.label}
-              </HeaderMenuItem>
+              <CollectionNavLink key={item.href} item={item} mode="header" />
             ))}
           </HeaderNavigation>}
 
@@ -435,10 +411,7 @@ export default function Navbar({ storefront = false } = {}) {
         </Header>
         {storefront && <nav className={styles.links} aria-label={t('Navegación principal', 'Main navigation')}>
           {publicNavigation.map(item => (
-            <Link key={item.href} href={item.href} aria-label={item.label} aria-current={isActive(item.href) ? 'page' : undefined}>
-              {item.label}
-              {(item.key === 'catalog' || item.key === 'prints') && <CatalogNavigationProgress />}
-            </Link>
+            <CollectionNavLink key={item.href} item={item} mode="storefront" />
           ))}
         </nav>}
 
@@ -460,16 +433,7 @@ export default function Navbar({ storefront = false } = {}) {
               {/* Public pages */}
 
               {publicNavigation.map((item) => (
-                <SideNavLink
-                  key={item.href}
-                  href={item.href}
-                  isActive={isActive(item.href)}
-                  onClick={closeMobileNav}
-                  className="jbu-hide-below-md"
-                  renderIcon={publicIcons[item.key as keyof typeof publicIcons]}
-                >
-                  {item.label}
-                </SideNavLink>
+                <CollectionNavLink key={item.href} item={item} mode="mobile" onClose={closeMobileNav} icon={publicIcons[item.key as keyof typeof publicIcons]} />
               ))}
 
               {/* =================================================
