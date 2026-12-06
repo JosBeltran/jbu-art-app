@@ -487,7 +487,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
             <span className={styles.evolutionThumb}>
               <OptimizedImg src={formatImgSrc(row.primary_image_url)} alt={label} variant="thumbnail" sizes="160px" />
             </span>
-            <span className={styles.evolutionStep}>{final ? t('Obra final', 'Final work') : t(`Estado ${index + 1}`, `State ${index + 1}`)}</span>
+            <span className={styles.evolutionStep}>{final ? t('Obra final', 'Final work') : t(`Estado ${index + 1} de ${evolution.length - 1}`, `State ${index + 1} of ${evolution.length - 1}`)}</span>
             <span className={styles.evolutionTitle}>{label}</span>
             {current && <span className={styles.evolutionHere}>{t('Estás viendo', 'Viewing')}</span>}
           </>
