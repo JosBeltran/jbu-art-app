@@ -14,10 +14,12 @@ const ACTIONS = new Set(['approve', 'reject', 'grant_month', 'set_exempt', 'revo
 async function adminCall(request, action) {
   try {
     await requireCertificateAdmin(request)
-    return await action(serviceClient())
+    const result = await action(serviceClient())
+    return result instanceof Response ? result : Response.json(result)
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 503
     const code = error instanceof HttpError ? error.code : 'artist_admin_unavailable'
+    console.error('[admin/artists] request failed', { status, code, reason: error?.code || error?.message })
     return Response.json({ error: code }, { status })
   }
 }
