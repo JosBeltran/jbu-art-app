@@ -721,3 +721,22 @@
 .soldCommunity .block { border: 0; padding-top: 0; }
 .soldCommunity .communityGrid { grid-template-columns: minmax(0, 1fr); }
 .soldCommunity .communityLeaderboard { min-width: 0; }
+
+/* Evolución de la obra: proceso creativo separado de la procedencia. */
+.evolution { display: grid; gap: var(--cds-spacing-05, 1rem); }
+.evolutionHead { display: grid; gap: var(--cds-spacing-03, .5rem); max-width: 48rem; }
+.evolutionIntro { margin: 0; color: var(--cds-text-secondary); font-size: .875rem; line-height: 1.5; }
+.evolutionStrip { list-style: none; margin: 0; padding: 0 0 var(--cds-spacing-03, .5rem); display: grid; grid-auto-flow: column; grid-auto-columns: 9.5rem; gap: var(--cds-spacing-05, 1rem); overflow-x: auto; scroll-snap-type: x proximity; position: relative; }
+.evolutionItem { position: relative; display: grid; gap: var(--cds-spacing-02, .25rem); scroll-snap-align: start; min-width: 0; }
+.evolutionItem > a, .evolutionItem > div { display: grid; gap: var(--cds-spacing-02, .25rem); color: inherit; text-decoration: none; }
+.evolutionItem:not(:last-child)::after { content: ''; position: absolute; top: 5.75rem; left: calc(100% + .125rem); width: .75rem; border-top: 1px solid var(--cds-border-strong-01); }
+.evolutionThumb { display: block; height: 11.5rem; background: var(--cds-layer-01); border: 1px solid var(--cds-border-subtle-01); overflow: hidden; }
+.evolutionThumb img { width: 100%; height: 100%; object-fit: contain; }
+.evolutionItem > a:hover .evolutionThumb { border-color: var(--jbu-purple); }
+.evolutionItem > a:hover .evolutionTitle { color: var(--jbu-purple); }
+.evolutionStep { font-family: var(--font-plex-mono, 'IBM Plex Mono', monospace); font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cds-text-secondary); margin-top: var(--cds-spacing-02, .25rem); }
+.evolutionFinal .evolutionStep { color: var(--jbu-purple); }
+.evolutionTitle { font-size: .875rem; line-height: 1.3; overflow-wrap: anywhere; }
+.evolutionHere { justify-self: start; font-size: .75rem; padding: 0 .5rem; border-radius: 1rem; background: var(--cds-tag-background-purple, var(--cds-layer-02)); color: var(--cds-tag-color-purple, var(--jbu-purple)); }
+.evolutionCurrent .evolutionThumb { border: 2px solid var(--jbu-purple); }
+.evolutionPrints { font-size: .75rem; color: var(--jbu-purple); }

@@ -36,7 +36,7 @@ import { getArtworks } from '@/lib/artworks'
 import { ARTWORK_PLACEHOLDER, handleArtworkImageError } from '@/lib/artworkPlaceholder'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import ArtworkShare from '@/components/share/ArtworkShare'
-import { relatedPublicArtworkVersions } from '@/lib/artworkDetailPresentation'
+import { relatedPublicArtworkVersions, publicArtworkEvolution } from '@/lib/artworkDetailPresentation'
 import BuyButton from '@/components/BuyButton'
 import AskForPriceButton from '@/components/AskForPriceButton'
 import { getArtworkCommercePresentation } from '@/lib/artworkCommerce'
@@ -246,10 +246,13 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
     itemAvailableInCountry(artwork, destination) && originalShipping.loaded &&
     (!originalShipping.error || originalShipping.error === 'shipping_destination_required')
 
-  const soldUniqueOriginal = isSold && !isPhysicalLimited
+  const isEarlierState = !!artwork.is_historical_version
+  const soldUniqueOriginal = (isSold || isEarlierState) && !isPhysicalLimited
   const communityInActions = soldUniqueOriginal && desktopActions
   const variants = artwork.artwork_prints || []
   const versions = relatedPublicArtworkVersions(artwork)
+  const evolution = publicArtworkEvolution(artwork)
+  const finalWork = evolution.find((row: any) => !row.is_historical_version)
   const hasPublicPrints = printCountries.length > 0 && (!destination || printCountries.includes(destination))
   const secondaryActions = <div className={styles.secondaryActions}>
     <ArtworkShare artworkId={artwork.id} sku={artwork.sku} title={artwork.title} social={social} />
@@ -466,37 +469,36 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
       </section>
     </div>
   )
-  const artworkVersions = <div className={styles.artworkVersions}>
-      {versions.length > 0 && (
-        <section id="artwork-versions" className={styles.block}>
-          <div className={styles.blockHead}>
-            <h2 className={styles.sectionLabel}>{t('Versiones de la obra', 'Artwork Versions')}</h2>
-          </div>
-          <div className={styles.versionList}>
-            {versions.map((row: any) => {
-              const label = t(row.title, row.title_en || row.title)
-              const parent = row.version_parent_id === artwork.id ? artwork : versions.find((entry: {id: string; title: string; title_en?: string}) => entry.id === row.version_parent_id)
-              const path = `/artwork/${encodeURIComponent(row.sku)}`
-              return <article key={row.id} className={styles.seriesCard}>
-                <Link href={path}>
-                  <div className={styles.seriesThumb}>
-                    <OptimizedImg src={formatImgSrc(row.primary_image_url)} alt={label} variant="thumbnail" sizes="200px" />
-                  </div>
-                  <p className={styles.seriesTitle}>{label}</p>
-                  {row.year && <p className={styles.seriesPrice}>{row.year}</p>}
-                </Link>
-                <Tag size="sm" type={row.is_historical_version ? 'gray' : 'purple'}>
-                  {row.is_historical_version ? t('Versión anterior', 'Earlier version') : t('Versión actual', 'Current version')}
-                </Tag>
-                {parent && <p className={styles.seriesPrice}>{t('Deriva de', 'Derived from')} {t(parent.title, parent.title_en || parent.title)}</p>}
-                {row.allows_prints && <Link href={artworkPrintHref(row.sku, { country: destination })}>{t('Ver prints', 'View prints')}</Link>}
-              </article>
-            })}
-          </div>
-        </section>
-      )}
-
-  </div>
+  const artworkVersions = evolution.length > 1 ? (
+    <section id="artwork-versions" className={`${styles.block} ${styles.evolution}`} aria-labelledby="evolution-title">
+      <div className={styles.evolutionHead}>
+        <h2 id="evolution-title" className={styles.sectionLabel}>{t('Evolución de la obra', 'Evolution of the work')}</h2>
+        <p className={styles.evolutionIntro}>
+          {t('Esta pieza se publicó, se transformó y volvió a publicarse. Cada estado anterior queda como registro del proceso creativo; solo la obra final es el original físico.',
+            'This piece was published, transformed and published again. Each earlier state remains as a record of the creative process; only the final work is the physical original.')}
+        </p>
+      </div>
+      <ol className={styles.evolutionStrip}>
+        {evolution.map((row: any, index: number) => {
+          const label = t(row.title, row.title_en || row.title)
+          const current = row.id === artwork.id
+          const final = !row.is_historical_version
+          const body = <>
+            <span className={styles.evolutionThumb}>
+              <OptimizedImg src={formatImgSrc(row.primary_image_url)} alt={label} variant="thumbnail" sizes="160px" />
+            </span>
+            <span className={styles.evolutionStep}>{final ? t('Obra final', 'Final work') : t(`Estado ${index + 1}`, `State ${index + 1}`)}</span>
+            <span className={styles.evolutionTitle}>{label}</span>
+            {current && <span className={styles.evolutionHere}>{t('Estás viendo', 'Viewing')}</span>}
+          </>
+          return <li key={row.id} className={`${styles.evolutionItem} ${final ? styles.evolutionFinal : ''} ${current ? styles.evolutionCurrent : ''}`}>
+            {current ? <div aria-current="page">{body}</div> : <Link href={`/artwork/${encodeURIComponent(row.sku)}`}>{body}</Link>}
+            {row.allows_prints && <Link className={styles.evolutionPrints} href={artworkPrintHref(row.sku, { country: destination })}>{t('Ver prints', 'View prints')}</Link>}
+          </li>
+        })}
+      </ol>
+    </section>
+  ) : null
   const communityContent = (
     <>
       {/* Comunidad */}
@@ -616,7 +618,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
                   <Tag type={isPhysicalLimited ? 'purple' : isOriginalAvailable ? 'green' : 'gray'} size="md">
                     {isPhysicalLimited
                       ? t('Edición física limitada', 'Physical Limited Edition')
-                      : isSold ? t('VENDIDO', 'SOLD') : publicStatusLabel(artwork, t)}
+                      : isEarlierState ? t('Estado anterior', 'Earlier state') : isSold ? t('VENDIDO', 'SOLD') : publicStatusLabel(artwork, t)}
                   </Tag>
                 </div>
 
@@ -643,11 +645,16 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
             {showAuction ? <>{auctionPanel}{secondaryActions}</> : (
             <section className={styles.purchase}>
               <span className={styles.priceLabel}>
-                {isPhysicalLimited ? editionDesignation(artwork.physical_edition_size, t) : t('Original única', 'One-of-a-kind original')}
+                {isPhysicalLimited ? editionDesignation(artwork.physical_edition_size, t) : isEarlierState ? t('Estado anterior de una obra original', 'Earlier state of an original work') : t('Original única', 'One-of-a-kind original')}
               </span>
+              {isEarlierState && !isPhysicalLimited && <p className={styles.priceNote}>
+                {t('Este estado ya no existe físicamente: la obra fue transformada. Se conserva como parte de su evolución y puede adquirirse como print.',
+                  'This state no longer exists physically: the work was transformed. It remains part of its evolution and can be acquired as a print.')}
+                {finalWork && finalWork.id !== artwork.id && <> <Link href={`/artwork/${encodeURIComponent(finalWork.sku)}`}>{t('Ver obra final', 'See final work')} →</Link></>}
+              </p>}
               {isPhysicalLimited && <PhysicalEditionAvailability counts={editionCounts}
                 size={artwork.physical_edition_size} loading={editionInventory?.id !== artwork.id} />}
-              {isSold && !isPhysicalLimited ? <p className={styles.sectionLabel}>{t('VENDIDO', 'SOLD')}</p> : commerce.showPrice ? (
+              {isEarlierState && !isPhysicalLimited ? null : isSold && !isPhysicalLimited ? <p className={styles.sectionLabel}>{t('VENDIDO', 'SOLD')}</p> : commerce.showPrice ? (
                 <>
                   <span className={styles.price}>
                     {displayPrice(commerce.price ?? 0).amount}<span className={styles.priceCurrency}>{displayPrice(commerce.price ?? 0).currency}</span>
@@ -725,12 +732,13 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
           </aside>
         </div>
         {artworkInformation}
+        {artworkVersions}
         {(seriesArtworks.length > 0 || !isPhysicalLimited) && <div className={styles.relatedOwnership}>
           {relatedArtworks}
           {ownershipContent}
         </div>}
         <ArtworkInformationTabs
-          provenance={<div className={`${styles.provenanceGrid} ${!versions.length ? styles.provenanceFull : ''}`}>{artworkHistory}{versions.length > 0 && artworkVersions}</div>}
+          provenance={<div className={`${styles.provenanceGrid} ${styles.provenanceFull}`}>{artworkHistory}</div>}
           community={communityContent} communityInActions={communityInActions} />
       </div>
 
