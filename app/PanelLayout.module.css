@@ -94,3 +94,52 @@
   .adminHeader :global(.cds--header__menu-toggle) { display: none !important; }
   .adminMain { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* El menú lateral es estrecho: la barra nativa gruesa, con flechas y fondo
+   oscuro, deforma el rail de 3rem. Se ve fina, redondeada y sin flechas; en
+   el rail plegado solo aparece al pasar el cursor. */
+.sideNav :global(.cds--side-nav__items)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.sideNav :global(.cds--side-nav__items)::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sideNav :global(.cds--side-nav__items)::-webkit-scrollbar-thumb {
+  background: var(--cds-border-strong, #6f6f6f);
+  border-radius: 999px;
+}
+
+.sideNav :global(.cds--side-nav__items)::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Firefox no soporta los seudoelementos -webkit-: usa sus propias
+   propiedades, aplicadas solo cuando aquellos no existen. */
+@supports not selector(::-webkit-scrollbar) {
+  .sideNav :global(.cds--side-nav__items) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--cds-border-strong, #6f6f6f) transparent;
+  }
+}
+
+/* En el rail plegado la barra no estorba: se muestra al pasar el cursor. */
+@media (min-width: 66rem) {
+  .adminShell[data-nav-expanded='false'] .sideNav :global(.cds--side-nav__items) {
+    scrollbar-width: none;
+  }
+
+  .adminShell[data-nav-expanded='false'] .sideNav :global(.cds--side-nav__items)::-webkit-scrollbar {
+    display: none;
+  }
+
+  .adminShell[data-nav-expanded='false'] .sideNav:hover :global(.cds--side-nav__items) {
+    scrollbar-width: thin;
+  }
+
+  .adminShell[data-nav-expanded='false'] .sideNav:hover :global(.cds--side-nav__items)::-webkit-scrollbar {
+    display: block;
+  }
+}
