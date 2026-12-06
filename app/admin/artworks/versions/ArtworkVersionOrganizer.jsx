@@ -51,7 +51,8 @@ export default function ArtworkVersionOrganizer({ groups, busy, perform }) {
     if (result?.error) setError(({
       version_order_changed:t('La familia cambió. Cancela y actualiza las obras antes de volver a intentar.', 'The family changed. Cancel and refresh artworks before trying again.'),
       version_current_conflict:t('La selección incluye una obra vigente. Solo se pueden mover estados anteriores.', 'The selection includes a current work. Only earlier states can be moved.'),
-      version_commercially_committed:t('La ficha de origen tiene compromisos comerciales o no está marcada como no disponible para venta. No se puede unir como estado anterior.', 'The source record has commercial commitments or is not marked as not for sale. It cannot merge as an earlier state.'),
+      version_commercially_committed:t('Hay un pedido del original, propietario, reserva, reclamación, certificado o compromiso de subasta/oferta vinculado. La marca manual de vendido no bloquea por sí sola.', 'An original order, owner, reservation, claim, certificate or auction/offer commitment is linked. A manual sold label alone does not block conversion.'),
+      version_edition_configuration:t('Esta ficha representa una edición física limitada, no una sola pieza. No puede convertirse en una etapa de otra pieza.', 'This record represents a limited physical edition, not a single piece. It cannot become a stage of another piece.'),
       version_artist_mismatch:t('El autor de origen y destino no coincide.', 'The source and destination authors do not match.'),
       version_root_has_children:t('La raíz tiene estados dependientes. Usa la opción de mover toda la rama.', 'The root has dependent states. Move the entire branch.'),
     })[result.error] || t('No se pudo guardar. Cancela para revisar el aviso y actualizar las obras.', 'Could not save. Cancel to review the notice and refresh artworks.'))
@@ -100,12 +101,12 @@ export default function ArtworkVersionOrganizer({ groups, busy, perform }) {
           {!group.current && <span>{t('Pendiente de reasignar','Awaiting reassignment')}</span>}
         </summary>
         <div className={styles.content}>
-          <div className={styles.toolbar}><Button size="sm" kind="tertiary" disabled={Boolean(busy)} onClick={()=>start(group.root,'family')}>{t('Unir esta familia…','Merge this family…')}</Button></div>
+          <div className={styles.toolbar}><Button size="sm" kind="tertiary" disabled={Boolean(busy)} onClick={()=>start(group.root,'family')}>{group.root.is_historical_version ? t('Unir esta familia…','Merge this family…') : t('Convertir en estado anterior…','Convert to earlier state…')}</Button></div>
           <ul className={styles.tree}>{node(group.root)}</ul>
         </div>
       </details>)}
     </div>
-    <Modal open={Boolean(move)} modalHeading={mode==='family' ? t('Unir familias de la misma pieza','Merge families of the same piece') : t('Reorganizar estado','Organize state')}
+    <Modal open={Boolean(move)} modalHeading={mode==='family' ? t('Integrar estados de la misma pieza','Integrate stages of the same piece') : t('Reorganizar estado','Organize state')}
       primaryButtonText={busy ? t('Guardando…','Saving…') : t('Confirmar cambio','Confirm change')} secondaryButtonText={t('Cancelar','Cancel')}
       primaryButtonDisabled={Boolean(busy) || !confirmed || (mode==='family' && !target) || (Boolean(targetRoot) && !target)}
       onRequestClose={()=>{ if (!busy) setMove(null) }} onRequestSubmit={()=>void save()}>
@@ -134,7 +135,7 @@ export default function ArtworkVersionOrganizer({ groups, busy, perform }) {
           <p>{movedIds.length} {t('registros se trasladarán desde','records will move from')} <strong>{(sourceGroup?.current||sourceGroup?.root)?.title}</strong> {t('hacia','to')} <strong>{destinationGroup ? (destinationGroup.current||destinationGroup.root).title : t('un grupo pendiente de reasignar','a group awaiting reassignment')}</strong>.</p>
           {mode==='state' && <p>{t('Los estados dependientes se vincularán al padre anterior y permanecerán en la familia de origen.','Dependent states will reconnect to the previous parent and remain in the source family.')}</p>}
           {!destinationGroup?.current && <p>{t('Las fichas y prints de este grupo dejarán de verse públicamente hasta conectarlo de nuevo a una obra final pública. No se borrarán.','This group’s pages and prints will be hidden publicly until it is connected again to a public final artwork. Nothing will be deleted.')}</p>}
-          {mode==='family' && <p>{t('La obra final del destino se conserva. Una ficha vigente de origen solo puede pasar a estado anterior si no está a la venta ni tiene ventas, reservas o certificados. Su título recibirá la numeración histórica habitual.','The destination’s final work is retained. A current source record can become an earlier state only if it is not for sale and has no sales, reservations or certificates. Its title receives the usual historical numbering.')}</p>}
+          {mode==='family' && <p>{t('La obra final del destino se conserva. Puedes integrar esta ficha como estado anterior aunque esté marcada Disponible, Borrador o Vendida, siempre que no tenga operaciones reales del original, propietario, reservas, reclamaciones ni certificados. Se desactiva la venta del original y se retiran las marcas de propiedad/reclamación sin operación vinculada; se conserva el estatus de catálogo. Su título recibirá la numeración histórica habitual.','The destination’s final work is retained. Integrate this record as an earlier state even when labeled Available, Draft or Sold, provided no actual original operations, owner, reservations, claims or certificates exist. Original sales are disabled and unbound ownership/claim flags are retired; catalog status is retained. Its title receives the usual historical numbering.')}</p>}
           <p>{t('Se conservan SKU, imágenes, prints, precios e historial comercial. Las etiquetas V existentes no se renumeran.','SKUs, images, prints, prices and commercial history are retained. Existing V labels are not renumbered.')}</p>
         </div>
         <Checkbox id="organization-confirm" labelText={t('Confirmo que estos estados pertenecen a la misma pieza física y revisé el resultado.','I confirm these states belong to the same physical piece and have reviewed the result.')}

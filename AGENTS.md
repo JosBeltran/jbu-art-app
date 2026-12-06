@@ -58,4 +58,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Catalog disciplines use the shared artworkIdentity registry and explicit artwork_kind, independent of edition/print eligibility; query-aware navigation preserves /catalog and /prints, and catalog page modules own layout without global token changes.
 
-- Version organization edits existing artwork lineage through a service-only transaction after session-scoped Admin verification; preserve identifiers, historical labels and commerce, repair changed provenance edges, reconcile counters/order and invalidate public print caches.
+- Version organization edits lineage through an Admin-verified service-only transaction; its isolated blocker checks actual original commitments, not manual catalog/sold labels or print orders. Conversion retains catalog status and prints, disables original sales, retires only unbound ownership/claim flags with private audit, repairs provenance/order/counters and invalidates print caches; commercial successor publication remains independent.
