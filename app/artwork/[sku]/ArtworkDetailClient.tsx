@@ -94,6 +94,16 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
   const { price: displayPrice } = useCurrency()
   const inches = lang === 'en' ? inchesFromCmText(artwork?.dimensions) : null
 
+  // Match the existing two-column breakpoint; SSR and mobile keep the current tabs.
+  const [desktopActions, setDesktopActions] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 64rem)')
+    const sync = () => setDesktopActions(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
   const [user, setUser] = useState<any>(null)
   const [loadingAuth, setLoadingAuth] = useState(true)
   const [addingOriginal, setAddingOriginal] = useState(false)
@@ -237,6 +247,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
     (!originalShipping.error || originalShipping.error === 'shipping_destination_required')
 
   const soldUniqueOriginal = isSold && !isPhysicalLimited
+  const communityInActions = soldUniqueOriginal && desktopActions
   const variants = artwork.artwork_prints || []
   const versions = relatedPublicArtworkVersions(artwork)
   const hasPublicPrints = printCountries.length > 0 && (!destination || printCountries.includes(destination))
@@ -705,6 +716,12 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
             </section>
             )}
 
+            {communityInActions && (
+              <section id="community" className={styles.soldCommunity} aria-label={t('Impulso comunitario', 'Community Momentum')}>
+                <h2 className={styles.sectionLabel}>{t('Impulso comunitario', 'Community Momentum')}</h2>
+                {communityContent}
+              </section>
+            )}
           </aside>
         </div>
         {artworkInformation}
@@ -714,7 +731,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
         </div>}
         <ArtworkInformationTabs
           provenance={<div className={`${styles.provenanceGrid} ${!versions.length ? styles.provenanceFull : ''}`}>{artworkHistory}{versions.length > 0 && artworkVersions}</div>}
-          community={communityContent} />
+          community={communityContent} communityInActions={communityInActions} />
       </div>
 
       <ArtworkLightbox watermark isOpen={Boolean(archiveImage)} onClose={() => setArchiveImage(null)}

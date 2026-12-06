@@ -706,3 +706,18 @@
 .artistLink:hover {
   text-decoration-thickness: 2px;
 }
+
+
+/* Sold unique originals promote the existing community actions beside the gallery. */
+.soldCommunity {
+  min-width: 0;
+  display: grid;
+  gap: var(--cds-spacing-05, 1rem);
+  padding-top: var(--cds-spacing-05, 1rem);
+  border-top: 1px solid var(--cds-border-subtle-01);
+  scroll-margin-top: calc(var(--jbu-announcement-height, 0px) + 6rem);
+}
+.soldCommunity > .sectionLabel { margin: 0; }
+.soldCommunity .block { border: 0; padding-top: 0; }
+.soldCommunity .communityGrid { grid-template-columns: minmax(0, 1fr); }
+.soldCommunity .communityLeaderboard { min-width: 0; }
