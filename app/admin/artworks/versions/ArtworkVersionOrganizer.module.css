@@ -1,0 +1,33 @@
+.toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin-bottom:1rem; }
+.intro { color:var(--cds-text-secondary); max-width:70ch; }
+.families { display:grid; gap:1rem; }
+.family { min-width:0; border:1px solid var(--cds-border-subtle); background:var(--cds-layer); }
+.summary { display:flex; align-items:center; gap:1rem; padding:1rem; cursor:pointer; }
+.summary strong { flex:1; min-width:0; overflow-wrap:anywhere; }
+.summary img, .node img { width:3.5rem; height:3.5rem; object-fit:contain; background:var(--cds-layer-accent); }
+.content { padding:0 1rem 1rem; }
+.tree { list-style:none; padding:0; margin:0; display:grid; gap:.75rem; }
+.tree .tree { margin: .75rem 0 0 1rem; border-left:1px solid var(--cds-border-subtle); padding-left:1rem; }
+.node { display:flex; align-items:center; gap:.75rem; padding:.75rem; border:1px solid var(--cds-border-subtle); min-width:0; background:var(--cds-layer); flex-wrap:wrap; }
+.node[draggable=true] { cursor:grab; }
+.label { flex:1; min-width:10rem; overflow-wrap:anywhere; }
+.label small { display:block; color:var(--cds-text-secondary); margin-top:.25rem; }
+.actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+.dropTarget { outline:2px dashed var(--cds-focus); outline-offset:-3px; }
+.preview { border-left:3px solid var(--cds-link-primary); background:var(--cds-layer-accent); padding:1rem; margin:1rem 0; }
+.form { display:grid; gap:1rem; padding-bottom:1rem; }
+.form p { color:var(--cds-text-secondary); }
+.expanded { grid-template-columns:minmax(0,1fr) !important; }
+.expanded > section:first-child { display:none; }
+.fullPane { height:clamp(35rem,80dvh,90rem) !important; }
+@media(max-width:48rem) {
+  .summary { gap:.5rem; padding:.75rem; flex-wrap:wrap; }
+  .summary strong { flex-basis:65%; }
+  .content { padding:0 .5rem .5rem; }
+  .tree .tree { margin-left:.35rem; padding-left:.35rem; }
+  .node { padding:.5rem; }
+  .node img { width:2.5rem; height:2.5rem; }
+  .label { min-width:7rem; }
+  .actions { width:100%; }
+  .fullPane { height:80dvh !important; }
+}

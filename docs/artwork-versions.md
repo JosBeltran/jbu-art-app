@@ -32,3 +32,15 @@ Las pruebas automatizadas usan PostgreSQL embebido. La migración se prueba cont
 
 
 Si el guardado devuelve una referencia, búscala en los logs del servidor bajo `[artwork versions] database error`. El registro incluye el código de base de datos sin datos de la ficha. Prueba primero con la fotografía guardada, sin nota y sin evento vinculado. Si el guardado confirma éxito y la lista falla al actualizarse, recarga la ficha para ver la versión creada.
+
+## Organizar familias desde Inventario
+
+En **Asignar fotos a versiones**, abre **Organizar familias · ampliar área**. La bandeja de fotos se oculta sin vaciarse. El árbol representa vínculos de una misma pieza física; las posiciones son el orden público, no las relaciones del árbol.
+
+- **Mover a…**: trasladar solo un estado o su rama completa. En modo solo estado, sus hijos se vuelven a conectar a su padre anterior.
+- Arrastrar un estado hacia otro abre la confirmación de traslado de rama; nunca guarda sin confirmación.
+- **Separar…**: crea un grupo histórico pendiente de reasignar. Sus fichas y prints se ocultan públicamente hasta reconectarlo a una obra final pública; no se borra ningún registro.
+- **Unir esta familia…**: la ficha vigente de destino se conserva. Una ficha vigente de origen solo se transforma en estado histórico con confirmación explícita y sin venta, reserva, certificado ni otros compromisos comerciales; recibe su numeración histórica habitual.
+- Las etiquetas V anteriores se conservan aunque al corregir grupos puedan repetirse; la posición pública y el SKU distinguen los registros. El contador evita reutilizar esas cifras para nuevos estados.
+
+Solo Admin puede guardar. Cada operación verifica la familia completa esperada, bloquea ciclos y registra auditoría privada. Los SKU, imágenes y prints no se trasladan a nuevos registros. No se modifica el propietario ni el historial comercial. Migración: `20270111_artwork_version_organization.sql`.

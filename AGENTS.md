@@ -57,3 +57,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Account and public navigation obtain role flags from a verified user_roles read; profile fields and email addresses never authorize or advertise Admin access.
 
 - Catalog disciplines use the shared artworkIdentity registry and explicit artwork_kind, independent of edition/print eligibility; query-aware navigation preserves /catalog and /prints, and catalog page modules own layout without global token changes.
+
+- Version organization edits existing artwork lineage through a service-only transaction after session-scoped Admin verification; preserve identifiers, historical labels and commerce, repair changed provenance edges, reconcile counters/order and invalidate public print caches.

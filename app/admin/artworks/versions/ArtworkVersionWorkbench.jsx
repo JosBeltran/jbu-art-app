@@ -11,6 +11,8 @@ import { artworkVersionGroups } from '@/lib/artworkVersionGroups'
 import { versionRequest, versionWorkbenchRequest } from '@/lib/artworkVersionClient'
 import { cleanArtworkVersionTitle } from '@/lib/artworkVersionTitle'
 import styles from '../ArtworkWorkbench.module.css'
+import ArtworkVersionOrganizer from './ArtworkVersionOrganizer'
+import organizationStyles from './ArtworkVersionOrganizer.module.css'
 
 function Thumbnail({ src, alt = '' }) {
   return src ? <img className={styles.thumbnail} src={src} alt={alt} loading="lazy" /> : <span className={styles.thumbnail} aria-hidden />
@@ -18,6 +20,7 @@ function Thumbnail({ src, alt = '' }) {
 
 export default function ArtworkVersionWorkbench() {
   const { t } = useI18n()
+  const [organizing, setOrganizing] = useState(false)
   const [files, setFiles] = useState([])
   const [fileId, setFileId] = useState('')
   const [inventory, setInventory] = useState(null)
@@ -117,8 +120,10 @@ export default function ArtworkVersionWorkbench() {
       } catch {
         setNotice({ success: operation, refreshFailed: true })
       }
+      return { success:true }
     } catch (error) {
       setNotice({ error: error.message, reference: error.reference })
+      return { error:error.message }
     } finally {
       setBusy('')
       pending.current = false
@@ -172,6 +177,11 @@ export default function ArtworkVersionWorkbench() {
     version_order_changed: t('Otro cambio actualizó las versiones. Recarga la lista y vuelve a elegir la posición.', 'Another change updated the versions. Refresh the list and choose the position again.'),
     version_id_conflict: t('Ya se guardó una versión con esta foto y otros datos. Revisa la obra antes de volver a asignarla.', 'A version was already saved with this photo and different details. Check the artwork before assigning it again.'),
     version_function_missing: t('Falta aplicar la migración del orden de versiones.', 'Apply the artwork version ordering migration.'),
+    version_cycle: t('El destino está dentro de la rama seleccionada. Elige otro registro.', 'The destination is inside the selected branch. Choose another record.'),
+    version_current_conflict: t('Esta rama contiene una obra vigente. Mueve solo estados anteriores o revisa la unión de familias.', 'This branch contains a current work. Move earlier states only or review a family merge.'),
+    version_commercially_committed: t('La ficha vigente tiene venta, reserva, certificado o configuración comercial protegida. No se puede convertir en estado anterior.', 'The current record has a sale, reservation, certificate or protected commerce configuration. It cannot become an earlier state.'),
+    version_artist_mismatch: t('Las obras no tienen el mismo autor. Revisa la pertenencia antes de conectarlas.', 'The artworks do not have the same author. Check membership before connecting them.'),
+    version_root_has_children: t('Para sacar la raíz, mueve toda su rama. Sus dependientes no pueden quedar sin un origen definido.', 'Move the entire branch to extract the root. Descendants need a defined source.'),
     forbidden: t('Se requiere acceso de administrador.', 'Administrator access is required.'),
     unauthorized: t('Vuelve a iniciar sesión.', 'Sign in again.'),
   })[notice?.error] || t('No se pudo completar la operación. Puedes volver a intentarlo.', 'The operation could not be completed. You can try again.')
@@ -188,13 +198,19 @@ export default function ArtworkVersionWorkbench() {
       title={t('Usa imágenes JPG, PNG o WebP de hasta 25 MB.', 'Use JPG, PNG or WebP images up to 25 MB.')}
       subtitle={notice.rejected.join(', ')} onClose={()=>setNotice(null)} />}
     {notice?.success && <InlineNotification kind="success" lowContrast
-      title={notice.success === 'assign' ? t('Versión anterior guardada', 'Earlier version saved') : t('Orden guardado', 'Order saved')}
+      title={notice.success === 'organization' ? t('Familia reorganizada', 'Family organized') : notice.success === 'assign' ? t('Versión anterior guardada', 'Earlier version saved') : t('Orden guardado', 'Order saved')}
       subtitle={notice.refreshFailed ? t('Actualiza las obras para ver el resultado.', 'Refresh the artwork list to see the result.') : undefined}
       onClose={()=>setNotice(null)} />}
     {inventory && !canOrder && <InlineNotification kind="warning" lowContrast hideCloseButton
       title={t('Falta aplicar la migración de versiones', 'Artwork version migration pending')}
       subtitle={t('Puedes asignar fotos. Elegir la posición y reordenar las versiones requiere la migración.', 'You can assign photos. Choosing a position and reordering versions requires the migration.')} />}
-    <div className={styles.split}>
+    <div className={styles.actions}>
+      <Button kind={organizing ? 'secondary' : 'primary'} disabled={Boolean(busy) || Boolean(ordered)} onClick={()=>setOrganizing(!organizing)}>
+        {organizing ? t('Volver a asignar fotos', 'Back to photo assignment') : t('Organizar familias · ampliar área', 'Organize families · expand area')}
+      </Button>
+      <span>{t('Las fotos pendientes se conservan al cambiar de vista.', 'Pending photos are retained when switching views.')}</span>
+    </div>
+    <div className={`${styles.split} ${organizing ? organizationStyles.expanded : ''}`}>
       <section className={styles.pane} aria-labelledby="version-photos-heading">
         <header className={styles.paneHeader}>
           <h2 id="version-photos-heading">{t('Fotos por asignar', 'Photos to assign')} · {files.length}</h2>
@@ -216,20 +232,21 @@ export default function ArtworkVersionWorkbench() {
           </ul>
         </div>
       </section>
-      <section className={styles.pane} aria-labelledby="version-artworks-heading">
+      <section className={`${styles.pane} ${organizing ? organizationStyles.fullPane : ''}`} aria-labelledby="version-artworks-heading">
         <header className={styles.paneHeader}>
-          <h2 id="version-artworks-heading">{selected ? (selected.current || selected.root).title : t('Obras y versiones', 'Artworks and versions')}</h2>
-          {selected
+          <h2 id="version-artworks-heading">{organizing ? t('Organizar evolución de la obra', 'Organize artwork evolution') : selected ? (selected.current || selected.root).title : t('Obras y versiones', 'Artworks and versions')}</h2>
+          {!organizing && (selected
             ? <Button kind="ghost" size="sm" disabled={Boolean(busy) || Boolean(ordered)}
                 onClick={()=>setRootId('')}>{t('Volver a obras', 'Back to artworks')}</Button>
             : <Search id="version-artworks-search" labelText={t('Buscar obra o SKU', 'Search artwork or SKU')}
-                placeholder={t('Buscar obra o SKU', 'Search artwork or SKU')} value={query} onChange={event=>setQuery(event.target.value)} />}
+                placeholder={t('Buscar obra o SKU', 'Search artwork or SKU')} value={query} onChange={event=>setQuery(event.target.value)} />)}
         </header>
         <div className={styles.scroll} ref={detail} tabIndex={-1}>
           {!artworks && !notice?.error && <InlineLoading description={t('Cargando obras…', 'Loading artworks…')} />}
           {(notice?.refreshFailed || notice?.error === 'version_order_changed' || (!artworks && notice?.error)) &&
             <Button size="sm" kind="secondary" disabled={Boolean(busy)} onClick={()=>void refresh()}>{t('Actualizar obras', 'Refresh artworks')}</Button>}
-          {!selected && artworks && <ul className={styles.records}>
+          {organizing && artworks && <ArtworkVersionOrganizer groups={groups} busy={busy || (notice?.refreshFailed ? 'refresh' : '')} perform={perform} />}
+          {!organizing && !selected && artworks && <ul className={styles.records}>
             {!visible.length && <li>{t('No hay obras que coincidan.', 'No artworks match.')}</li>}
             {visible.map(group => {
               const artwork = group.current || group.root
@@ -243,7 +260,7 @@ export default function ArtworkVersionWorkbench() {
               </li>
             })}
           </ul>}
-          {selected && <div className={styles.detail}>
+          {!organizing && selected && <div className={styles.detail}>
             {selected.current && <div className={styles.record}>
               <Thumbnail src={selected.current.primary_image_url} />
               <div><strong>{t('Ficha vigente', 'Current record')}</strong><br />
