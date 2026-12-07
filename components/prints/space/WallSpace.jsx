@@ -6,10 +6,13 @@ import StableSceneImage from '@/components/prints/StableSceneImage'
 import useStageSize from '@/components/prints/useStageSize'
 import {supabase} from '@/lib/supabaseClient'
 import {ARTWORK_PLACEHOLDER} from '@/lib/artworkPlaceholder'
+import {authHeaders} from '@/lib/authHeaders'
+import {templatePath} from '@/lib/curation/template'
+import {renderScenePreview} from '@/lib/curation/scenePreview'
 import {draftKey,roomPhotoData,saveSpace,savedSpacesPath} from './savedSpace'
 import PhotoCalibration from './PhotoCalibration'
 import CompositionSummary from './CompositionSummary'
-import {Button,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
+import {Button,Checkbox,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
 import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
@@ -98,7 +101,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const router=useRouter()
   const restored=savedSpace?.saved.composition
   const serial=useRef(restored?.items.length || 1)
-  const saveId=useRef(savedSpace?.saved.id || null)
+  const saveId=useRef(savedSpace?.isTemplate ? null : savedSpace?.saved.id || null)
   const saving=useRef(false)
   const savedSnapshot=useRef(null)
   const stageRef=useRef(null)
@@ -130,6 +133,10 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const [closeOpen,setCloseOpen]=useState(false)
   const closeHeadingRef=useRef(null)
   const [saveStatus,setSaveStatus]=useState('')
+  const [canPublish,setCanPublish]=useState(false)
+  const [publishTemplate,setPublishTemplate]=useState(false)
+  const [confirmPhoto,setConfirmPhoto]=useState(false)
+  useEffect(()=>{let active=true;supabase.rpc('is_jbu_admin').then(({data})=>{if(active)setCanPublish(data===true)}).catch(()=>{});return ()=>{active=false}},[])
   const [space,setSpace]=useState(null)
   const [sourceSpace,setSourceSpace]=useState(null)
   const [formats,setFormats]=useState({})
@@ -465,7 +472,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       continueEditing()
       return false
     }
-    if((!savedSpace && wallItems.length) || compositionSnapshot!==savedSnapshot.current) {
+    if(((!savedSpace || savedSpace.isTemplate) && wallItems.length) || compositionSnapshot!==savedSnapshot.current) {
       setCloseOpen(true)
       return false
     }
@@ -658,9 +665,19 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         router.push('/login?redirect='+encodeURIComponent(savedSpacesPath))
         return
       }
+      const preview=publishTemplate ? await renderScenePreview(scene,visibleResult) : null
       await saveSpace(draft)
-      savedSnapshot.current=compositionSnapshot
-      onClose()
+      if(publishTemplate) {
+        const response=await fetch('/api/curation/templates',{method:'POST',headers:{...await authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({spaceId:id,preview,confirmPublicPhoto:confirmPhoto})})
+        if(!response.ok)throw new Error('template_publish_failed')
+        const template=await response.json()
+        savedSnapshot.current=compositionSnapshot
+        onClose()
+        router.push(templatePath(template.id))
+      } else {
+        savedSnapshot.current=compositionSnapshot
+        onClose()
+      }
     } catch {setSaveStatus('error')}
     finally {saving.current=false}
   }
@@ -786,6 +803,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
     <ModalBody className={styles.body}>
+      {savedSpace?.isTemplate && <p role="status">{t('Estás editando una copia. La plantilla original no cambiará.','You are editing a copy. The original template will not change.')}</p>}
       <div ref={xrOverlay} style={ar==='running'?{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',background:'var(--cds-layer)',padding:'1rem'}:{display:'none'}}>
         <p role="status">{arStep==='placed'?t('Composición colocada','Arrangement placed'):arStep==='wall'?t('Toca para colocar las piezas','Tap to place the pieces'):t('Apunta a una pared vertical y mueve la cámara despacio','Aim at a vertical wall and move the camera slowly')}</p>
         <Button size="sm" onClick={()=>void xr.current?.end().catch(()=>{})}>{t('Salir de AR','Exit AR')}</Button>
@@ -802,13 +820,16 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             placeholder={t('Ej. Sala o Habitación 204','E.g. Living room or Room 204')} value={saveName}
             required maxLength={100} disabled={saveStatus==='saving'}
             onChange={event=>{setSaveName(event.target.value);setSaveStatus('')}} />
-          {photo && <p>{t('La foto y la calibración se guardarán de forma privada en tu perfil.','The photo and calibration will be saved privately in your profile.')}</p>}
+          {canPublish && <Checkbox id={control+'-publish-template'} labelText={t('Publicar también como plantilla compartible','Also publish as a shareable template')} checked={publishTemplate} disabled={saveStatus==='saving'} onChange={(_, {checked})=>setPublishTemplate(checked)} />}
+          {publishTemplate && <p>{t('La escena y sus prints serán públicos. Las personas podrán editar una copia, nunca esta plantilla.','The scene and its prints will be public. Visitors can edit a copy, never this template.')}</p>}
+          {publishTemplate && photo && <Checkbox id={control+'-confirm-public-photo'} labelText={t('Autorizo publicar esta foto de mi espacio','I authorize publishing this photo of my space')} checked={confirmPhoto} onChange={(_, {checked})=>setConfirmPhoto(checked)} />}
+          {photo && !publishTemplate && <p>{t('La foto y la calibración se guardarán de forma privada en tu perfil.','The photo and calibration will be saved privately in your profile.')}</p>}
         </>}
         {saveStatus==='error' && <InlineNotification kind="error" lowContrast hideCloseButton
-          title={t('No se pudo guardar el espacio.','The space could not be saved.')} />}
+          title={publishTemplate ? t('No se pudo publicar la plantilla. Comprueba que las imágenes cargaron y los prints siguen disponibles.','The template could not be published. Check that images loaded and prints are still available.') : t('No se pudo guardar el espacio.','The space could not be saved.')} />}
         <div className={styles.actions}>
-          {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||!saveName.trim()}>
-            {saveStatus==='saving' ? t('Guardando…','Saving…') : t('Guardar y cerrar','Save and close')}
+          {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>
+            {saveStatus==='saving' ? t('Guardando…','Saving…') : publishTemplate ? t('Guardar y publicar plantilla','Save and publish template') : t('Guardar y cerrar','Save and close')}
           </Button>}
           <Button type="button" size="sm" kind="secondary" disabled={saveStatus==='saving'} onClick={onClose}>
             {t('Cerrar sin guardar','Close without saving')}

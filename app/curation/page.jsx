@@ -1,7 +1,9 @@
 import CurationEntry from './CurationEntry'
 
 export const metadata = {
-  title: 'Curaduría',
+  title: 'Curaduría — JBU',
+  description: 'Combina prints, elige un ambiente y crea una composición para tu espacio.',
+  openGraph: {title:'Curaduría — JBU',description:'Combina prints y crea una composición para tu espacio.',type:'website',url:'https://www.josuebeltranuresti.com/curation'},
   alternates: { canonical: '/curation' },
 }
 
