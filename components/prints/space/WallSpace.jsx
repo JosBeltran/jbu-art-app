@@ -133,6 +133,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const [closeOpen,setCloseOpen]=useState(false)
   const closeHeadingRef=useRef(null)
   const [saveStatus,setSaveStatus]=useState('')
+  const [templateError,setTemplateError]=useState('')
   const [canPublish,setCanPublish]=useState(false)
   const [publishTemplate,setPublishTemplate]=useState(false)
   const [confirmPhoto,setConfirmPhoto]=useState(false)
@@ -678,6 +679,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         router.push(templatePath(template.id))
       } else onClose()
     } catch(error) {
+      if(savedPrivately)setTemplateError(error.message)
       setSaveStatus(!savedPrivately ? 'error'
         : error.message==='template_schema_missing' ? 'template-schema-missing' : 'template-error')
     }
@@ -834,7 +836,14 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             subtitle={saveStatus==='template-schema-missing'
               ? t('Falta habilitar la tabla de plantillas en Supabase.','The templates table still needs to be enabled in Supabase.')
               : saveStatus==='template-error'
-                ? t('No se pudo publicar la plantilla. Comprueba que las imágenes cargaron y los prints siguen disponibles.','The template could not be published. Check that images loaded and prints are still available.')
+                ? ({
+                  scene_not_ready:t('Ajusta el muro y coloca todas las piezas antes de publicar.','Adjust the wall and place every piece before publishing.'),
+                  background_unavailable:t('No se pudo cargar la imagen de fondo para generar la vista previa.','The background image could not be loaded for the preview.'),
+                  print_image_unavailable:t('No se pudo cargar la imagen de uno de los prints para la vista previa.','A print image could not be loaded for the preview.'),
+                  unavailable_print:t('Uno de los prints ya no está disponible en el catálogo público.','A print is no longer available in the public catalog.'),
+                  invalid_composition:t('Para publicar, incluye solo prints del catálogo público en la composición.','Use only public catalog prints in the arrangement to publish it.'),
+                  preview_too_large:t('La imagen para compartir excede el tamaño permitido.','The share image exceeds the allowed size.'),
+                }[templateError] || t('No se pudo publicar la plantilla.','The template could not be published.'))
                 : undefined} />}
         <div className={styles.actions}>
           {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>

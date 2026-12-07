@@ -35,8 +35,14 @@ export async function POST(request) {
     const bytes=Buffer.from(input.preview.split(',')[1],'base64')
     const meta=await sharp(bytes,{limitInputPixels:1200*630}).metadata()
     if(meta.width!==1200 || meta.height!==630 || meta.format!=='jpeg')throw new HttpError(422,'invalid_preview')
-    const sanitized=await sharp(bytes).jpeg({quality:92}).toBuffer()
-    const {data,error:insertError}=await db.from('curation_templates').insert({created_by:user.id,source_space_id:space.id,name:space.name,composition:space.composition,photo_data:space.photo_data,preview_data:'data:image/jpeg;base64,'+sanitized.toString('base64'),published:true}).select('id').single()
+    let previewData
+    for(const quality of [92,85,75]) {
+      const sanitized=await sharp(bytes).jpeg({quality}).toBuffer()
+      previewData='data:image/jpeg;base64,'+sanitized.toString('base64')
+      if(previewData.length<=900000)break
+    }
+    if(previewData.length>900000)throw new HttpError(413,'preview_too_large')
+    const {data,error:insertError}=await db.from('curation_templates').insert({created_by:user.id,source_space_id:space.id,name:space.name,composition:space.composition,photo_data:space.photo_data,preview_data:previewData,published:true}).select('id').single()
     if(insertError || !data)throw insertError || new Error('publish_failed')
     return Response.json({id:data.id},{status:201,headers})
   }catch(error){return fail(error)}
