@@ -94,7 +94,7 @@ function ArrangementGuide({corners,guide:[axis,value]}) {
   </svg>
 }
 
-export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null,currency=null,marketControls=null}) {
+export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null,currency=null,saveMarketControls=null}) {
   const {t,locale}=useI18n()
   const preference=useCurrency()
   const chargeCurrency=currency || preference.chargeCurrency
@@ -815,7 +815,6 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
     <ModalBody className={styles.body}>
-      {marketControls && <div className={styles.actions} hidden={closeOpen || Boolean(candidate)}>{marketControls}</div>}
       {savedSpace?.isTemplate && <p role="status">{t('Estás editando una copia. La plantilla original no cambiará.','You are editing a copy. The original template will not change.')}</p>}
       <div ref={xrOverlay} style={ar==='running'?{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',background:'var(--cds-layer)',padding:'1rem'}:{display:'none'}}>
         <p role="status">{arStep==='placed'?t('Composición colocada','Arrangement placed'):arStep==='wall'?t('Toca para colocar las piezas','Tap to place the pieces'):t('Apunta a una pared vertical y mueve la cámara despacio','Aim at a vertical wall and move the camera slowly')}</p>
@@ -833,6 +832,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             placeholder={t('Ej. Sala o Habitación 204','E.g. Living room or Room 204')} value={saveName}
             required maxLength={100} disabled={saveStatus==='saving'}
             onChange={event=>{setSaveName(event.target.value);setSaveStatus('')}} />
+          {saveMarketControls && <fieldset disabled={saveStatus==='saving'} className={styles.saveMarketControls}>{saveMarketControls}</fieldset>}
           {canPublish && <Checkbox id={control+'-publish-template'} labelText={t('Publicar también como plantilla compartible','Also publish as a shareable template')} checked={publishTemplate} disabled={saveStatus==='saving'} onChange={(_, {checked})=>setPublishTemplate(checked)} />}
           {publishTemplate && <p>{t('La escena y sus prints serán públicos. Las personas podrán editar una copia, nunca esta plantilla.','The scene and its prints will be public. Visitors can edit a copy, never this template.')}</p>}
           {canPublish && publishTemplate && savedSpace?.isTemplate && savedSpace.templateId && <Checkbox id={control+'-replace-template'}

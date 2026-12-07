@@ -25,7 +25,7 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
   const countryLabel=new Intl.DisplayNames([language],{type:'region'})
   const sharingPath=template ? sharedTemplatePath(template.templateId,destination,language) : ''
   const shareUrl='https://www.josuebeltranuresti.com'+sharingPath
-  const controls=<>
+  const saveMarketControls=<>
     <Select id="curation-country" labelText={t('País de entrega','Delivery country')} value={destination}
       onChange={event=>{setSelectedCountry(event.target.value);setCopied(false)}}>
       {countries.map(code=><SelectItem key={code} value={code} text={countryLabel.of(code) || code} />)}
@@ -41,7 +41,7 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
   return <main className={styles.page}>
     <div className={styles.intro}><span className={styles.eyebrow}>{t('CURADURÍA · JBU','CURATE · JBU')}</span>
       <h1>{name}</h1><p>{template ? t('Una composición para inspirarte. Cambia los prints y su disposición; al guardar crearás tu propia copia privada.','A composition to inspire you. Change its prints and arrangement; saving creates your own private copy.') : t('Combina prints, elige un ambiente y encuentra la composición para tu espacio.','Combine prints, choose a room and find the arrangement for your space.')}</p>
-      <div className={styles.actions}>{!open && controls}<Button onClick={()=>{setGuestCopy(null);setOpen(true)}}>{t('Editar composición','Edit composition')}</Button>
+      <div className={styles.actions}><Button onClick={()=>{setGuestCopy(null);setOpen(true)}}>{t('Editar composición','Edit composition')}</Button>
         <Button kind="tertiary" as={Link} href={contextVariantId ? '/prints/'+contextVariantId : '/prints'}>{t('Explorar los prints','Explore prints')}</Button>
         {template && <Button kind="ghost" onClick={async()=>{try{await navigator.clipboard.writeText(shareUrl);setCopied(true);setCopyError(false)}catch{setCopyError(true)}}}>{copied?t('Enlace copiado','Link copied'):t('Copiar enlace','Copy link')}</Button>}
         {template && <Button kind="ghost" as="a" href={'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(shareUrl)} target="_blank" rel="noopener noreferrer">Facebook</Button>}
@@ -57,6 +57,6 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
       </div>{copyError && <p role="status">{t('No se pudo copiar. Comparte la dirección de esta página.','Copy failed. Share this page address.')}</p>}
     </div>
     {image ? <img className={styles.scene} src={image} alt={name} fetchPriority="high" width="1200" height="630" /> : <div className={styles.empty}><p>{t('Visualiza tus prints juntos antes de elegir.','Visualize your prints together before choosing.')}</p><Link href="/prints">{t('Ver catálogo de prints','View print catalog')}</Link></div>}
-    {open && <I18nLanguageOverride language={language}><WallSpace initial={(guestCopy || template) ? {artworkId:(guestCopy || template).saved.composition.sourceArtworkId} : null} variants={guestCopy?.variants || template?.variants || []} roomScenes={template?.roomScenes || null} savedSpace={guestCopy || template} country={destination} currency={marketCurrency(destination)} marketControls={controls} onClose={()=>setOpen(false)} /></I18nLanguageOverride>}
+    {open && <I18nLanguageOverride language={language}><WallSpace initial={(guestCopy || template) ? {artworkId:(guestCopy || template).saved.composition.sourceArtworkId} : null} variants={guestCopy?.variants || template?.variants || []} roomScenes={template?.roomScenes || null} savedSpace={guestCopy || template} country={destination} currency={marketCurrency(destination)} saveMarketControls={saveMarketControls} onClose={()=>setOpen(false)} /></I18nLanguageOverride>}
   </main>
 }
