@@ -14,7 +14,7 @@ const root=path.resolve(__dirname,'..')
  '@/components/I18nProvider':"export const useI18n=()=>({locale:'es-MX',t:es=>es})",
  '@/components/CurrencyProvider':"export const useCurrency=()=>({chargeCurrency:'MXN'})",
  '@/context/CartContext':'export const useCart=()=>({addFineArtPrints(){}})',
- '@/lib/supabaseClient':'export const supabase={auth:{getUser:async()=>({data:{user:null}})}}',
+ '@/lib/supabaseClient':'export const supabase={auth:{getUser:async()=>({data:{user:null}})},rpc:async()=>({data:false,error:null})}',
  }
  const entry=`import {createRoot} from 'react-dom/client';import WallSpace from './components/prints/space/WallSpace';import CurationEntry from './app/curation/CurationEntry';
  const scene={id:'wall',targets:[{}],url:'/wall.svg',width:1200,height:800,placement:{corners:[[0,0],[1,0],[1,1],[0,1]],center:[.5,.5],widthCm:150,heightCm:100}};
