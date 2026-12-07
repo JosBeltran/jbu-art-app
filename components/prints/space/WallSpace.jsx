@@ -94,7 +94,7 @@ function ArrangementGuide({corners,guide:[axis,value]}) {
   </svg>
 }
 
-export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null,currency=null,saveMarketControls=null}) {
+export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null,currency=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null}) {
   const {t,locale}=useI18n()
   const preference=useCurrency()
   const chargeCurrency=currency || preference.chargeCurrency
@@ -135,11 +135,12 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const closeHeadingRef=useRef(null)
   const [saveStatus,setSaveStatus]=useState('')
   const [templateError,setTemplateError]=useState('')
-  const [canPublish,setCanPublish]=useState(false)
+  const [verifiedAdmin,setVerifiedAdmin]=useState(false)
+  const canPublish=canManageTemplate ?? verifiedAdmin
   const [publishTemplate,setPublishTemplate]=useState(false)
   const [replaceTemplate,setReplaceTemplate]=useState(false)
   const [confirmPhoto,setConfirmPhoto]=useState(false)
-  useEffect(()=>{let active=true;supabase.rpc('is_jbu_admin').then(({data})=>{if(active)setCanPublish(data===true)}).catch(()=>{});return ()=>{active=false}},[])
+  useEffect(()=>{if(canManageTemplate!==null)return;let active=true;supabase.rpc('is_jbu_admin').then(({data})=>{if(active)setVerifiedAdmin(data===true)}).catch(()=>{});return ()=>{active=false}},[canManageTemplate])
   const [space,setSpace]=useState(null)
   const [sourceSpace,setSourceSpace]=useState(null)
   const [formats,setFormats]=useState({})
@@ -471,6 +472,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
 
   function requestClose() {
     if(saving.current)return false
+    if(shoppingTemplate){onClose();return}
     if(closeOpen) {
       continueEditing()
       return false
@@ -815,7 +817,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
     <ModalBody className={styles.body}>
-      {savedSpace?.isTemplate && <p role="status">{t('Estás editando una copia. La plantilla original no cambiará.','You are editing a copy. The original template will not change.')}</p>}
+      {savedSpace?.isTemplate && !shoppingTemplate && <p role="status">{t('Estás editando una copia. La plantilla original no cambiará.','You are editing a copy. The original template will not change.')}</p>}
       <div ref={xrOverlay} style={ar==='running'?{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',background:'var(--cds-layer)',padding:'1rem'}:{display:'none'}}>
         <p role="status">{arStep==='placed'?t('Composición colocada','Arrangement placed'):arStep==='wall'?t('Toca para colocar las piezas','Tap to place the pieces'):t('Apunta a una pared vertical y mueve la cámara despacio','Aim at a vertical wall and move the camera slowly')}</p>
         <Button size="sm" onClick={()=>void xr.current?.end().catch(()=>{})}>{t('Salir de AR','Exit AR')}</Button>
@@ -945,6 +947,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           </TabPanel>
           <TabPanel className={styles.viewPanel}>
             {selectionOpen && <div className={styles.ticketSection}>
+              {shoppingTemplate && <Button kind="ghost" size="sm" onClick={()=>setSelectionOpen(false)}>
+                {t('Volver al espacio','Back to the room')}
+              </Button>}
               <CompositionSummary items={selection} />
             </div>}
           </TabPanel>
@@ -1088,9 +1093,11 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       <strong className={styles.footerPrice} aria-live="polite" aria-atomic="true">
         {wallItems.length && !ready.length ? t('Sin precio para este país','No price for this country') : catalogMoney(total,chargeCurrency,locale)}
       </strong>
-      <Button disabled={(!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
-        {purchasable.length || !requests.length ? t('Comprar','Buy') : t('Enviar solicitudes','Submit requests')}
-      </Button>
+      {shoppingTemplate && !selectionOpen ? <Button onClick={()=>setSelectionOpen(true)}>
+        {t('Ver resumen','View summary')}
+      </Button> : <Button disabled={(!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
+        {purchasable.length || !requests.length ? (shoppingTemplate ? t('Continuar al pago','Continue to checkout') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
+      </Button>}
     </ModalFooter>}
   </ComposedModal>
 }
