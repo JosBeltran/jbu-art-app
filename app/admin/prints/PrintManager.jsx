@@ -215,7 +215,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
   const [data, setData] = useState({ variants: [], artworks: [] })
   const [loading, setLoading] = useState(true)
   const [coverage, setCoverage] = useState(initialCoverage)
-  const [coverageId, setCoverageId] = useState('')
+  const [coverageId, setCoverageId] = useState(initialCoverage ? initialArtwork || '' : '')
   const [editor, setEditor] = useState(null)
   const [tab,setTab]=useState('details')
   const [generator, setGenerator] = useState(null)

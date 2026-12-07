@@ -1,4 +1,5 @@
 'use client'
+import {coverageNeedsNewSessionConfirmation} from '@/lib/printCoverageWorkflow'
 import {matrixConfigurationId,matrixDimensions} from '@/lib/productCatalog/dynamicMatrix'
 import {commercialAttributes} from '@/lib/productCatalog/presentations'
 
@@ -30,7 +31,7 @@ function amountMinor(value, currency) {
   return Math.round(Number(value) * 10 ** wallArtMoney(currency))
 }
 
-export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace = false }) {
+export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace = false, initialArtwork = '', initialCountry = 'MX', initialPreset = '' }) {
   const { t, lang } = useI18n()
   const { run, busy, error } = useCatalog()
   const reads = useCatalogReads()
@@ -38,15 +39,40 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
   const [context, setContext] = useState(null)
   const [session, setSession] = useState(null)
   const [providerFilter,setProviderFilter] = useState(initialProvider)
-  const [destination,setDestination] = useState('MX')
+  const [destination,setDestination] = useState(initialCountry)
   const [sessions,setSessions] = useState([])
+  const [sessionsLoading,setSessionsLoading] = useState(true)
+  const [sessionsError,setSessionsError] = useState(false)
+  const [handoffLoading,setHandoffLoading] = useState(Boolean(initialArtwork))
+  const [handoffError,setHandoffError] = useState(false)
+  const [handoffRetry,setHandoffRetry] = useState(0)
+  const [confirmNewSession,setConfirmNewSession] = useState(false)
   const [currentGroup,setCurrentGroup] = useState(null)
   useEffect(()=>{
     let active=true
     const controller=new AbortController()
-    callCatalog('listSessions',{}, {signal:controller.signal}).then(rows=>{ if(active)setSessions(rows) }).catch(()=>{})
+    const list = async () => {
+      const all=[]
+      for(let offset=0;;offset+=25) {
+        const rows=await callCatalog('listSessions',{offset}, {signal:controller.signal})
+        all.push(...rows)
+        if(rows.length<25)return all
+      }
+    }
+    list().then(rows=>{ if(active)setSessions(rows) }).catch(()=>{if(active)setSessionsError(true)}).finally(()=>{if(active)setSessionsLoading(false)})
     return ()=>{active=false;controller.abort()}
   },[])
+  useEffect(()=>{
+    // Coverage handoff preselects only; the Admin still confirms every Studio step.
+    if(!initialArtwork)return
+    let active=true
+    const controller=new AbortController()
+    callCatalog('artworkAssets',{artworkId:initialArtwork},{signal:controller.signal})
+      .then(next=>{ if(active)setContext(next) })
+      .catch(()=>{ if(active)setHandoffError(true) })
+      .finally(()=>{ if(active)setHandoffLoading(false) })
+    return ()=>{active=false;controller.abort()}
+  },[initialArtwork,handoffRetry])
   const [results, setResults] = useState(null)
   const [selected, setSelected] = useState([])
   const [editorial, setEditorial] = useState({})
@@ -70,6 +96,8 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     setStep(next);window.scrollTo(0,0)
   }
   const artwork = context?.artwork
+  const needsSessionConfirmation = initialArtwork && coverageNeedsNewSessionConfirmation(sessions, artwork?.id, destination)
+  const relevantSessions = initialArtwork ? sessions.filter(row=>row.artwork_id===artwork?.id && row.criteria?.countries?.includes(destination)) : sessions
   const activeBook = books.find(book => book.id === bookId)
   const displayNames = new Intl.DisplayNames([lang || 'es'], { type: 'region' })
   const labels = [t('Obra y destino','Artwork and destination'),t('Analizar obra','Analyze artwork'), t('Descubrimiento','Discovery'),
@@ -317,6 +345,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     <header>
       <h1>Product Studio</h1>
       <p>{t('Arte mural','Wall art')}</p>
+      {initialArtwork && <Link href={'/admin/prints?coverage=1&artwork='+encodeURIComponent(initialArtwork)}>{t('Volver a cobertura de esta obra','Back to coverage for this artwork')}</Link>}
     </header>
     <div className={styles.progress}><ProgressIndicator currentIndex={step} spaceEqually>{labels.map(label => <ProgressStep key={label} label={label} />)}</ProgressIndicator></div>
     <CatalogFeedback busy={busy} error={error} />
@@ -325,11 +354,17 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     {step === 0 && <section className={shared.section}>
       <h2>{t('Selecciona una obra','Choose an artwork')}</h2>
       {!artistWorkspace && <Link href="/admin/products?new=1">{t('Crear un borrador sin obra vinculada','Create an unlinked draft')}</Link>}
-      <ArtworkStudioSearch artwork={artwork} disabled={busy} onSelect={item =>
+      {handoffLoading && <p role="status">{t('Cargando la obra seleccionada…','Loading the selected artwork…')}</p>}
+      {handoffError && <p role="alert">{t('No se pudo cargar la obra seleccionada.','The selected artwork could not be loaded.')} <Button kind="ghost" size="sm" onClick={()=>{setHandoffLoading(true);setHandoffError(false);setHandoffRetry(value=>value+1)}}>{t('Reintentar','Retry')}</Button></p>}
+      <ArtworkStudioSearch artwork={artwork} disabled={busy || handoffLoading} onSelect={item =>
         run(async () => setContext(await callCatalog('artworkAssets', { artworkId: item.id })))
       } />
+      {initialArtwork && sessionsLoading && <p role="status">{t('Revisando sesiones guardadas…','Checking saved sessions…')}</p>}
+      {initialArtwork && sessionsError && <p role="alert">{t('No se pudieron comprobar las sesiones anteriores. Recarga antes de crear otro borrador para evitar duplicados.', 'Previous sessions could not be checked. Reload before creating another draft to avoid duplicates.')}</p>}
+      {initialArtwork && relevantSessions.some(row=>row.wall_art_studio_saves?.product_ids?.length) && <p>{t('Esta obra ya tiene productos guardados para este país. Abre los borradores de sesiones anteriores para continuar su publicación sin generar otros.', 'This artwork already has saved products for this country. Open the drafts from previous sessions to continue publishing without generating others.')}</p>}
       {artwork?.primary_image_url && <form className={styles.controls} onSubmit={event => {
         event.preventDefault()
+        if(initialArtwork && (sessionsLoading || sessionsError || (needsSessionConfirmation && !confirmNewSession)))return
         const asset = named(event, 'asset')
         if (session?.artwork_id === artwork.id && (session.source_asset_id || '') === asset && session.criteria?.countries?.[0] === destination) {
           setStep(1)
@@ -343,20 +378,21 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
             <SelectItem key={asset.id} value={asset.id} text={asset.width_px ? `${asset.width_px} × ${asset.height_px} px` : asset.id} />)}
         </Select>
         <Select id="studio-destination" labelText={t('País de entrega','Delivery country')}
-          value={destination} onChange={event=>setDestination(event.target.value)}>
+          value={destination} onChange={event=>{setDestination(event.target.value);setConfirmNewSession(false)}}>
           {SHIPPING_COUNTRY_CODES.map(code=><SelectItem key={code} value={code} text={displayNames.of(code)} />)}
         </Select>
-        <Button type="submit" disabled={busy}>{t('Elegir productos','Choose products')}</Button>
+        {needsSessionConfirmation && <Checkbox id="studio-new-session-confirm" labelText={t('Ya revisé las sesiones existentes; quiero crear una selección adicional','I reviewed existing sessions; create an additional selection')} checked={confirmNewSession} onChange={(_,data)=>setConfirmNewSession(data.checked)} />}
+        <Button type="submit" disabled={busy || Boolean(initialArtwork && (sessionsLoading || sessionsError || (needsSessionConfirmation && !confirmNewSession)))}>{t('Elegir productos','Choose products')}</Button>
       </form>}
-      {sessions.some(row=>row.artwork_id && row.state!=='archived' && row.state!=='drafted') && <details>
+      {relevantSessions.some(row=>row.artwork_id && row.state!=='archived' && row.state!=='drafted') && <details>
         <summary>{t('Continuar una sesión anterior','Resume a previous session')}</summary>
-        <ul className={styles.summary}>{sessions.filter(row=>row.artwork_id && !['archived','drafted'].includes(row.state)).map(row=><li key={row.id}>
+        <ul className={styles.summary}>{relevantSessions.filter(row=>row.artwork_id && !['archived','drafted'].includes(row.state)).map(row=><li key={row.id}>
           <Button size="sm" kind="ghost" disabled={busy} onClick={()=>run(()=>resume(row.id))}>{row.artworks?.title || row.id}</Button>
         </li>)}</ul>
       </details>}
-      {sessions.some(row=>row.wall_art_studio_saves?.product_ids?.length) && <details>
+      {relevantSessions.some(row=>row.wall_art_studio_saves?.product_ids?.length) && <details>
         <summary>{t('Borradores de sesiones anteriores','Drafts from previous sessions')}</summary>
-        <ul className={styles.summary}>{sessions.flatMap(row=>(row.wall_art_studio_saves?.product_ids || []).map((id,index)=><li key={id}>
+        <ul className={styles.summary}>{relevantSessions.flatMap(row=>(row.wall_art_studio_saves?.product_ids || []).map((id,index)=><li key={id}>
           <Link href={'/admin/products?id='+id}>{row.artworks?.title || t('Producto','Product')} · {index+1}</Link>
           <Button size="sm" kind="ghost" disabled={busy} onClick={()=>{
             setSelected([]);setPublished({});setSaved([id]);setStep(6)
@@ -374,7 +410,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
       <p>{availablePrints.length} {t('tamaños configurados en Artwork Prints. El maestro puede cargarse después.','configured Artwork Print sizes. The master can be uploaded later.')}</p>
       <p>{t('El tamaño, recorte y resolución se revisarán para cada configuración. La orientación no cambia la identidad del producto.','Size, cropping and resolution are reviewed for each configuration. Artwork orientation does not change product identity.')}</p>
     </section>}
-    {session && <NativeCatalogBrowser country={destination} key={session.id} providers={session.criteria?.providers || Object.keys(suppliers)}
+    {session && <NativeCatalogBrowser initialPreset={initialPreset} country={destination} key={session.id} providers={session.criteria?.providers || Object.keys(suppliers)}
       initialProvider={providerFilter} active={step===2} busy={busy} onConfigure={item=>{
         setResults({groups:[item]});setCurrentGroup(item.id);setStep(3);window.scrollTo(0,0)
       }} />}

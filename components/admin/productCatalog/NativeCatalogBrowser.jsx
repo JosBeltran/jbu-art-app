@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react'
 import {Button,Select,SelectItem,SkeletonText,TextInput,Tag} from '@carbon/react'
 import {Image as ImageIcon} from '@carbon/icons-react'
 import {useI18n} from '@/components/I18nProvider'
+import {usualPrintPresentation} from '@/lib/printCoverageWorkflow'
 import {sourcePageNext,retryDelay} from '@/lib/productCatalog/dynamicMatrix'
 import {callCatalog} from './useCatalog'
 import common from './ProductCatalog.module.css'
@@ -14,11 +15,12 @@ const catalogLabels={
   'mounted-framed-posters':['Póster enmarcado con paspartú','Framed poster with mount'],
 }
 
-export default function NativeCatalogBrowser({active,providers,initialProvider,country,busy,onConfigure}) {
+export default function NativeCatalogBrowser({active,providers,initialProvider,country,busy,onConfigure,initialPreset=''}) {
   const {t,lang}=useI18n()
   const [provider,setProvider]=useState(providers.includes(initialProvider)?initialProvider:providers[0])
   const [category,setCategory]=useState('')
   const [query,setQuery]=useState('')
+  const [preset,setPreset]=useState(initialPreset)
   const [result,setResult]=useState(null)
   const [loading,setLoading]=useState(false)
   const [error,setError]=useState(null)
@@ -73,13 +75,17 @@ export default function NativeCatalogBrowser({active,providers,initialProvider,c
     refreshRequest.current=key
     setRetry(value=>value+1)
   }
-  const items=current ? result.presentations.filter(item=>item.titles.join(' ').toLowerCase().includes(query.toLowerCase())) : []
+  const items=current ? result.presentations.filter(item=>(preset!=='usual' || usualPrintPresentation(item)) && item.titles.join(' ').toLowerCase().includes(query.toLowerCase())) : []
   const wait=Math.max(0,Math.ceil(((error?.retryAt || 0)-clock)/1000))
   if(!active)return null
   return <section className={common.section}>
     <h2>{t('Proveedor, categoría y presentación','Supplier, category and presentation')}</h2>
     <p>{t('Elige una presentación para consultar sus formatos y acabados disponibles en el destino.','Choose a presentation to check its available formats and finishes for the destination.')}</p>
     <div className={styles.filters}>
+      <Select id="native-preset" labelText={t('Selección habitual','Usual selection')} value={preset} onChange={event=>setPreset(event.target.value)}>
+        <SelectItem value="" text={t('Todas las presentaciones','All presentations')} />
+        <SelectItem value="usual" text={t('Sin marco 200/250 · aluminio · madera','Unframed 200/250 · aluminum · wood')} />
+      </Select>
       <Select id="native-provider" labelText={t('Proveedor','Supplier')} value={provider} onChange={event=>{setProvider(event.target.value);setCategory('')}}>
         {providers.map(value=><SelectItem key={value} value={value} text={value==='gelato'?'Gelato':'Prodigi'} />)}
       </Select>

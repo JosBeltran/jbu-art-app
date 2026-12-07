@@ -1,3 +1,4 @@
+import { coverageMarketCounts } from '@/lib/printCoverageWorkflow'
 import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
 import sharp from 'sharp'
 import {printImageMetadata,availablePrintMetadata} from '@/lib/printImageMetadata.server'
@@ -11,7 +12,7 @@ import { isPrintId, printImageFields, validatePrintForm } from '@/lib/printManag
 import { getPrintMediaMap } from '@/lib/printMedia.server'
 import { variantImage } from '@/lib/printImages'
 
-const parentColumns = 'id,title,title_en,sku,primary_image_url,allows_prints,is_historical_version'
+const parentColumns = 'id,title,title_en,sku,primary_image_url,allows_prints,is_historical_version,status'
 
 async function rows(query) {
   const all = []
@@ -58,12 +59,16 @@ export function GET(request) {
       ])
       return { gallery: gallery.filter(i => i.image_url && i.media_type !== 'video'), provenance }
     }
-    const [artworks, variants, assets] = await Promise.all([
+    const [artworks, variants, assets, links] = await Promise.all([
       rows(() => db.from('artworks').select(parentColumns).order('title').order('id')),
       rows(() => db.from('artwork_prints').select('*').order('sort_order').order('id')),
       rows(() => db.from('print_asset_generations').select('print_id,production_status,layout,effective_dpi')
         .eq('is_current', true).order('print_id')),
+      // Read-only market progress: published products with an active price for that country.
+      rows(() => db.from('artwork_products').select('artwork_id,product_id,products!inner(status,product_variants(id,status,allowed_countries,price_book_entries(amount_minor,status,valid_from,valid_to,price_books(country,status,channel,segment,valid_from,valid_to))))')
+        .eq('is_primary', true).eq('products.status', 'published').order('product_id')),
     ])
+    const markets = coverageMarketCounts(links)
     const ids = new Set(variants.map(variant => variant.artwork_id))
     const printArtworks = artworks.filter(artwork => ids.has(artwork.id))
     const byId = new Map(printArtworks.map(artwork => [artwork.id, artwork]))
@@ -71,7 +76,7 @@ export function GET(request) {
     const imageById = new Map(Object.values(media).flatMap(entry => entry.variants.map(v => [v.id, v])))
     const byPrint = new Map(assets.map(row => [row.print_id, row]))
     return {
-      artworks,
+      artworks: artworks.map(artwork => ({ ...artwork, published_markets: markets[artwork.id] || {} })),
       duplicatePresentations:duplicatePrintPresentations(variants),
       variants: variants.map(v => ({
         ...v, production: byPrint.get(v.id) || null, thumbnail: variantImage(imageById.get(v.id), byId.get(v.artwork_id)?.primary_image_url, media[v.artwork_id]?.gallery),

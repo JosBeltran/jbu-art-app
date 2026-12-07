@@ -4,12 +4,13 @@
 import { useRef, useState } from 'react'
 import { Button, Checkbox, InlineLoading, InlineNotification, Tag, TextInput } from '@carbon/react'
 import { authHeaders } from '@/lib/authHeaders'
+import { COVERAGE_BORDERS } from '@/lib/printCoverageWorkflow'
 import { COVERAGE_PRINT_SIZES } from '@/lib/artworkPrintSizes'
 import { isDiscoveryBorderPercent, MAX_DISCOVERY_BORDER_PERCENT } from '@/lib/printPresentation'
 import { useI18n } from '@/components/I18nProvider'
 import styles from './PrintManager.module.css'
 
-const borders = [5, 10]
+const borders = COVERAGE_BORDERS
 
 async function requestBatch(artworkId, body) {
   const response = await fetch('/api/admin/artworks/' + encodeURIComponent(artworkId) + '/print-assets', {
@@ -22,8 +23,9 @@ async function requestBatch(artworkId, body) {
 }
 
 export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
+  const [printsEnabled, setPrintsEnabled] = useState(artwork.allows_prints === true)
   const { t } = useI18n()
-  const [sizes, setSizes] = useState(['A2','A1','A0'])
+  const [sizes, setSizes] = useState(COVERAGE_PRINT_SIZES)
   const [selectedBorders, setSelectedBorders] = useState(borders)
   const [useCustomBorder, setUseCustomBorder] = useState(false)
   const [customBorder, setCustomBorder] = useState('')
@@ -33,7 +35,7 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const pending = useRef(false)
-  const blocked = artwork.is_historical_version && !artwork.allows_prints
+  const blocked = !printsEnabled
   const identifier = (size, border) => size + ' · ' + border + ' %'
   const checked = (list, value, enabled) => enabled ? [...list, value] : list.filter(item=>item!==value)
   const pendingSelection = selected.filter(id=>!results[id]?.ok)
@@ -109,7 +111,8 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
     unsupported_source_location:t('La fotografía principal no está en un origen compatible con el generador.','The primary photo is not in a location supported by the generator.'),
     preview_changed:t('Cambió la fotografía principal. Vuelve a calcular las vistas previas.','The primary photo changed. Calculate the previews again.'),
     generation_conflict:t('Revisa las fichas existentes antes de recalcular. Puede haber duplicados o una orientación pendiente.','Review the existing records before recalculating. There may be duplicates or a missing orientation.'),
-    print_parent_disabled:t('Habilita las impresiones en la ficha de esta versión histórica.','Enable prints on this historical artwork record.'),
+    print_parent_disabled:t('Marca la obra como disponible para impresiones antes de guardar.','Mark the artwork as available for prints before saving.'),
+    artwork_archived:t('Esta obra está archivada y no se puede habilitar para prints.','This artwork is archived and cannot be enabled for prints.'),
     activation_failed:t('No se confirmó la activación. Puedes reintentar.','Activation could not be confirmed. You can retry.'),
     refresh_failed:t('Reabre Cobertura para actualizar el listado. Los resultados del lote aparecen abajo.','Reopen Coverage to refresh the list. Batch results are shown below.'),
   }
@@ -148,8 +151,13 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
     <Button size="sm" kind="secondary" disabled={Boolean(busy) || !artwork.primary_image_url || !sizes.length || !activeBorders.length || (useCustomBorder && !customValid)}
       onClick={()=>void calculate()}>{t('Calcular vistas previas','Calculate previews')}</Button>
     {!artwork.primary_image_url && <p>{messages.source_missing}</p>}
-    {blocked && <p>{messages.print_parent_disabled}</p>}
-    {busy && <InlineLoading description={busy==='preview' ? t('Calculando vistas previas…','Calculating previews…')
+    {blocked && <div className={styles.actions}><p>{messages.print_parent_disabled}</p>
+      <Button size="sm" kind="tertiary" disabled={Boolean(busy)} onClick={()=>void run('enable', async()=>{
+        await requestBatch(artwork.id,{action:'enable_prints'})
+        setPrintsEnabled(true)
+        try { await onRefresh() } catch { setError('refresh_failed') }
+      })}>{t('Marcar disponible para prints','Mark available for prints')}</Button></div>}
+    {busy && <InlineLoading description={busy==='enable' ? t('Habilitando prints…','Enabling prints…') : busy==='preview' ? t('Calculando vistas previas…','Calculating previews…')
       : t('Guardando y activando…','Saving and activating…')} />}
     {error && <InlineNotification kind="warning" lowContrast hideCloseButton title={message(error)} />}
     {groups.length>0 && <>

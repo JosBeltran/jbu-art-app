@@ -1,3 +1,4 @@
+import { enableCoveragePrints } from '@/lib/printCoverageWorkflow.server'
 import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
 import { requireCertificateAdmin, serviceClient, HttpError } from '@/lib/certificates/adminAuth.server'
 import { isPrintId } from '@/lib/printManager'
@@ -17,7 +18,7 @@ async function withAdmin(request, context, action) {
     const { id } = await context.params
     if (!isPrintId(id)) throw new HttpError(400, 'invalid_artwork')
     const db = serviceClient()
-    const { data: artwork, error } = await db.from('artworks').select('id,primary_image_url,is_historical_version,allows_prints').eq('id', id).maybeSingle()
+    const { data: artwork, error } = await db.from('artworks').select('id,primary_image_url,is_historical_version,allows_prints,status').eq('id', id).maybeSingle()
     if (error) throw error
     if (!artwork) throw new HttpError(404, 'artwork_not_found')
     return Response.json(await action(db, artwork, user.id), { headers: noStore })
@@ -83,6 +84,13 @@ export function POST(request, context) {
       if (error || !data?.token) throw new HttpError(503, 'storage_failed')
       return { path, token: data.token, uploadPolicy }
     }
+    if (input?.action === 'enable_prints') {
+      const result = await enableCoveragePrints(db, artwork)
+      invalidatePrintDetail()
+      return result
+    }
+    if (['coverage_save', 'coverage_preview'].includes(input?.action) && artwork.status === 'ARCHIVED')
+      throw new HttpError(409, 'artwork_archived')
     const policy = printLayoutPolicy()
     const config = { supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, siteUrl: process.env.NEXT_PUBLIC_SITE_URL }
     if (input?.action === 'coverage_preview' || input?.action === 'coverage_save') {

@@ -4,19 +4,14 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Button, InlineLoading, Search, Select, SelectItem, Tag } from '@carbon/react'
-import { matchesDiscoveryBorder } from '@/lib/printPresentation'
+import { COVERAGE_BORDERS, COVERAGE_MARKETS, coverageBorderState, coverageHasGap, coverageStudioUrl } from '@/lib/printCoverageWorkflow'
 import { COVERAGE_PRINT_SIZES } from '@/lib/artworkPrintSizes'
 import { useI18n } from '@/components/I18nProvider'
 import workspace from '../artworks/ArtworkWorkbench.module.css'
 import styles from './PrintManager.module.css'
 import DiscoveryPreviewBatch from './DiscoveryPreviewBatch'
 
-function borderCoverage(records, size, border) {
-  const matching = records.filter(row=>row.edition_type === 'OPEN' && row.finish === 'FINE_ART' &&
-    matchesDiscoveryBorder(row,size,border))
-  return matching.some(row=>row.is_active && row.orientation && row.preview_is_prepared && row.image_url)
-    ? 'active' : matching.length ? 'inactive' : 'missing'
-}
+const MARKETS = COVERAGE_MARKETS
 
 export default function ArtworkPrintCoverage({ rows, selected, editor, loading, busy, onSelect, onCreate, onEdit, onClose, onRefresh, feedback }) {
   const { t } = useI18n()
@@ -25,10 +20,14 @@ export default function ArtworkPrintCoverage({ rows, selected, editor, loading, 
   const disabled = busy || batchBusy
   const [query, setQuery] = useState('')
   const [sizeFilter, setSizeFilter] = useState('')
-  const hasGap = ({size,records,status}) => status !== 'active' ||
-    [5,10].some(border=>borderCoverage(records,size,border)!=='active')
+  const [marketFilter, setMarketFilter] = useState('')
+  const published = (artwork, market) => Number(artwork.published_markets?.[market] || 0) > 0
+  const hasGap = coverageHasGap
   const visible = rows.filter(({ artwork, sizes }) => {
     const matches = [artwork.title, artwork.title_en, artwork.sku].filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase())
+    if (artwork.status === 'ARCHIVED') return false
+    if (marketFilter === 'all') return matches
+    if (marketFilter) return matches && !published(artwork, marketFilter)
     return matches && (sizes.some(row => (!sizeFilter || sizeFilter === row.size) && hasGap(row)) ||
       (!sizeFilter && !artwork.allows_prints))
   })
@@ -56,6 +55,12 @@ export default function ArtworkPrintCoverage({ rows, selected, editor, loading, 
             <SelectItem value="" text={t('Cualquiera', 'Any size')} />
             {COVERAGE_PRINT_SIZES.map(size=><SelectItem key={size} value={size} text={size} />)}
           </Select>
+          <Select id="coverage-market" size="sm" labelText={t('Productos publicados','Published products')}
+            value={marketFilter} onChange={e=>setMarketFilter(e.target.value)}>
+            <SelectItem value="" text={t('Pendientes de tamaños','Missing sizes')} />
+            <SelectItem value="all" text={t('Todas las obras','All artworks')} />
+            {MARKETS.map(market=><SelectItem key={market} value={market} text={t('Sin publicar en ','Not published in ') + market} />)}
+          </Select>
         </div>
         <div className={workspace.scroll}>
           {loading ? <InlineLoading description={t('Cargando cobertura…', 'Loading coverage…')} /> : <ul className={workspace.records}>
@@ -69,6 +74,7 @@ export default function ArtworkPrintCoverage({ rows, selected, editor, loading, 
                 <span><strong>{row.artwork.title}</strong><small>{row.artwork.sku}</small>
                   <small>{row.sizes.filter(hasGap).map(item=>item.size).join(' · ') ||
                     t('Impresiones deshabilitadas', 'Prints disabled')}</small>
+                  <small>{MARKETS.map(market=>market + (published(row.artwork, market) ? ' ✓' : ' · ' + t('pendiente','pending'))).join('  ')}</small>
                 </span>
               </button>
             </li>)}
@@ -93,12 +99,21 @@ export default function ArtworkPrintCoverage({ rows, selected, editor, loading, 
                   {t('Cargar archivos o editar','Upload files or edit')}
                 </Button>
               </div>
+              <div className={styles.actions}>
+                {MARKETS.map(market=><span key={market}>
+                  <Tag type={published(subject,market)?'green':'gray'}>{market + ' · ' + (published(subject,market)
+                    ? subject.published_markets[market] + t(' variantes con precio',' priced variants') : t('Sin publicación registrada','No recorded publication'))}</Tag>
+                  <Link href={coverageStudioUrl(subject.id,market)}>
+                    {t('Continuar en Product Studio · ','Continue in Product Studio · ') + market}</Link>
+                </span>)}
+              </div>
+              <p>{t('El conteo indica variantes de productos publicados con precio vigente. No confirma cobertura de todas las combinaciones ni disponibilidad de envío. Revisa las sesiones guardadas antes de crear otras.', 'Counts show published product variants with a current price. They do not confirm all combinations or shipping availability. Check saved sessions before creating others.')}</p>
               <ul className={styles.coverageSizes}>
                 {selected.sizes.map(({ size, records, status }) => <li key={size}>
                   <strong>{size}</strong>
                   <Tag type={status==='active'?'green':status==='inactive'?'gray':'warm-gray'}>{labels[status]}</Tag>
-                  {[5,10].map(border=>{
-                    const state = borderCoverage(records,size,border)
+                  {COVERAGE_BORDERS.map(border=>{
+                    const state = coverageBorderState(records,size,border)
                     return <Tag key={border} type={state==='active'?'green':'gray'}>
                       {border+' % · '+(state==='inactive' ? t('Por revisar','Needs review') : labels[state])}
                     </Tag>
