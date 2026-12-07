@@ -476,7 +476,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
               </Select>
             </div>
             <div className={styles.cards}>{scenes.map(([scene,es,en]) => <div className={styles.card} key={scene}>
-              <WallArtMockup image={item.variant.presentationPreview || artwork.primary_image_url} alt={artwork.title} variant={item.variant} fit={item.fit} borderMm={item.borderMm} scene={scene} framed={['framed_print','framed_canvas'].includes(item.group)} />
+              <WallArtMockup image={item.variant.presentationPreview} fallbackImage={artwork.primary_image_url} fallbackBorderMm={item.variant.presentationBorderMm} alt={artwork.title} variant={item.variant} fit={item.fit} borderMm={item.borderMm} scene={scene} framed={['framed_print','framed_canvas'].includes(item.group)} />
               <Checkbox id={scene + '-' + encodeURIComponent(item.rowKey)} labelText={t(es,en)} checked={item.scenes.includes(scene)}
                 disabled={item.scenes.length === 1 && item.scenes.includes(scene)}
                 onChange={(_event, { checked }) => changeScene(item,scene,checked)} />

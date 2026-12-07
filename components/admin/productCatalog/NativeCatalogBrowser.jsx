@@ -9,6 +9,8 @@ import {callCatalog} from './useCatalog'
 import common from './ProductCatalog.module.css'
 import styles from './SupplierCatalogBrowser.module.css'
 
+const usualCategories=new Set(['posters','framed'])
+
 const catalogLabels={
   'framed-posters':['Póster enmarcado','Framed poster'],
   'fine-art-framed-poster':['Fine Art enmarcado','Framed Fine Art'],
@@ -20,7 +22,7 @@ export default function NativeCatalogBrowser({active,providers,initialProvider,c
   const [provider,setProvider]=useState(providers.includes(initialProvider)?initialProvider:providers[0])
   const [category,setCategory]=useState('')
   const [query,setQuery]=useState('')
-  const [preset,setPreset]=useState(initialPreset)
+  const [preset,setPreset]=useState(initialPreset==='usual' && provider==='gelato' ? 'usual' : '')
   const [result,setResult]=useState(null)
   const [loading,setLoading]=useState(false)
   const [error,setError]=useState(null)
@@ -75,6 +77,18 @@ export default function NativeCatalogBrowser({active,providers,initialProvider,c
     refreshRequest.current=key
     setRetry(value=>value+1)
   }
+  const availableCategories=result?.provider===provider ? result.categories : []
+  const categories=preset==='usual' ? availableCategories.filter(item=>usualCategories.has(item.id)) : availableCategories
+  const usualUnavailable=preset==='usual' && hasResults && !categories.length && !loading && !error
+  function changePreset(value) {
+    setPreset(value)
+    if(value==='usual' && !usualCategories.has(category))setCategory('')
+  }
+  function changeProvider(value) {
+    setProvider(value)
+    setCategory('')
+    if(value!=='gelato')setPreset('')
+  }
   const items=current ? result.presentations.filter(item=>(preset!=='usual' || usualPrintPresentation(item)) && item.titles.join(' ').toLowerCase().includes(query.toLowerCase())) : []
   const wait=Math.max(0,Math.ceil(((error?.retryAt || 0)-clock)/1000))
   if(!active)return null
@@ -82,22 +96,24 @@ export default function NativeCatalogBrowser({active,providers,initialProvider,c
     <h2>{t('Proveedor, categoría y presentación','Supplier, category and presentation')}</h2>
     <p>{t('Elige una presentación para consultar sus formatos y acabados disponibles en el destino.','Choose a presentation to check its available formats and finishes for the destination.')}</p>
     <div className={styles.filters}>
-      <Select id="native-preset" labelText={t('Selección habitual','Usual selection')} value={preset} onChange={event=>setPreset(event.target.value)}>
+      <Select id="native-preset" labelText={t('Selección habitual','Usual selection')} value={preset} onChange={event=>changePreset(event.target.value)}>
         <SelectItem value="" text={t('Todas las presentaciones','All presentations')} />
-        <SelectItem value="usual" text={t('Sin marco 200/250 · aluminio · madera','Unframed 200/250 · aluminum · wood')} />
+        <SelectItem value="usual" disabled={provider!=='gelato'} text={t('Sin marco 200/250 · aluminio · madera','Unframed 200/250 · aluminum · wood')} />
       </Select>
-      <Select id="native-provider" labelText={t('Proveedor','Supplier')} value={provider} onChange={event=>{setProvider(event.target.value);setCategory('')}}>
+      <Select id="native-provider" labelText={t('Proveedor','Supplier')} value={provider} onChange={event=>changeProvider(event.target.value)}>
         {providers.map(value=><SelectItem key={value} value={value} text={value==='gelato'?'Gelato':'Prodigi'} />)}
       </Select>
       <Select id="native-category" labelText={t('Categoría','Category')} value={category} onChange={event=>setCategory(event.target.value)}>
         <SelectItem value="" text={t('Elegir categoría','Choose category')} />
-        {(result?.provider===provider?result.categories || []:[]).map(item=><SelectItem key={item.id} value={item.id} text={item.titles[lang==='en'?1:0]} />)}
+        {categories.map(item=><SelectItem key={item.id} value={item.id} text={item.titles[lang==='en'?1:0]} />)}
       </Select>
       <TextInput id="native-presentation-search" labelText={t('Buscar presentación','Search presentations')} value={query} onChange={event=>setQuery(event.target.value)} />
     </div>
-    {category && <div className={common.row}>
+    {provider && <div className={common.row}>
       <Button kind="tertiary" size="sm" disabled={loading || busy || wait>0} onClick={refreshCatalog}>{t('Actualizar catálogo','Refresh catalog')}</Button>
     </div>}
+    {usualUnavailable && <p role="status">{t('El catálogo de Gelato no devolvió pósteres ni prints enmarcados. Actualiza el catálogo o elige Todas las presentaciones.',
+      'Gelato returned no poster or framed print categories. Refresh the catalog or choose All presentations.')}</p>}
     {loading && <p role="status">{t('Cargando presentaciones del catálogo…','Loading catalog presentations…')}</p>}
     {error && <><p role="alert">{hasResults ? t('No se completó la actualización. Se conserva el catálogo anterior.','Refresh did not complete. The previous catalog is still available.') : t('Descubrimiento incompleto. Reintenta para continuar desde el punto verificado.','Discovery incomplete. Retry to resume from the verified checkpoint.')} {error.code}</p><Button kind="tertiary" disabled={loading || wait>0} onClick={hasResults ? refreshCatalog : ()=>setRetry(value=>value+1)}>{t('Reintentar','Retry')}{wait>0?` (${wait}s)`:''}</Button></>}
     <div className={styles.cards} aria-busy={loading}>
