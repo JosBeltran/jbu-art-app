@@ -26,7 +26,12 @@ const root=path.resolve(__dirname,'..')
    entries:[{id:'entry',price_book_id:'book',product_variant_id:'b',status:'active',amount_minor:100000}]};
  const alternative={...purchasable,id:'b-large',size:'50x70',previewGeometry:{widthMm:500,heightMm:700,borderMm:0},
    entries:purchasable.entries.map(row=>({...row,product_variant_id:'b-large'}))};
+ const shared=location.pathname==='/curation/template';
  const standalone=location.pathname==='/curation';
+ const template={templateId:'template',isTemplate:true,variants:[purchasable,alternative],artworks:[],roomScenes:{scenes:[scene]},
+   saved:{name:'Curaduría publicada',composition:{viewMode:'room',country:'MX',items:[
+     {artworkId:'b',variantId:'b',center:[.5,.5],geometry:purchasable.previewGeometry},
+   ]}}};
  window.searches=[];
  window.fetch=async url=>{
    const query=new URL(url,location.href).searchParams;
@@ -37,7 +42,7 @@ const root=path.resolve(__dirname,'..')
    }
    return {ok:true,json:async()=>({referenceScenes:[],artworkPrintFormats:{}})};
  };
- createRoot(document.getElementById('root')).render(standalone?<CurationEntry/>:<WallSpace initial={{variant:first}} variants={[first]} roomScenes={{scenes:[scene]}} country="MX" onClose={()=>{}}/>);`
+ createRoot(document.getElementById('root')).render(shared?<CurationEntry template={template}/>:standalone?<CurationEntry/>:<WallSpace initial={{variant:first}} variants={[first]} roomScenes={{scenes:[scene]}} country="MX" onClose={()=>{}}/>);`
  await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,outfile:path.join(dir,'bundle.js'),jsx:'automatic',alias:{'@':root},plugins:[{name:'fixture',setup(b){
  b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined)
  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}))
@@ -45,7 +50,7 @@ const root=path.resolve(__dirname,'..')
  const carbon=await fs.readFile(path.join(root,'node_modules/@carbon/styles/css/styles.css'),'utf8')
  const server=http.createServer(async(req,res)=>{
  if(req.url.endsWith('.svg')){res.setHeader('Content-Type','image/svg+xml');return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="purple"/></svg>')}
- if(req.url==='/' || req.url==='/curation'){res.setHeader('Content-Type','text/html');return res.end(`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${carbon}</style><link rel="stylesheet" href="/bundle.css"><div id="root"></div><script src="/bundle.js"></script>`)}
+ if(req.url==='/' || req.url==='/curation' || req.url==='/curation/template'){res.setHeader('Content-Type','text/html');return res.end(`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${carbon}</style><link rel="stylesheet" href="/bundle.css"><div id="root"></div><script src="/bundle.js"></script>`)}
  if(req.url==='/bundle.js' || req.url==='/bundle.css'){
    res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':'text/css')
    return res.end(await fs.readFile(path.join(dir,req.url.slice(1))))
@@ -110,6 +115,26 @@ const root=path.resolve(__dirname,'..')
      [{id:'b',variantId:'b-large',quantity:1}])
    assert.deepEqual(errors,[])
    await direct.close()
+   const shared=await browser.newPage({viewport:isMobile?{width:390,height:844}:{width:1440,height:900},isMobile,hasTouch:isMobile})
+   shared.setDefaultTimeout(5000)
+   shared.on('pageerror',e=>errors.push(e.message))
+   await shared.goto('http://127.0.0.1:'+server.address().port+'/curation/template')
+   const summary=shared.getByRole('region',{name:'Resumen de la selección'})
+   await summary.getByText('Segundo print',{exact:true}).waitFor()
+   assert.equal(await shared.getByRole('button',{name:'Continuar al pago',exact:true}).isEnabled(),true)
+   await shared.getByRole('button',{name:'Ajustar selección',exact:true}).click()
+   await shared.getByRole('tab',{name:'Espacio',exact:true}).waitFor()
+   await shared.getByRole('button',{name:'Cerrar',exact:true}).click()
+   assert.equal(await shared.getByRole('button',{name:'Editar composición',exact:true}).count(),0)
+   assert.equal(await shared.getByRole('link',{name:'Facebook',exact:true}).count(),0)
+   await shared.getByRole('button',{name:'Comprar esta selección',exact:true}).click()
+   await summary.getByText('Segundo print',{exact:true}).waitFor()
+   await shared.getByRole('button',{name:'Continuar al pago',exact:true}).click()
+   await shared.waitForFunction(()=>window.destination==='/checkout/selection')
+   assert.deepEqual(await shared.evaluate(()=>JSON.parse(sessionStorage.getItem('jbu_curated_selection')).lines),
+     [{id:'b',variantId:'b',quantity:1}])
+   assert.deepEqual(errors,[])
+   await shared.close()
  }
  console.log('PASS: empty Curaduría to the existing checkout on mobile and desktop')
  }finally{await browser?.close();await new Promise(r=>server.close(r));await fs.rm(dir,{recursive:true,force:true})}

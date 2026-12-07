@@ -16,7 +16,7 @@ export async function generateMetadata({params,searchParams}) {
   const info=await shareDetails(template.composition,query?.country,lang).catch(()=>null)
   const path=sharedTemplatePath(id,info?.country || query?.country,lang)
   const image=origin+'/api/curation/templates/'+id+'/image?'+new URLSearchParams({
-    v:template.updated_at,lang,...(info?.country ? {country:info.country} : {}),
+    v:template.updated_at+'-2',lang,...(info?.country ? {country:info.country} : {}),
   })
   const title=template.name+(lang==='en'?' — JBU Curate':' — Curaduría JBU')
   const description=info
@@ -34,5 +34,6 @@ export default async function TemplatePage({params,searchParams}) {
   const bundle=await templateSpace(template)
   const source=bundle.variants.find(row=>row.id===template.composition.items[0]?.variantId)
   const query=await searchParams
-  return <CurationEntry initialCountry={query?.country || null} initialLanguage={query?.lang || template.composition.language || null} template={bundle} contextVariantId={source?.id || null} />
+  const info=await shareDetails(template.composition,query?.country,query?.lang).catch(()=>null)
+  return <CurationEntry initialDetails={info} initialCountry={query?.country || null} initialLanguage={query?.lang || template.composition.language || null} template={bundle} contextVariantId={source?.id || null} />
 }
