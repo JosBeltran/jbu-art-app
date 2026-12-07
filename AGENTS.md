@@ -63,3 +63,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Coverage-to-Studio handoff uses exact artwork/country parameters and persisted publication-price projections; shared border/preset helpers and explicit existing-session acknowledgment reduce manual work without replacing supplier validation or publishing archived works.
 
 - Admin WallArtMockup renders exact prepared previews eagerly with explicit image bounds and visible retry errors; public StableSceneImage keeps its separate no-flicker transition behavior.
+
+- Curation templates are separate Admin-verified snapshots, never public owner-space rows; public readers expose published configuration only, and editor copies discard template identity before authenticated private saves.
+- Curation sharing exports real scene geometry and prepared print imagery at 1200x630 without editor controls; private room photos require explicit public-use consent, and pricing remains live in the existing checkout.

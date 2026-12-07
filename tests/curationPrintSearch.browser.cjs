@@ -8,13 +8,14 @@ const root=path.resolve(__dirname,'..')
  const dir=await fs.mkdtemp('/tmp/jbu-curation-')
  const mocks={
  'next/dynamic':"import WallSpace from '@/components/prints/space/WallSpace'; export default load=>String(load).includes('WallSpace') ? WallSpace : ()=>null",
+ 'next/link':"export default function Link(props){return <a {...props} /> }",
  '@/components/market/MarketProvider':"export const useMarket=()=>({country:null})",
  '@/components/shipping/ShippingProvider':"export const useShipping=()=>({globalCountries:['MX']})",
  'next/navigation':'export const useRouter=()=>({push(path){window.destination=path}})',
  '@/components/I18nProvider':"export const useI18n=()=>({locale:'es-MX',t:es=>es})",
  '@/components/CurrencyProvider':"export const useCurrency=()=>({chargeCurrency:'MXN'})",
  '@/context/CartContext':'export const useCart=()=>({addFineArtPrints(){}})',
- '@/lib/supabaseClient':'export const supabase={auth:{getUser:async()=>({data:{user:null}})}}',
+ '@/lib/supabaseClient':'export const supabase={auth:{getUser:async()=>({data:{user:null}})},rpc:async()=>({data:false,error:null})}',
  }
  const entry=`import {createRoot} from 'react-dom/client';import WallSpace from './components/prints/space/WallSpace';import CurationEntry from './app/curation/CurationEntry';
  const scene={id:'wall',targets:[{}],url:'/wall.svg',width:1200,height:800,placement:{corners:[[0,0],[1,0],[1,1],[0,1]],center:[.5,.5],widthCm:150,heightCm:100}};
@@ -57,7 +58,7 @@ const root=path.resolve(__dirname,'..')
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  page.setDefaultTimeout(5000)
  const errors=[]
- page.on('pageerror',e=>errors.push(e.message))
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
  await page.goto('http://127.0.0.1:'+server.address().port)
  const browse=page.getByRole('button',{name:'Más prints',exact:true})
  await browse.waitFor()

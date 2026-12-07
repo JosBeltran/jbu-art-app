@@ -20,6 +20,26 @@ export default function SavedCuratedSpaces() {
   const [opened,setOpened]=useState(null)
   const [status,setStatus]=useState('')
   const [refresh,setRefresh]=useState(0)
+  const [templates,setTemplates]=useState([])
+  const [canPublish,setCanPublish]=useState(false)
+  const [templateError,setTemplateError]=useState(false)
+  useEffect(()=>{let active=true;(async()=>{
+    const {data}=await supabase.rpc('is_jbu_admin')
+    if(active)setCanPublish(data===true)
+    if(data!==true)return
+    const response=await fetch('/api/curation/templates',{headers:await authHeaders(),cache:'no-store'})
+    if(!response.ok)throw new Error('templates_unavailable')
+    const result=await response.json()
+    if(active){setTemplates(result.templates);setTemplateError(false)}
+  })().catch(()=>{if(active)setTemplateError(true)})
+  return ()=>{active=false}},[refresh])
+  async function unpublish(id) {
+    try {
+      const response=await fetch('/api/curation/templates/'+id,{method:'PATCH',headers:await authHeaders()})
+      if(!response.ok)throw new Error('unpublish_failed')
+      setRefresh(value=>value+1)
+    }catch{setTemplateError(true)}
+  }
 
   useEffect(()=>{
     let active=true
@@ -67,11 +87,22 @@ export default function SavedCuratedSpaces() {
     </>}
     {index.status==='ready' && !index.rows.length && <p>{t('Guarda tu primer espacio desde Curaduría.','Save your first space from Curate.')}</p>}
     {status==='error' && <InlineNotification kind="error" lowContrast hideCloseButton title={t('No se pudo abrir el espacio.','The space could not be opened.')} />}
+    {canPublish && <p>{t('Para crear una plantilla, abre tu curaduría y marca «Publicar también como plantilla compartible» al guardar.','To create a template, open your composition and select “Also publish as a shareable template” when saving.')}</p>}
+    {templateError && <InlineNotification kind="warning" lowContrast hideCloseButton title={t('Las plantillas no están disponibles todavía. Tus curadurías personales no se modificaron.','Templates are not available yet. Your personal compositions were not changed.')} />}
     {index.rows.map(row=><Tile key={row.id}>
       <h2>{row.name}</h2>
       <p>{new Date(row.updated_at).toLocaleDateString(locale)}</p>
       <Button kind="ghost" disabled={status==='loading'} onClick={()=>void open(row.id)}>{t('Abrir y editar','Open and edit')}</Button>
     </Tile>)}
+    {canPublish && templates.filter(row=>row.published).length>0 && <section style={{display:'grid',gap:'1rem'}}>
+      <h2>{t('Mis plantillas públicas','My public templates')}</h2>
+      {templates.filter(row=>row.published).map(row=><Tile key={row.id}>
+        <img src={'/api/curation/templates/'+row.id+'/image'} alt={row.name} width="1200" height="630" style={{width:'100%',maxWidth:'36rem',height:'auto'}} />
+        <h3>{row.name}</h3>
+        <Button as={Link} href={'/curation/'+row.id} kind="ghost">{t('Abrir y compartir','Open and share')}</Button>
+        <Button kind="danger--ghost" onClick={()=>void unpublish(row.id)}>{t('Retirar plantilla pública','Unpublish template')}</Button>
+      </Tile>)}
+    </section>}
     {opened && <WallSpace key={opened.saved.id} curate initial={{artworkId:opened.saved.composition.sourceArtworkId}}
       variants={opened.variants} roomScenes={opened.roomScenes} country={country} savedSpace={opened}
       onClose={()=>{setOpened(null);setRefresh(value=>value+1)}} />}
