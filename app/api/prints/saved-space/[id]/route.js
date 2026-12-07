@@ -11,6 +11,6 @@ export async function GET(request,{params}) {
     const {data,error}=await db.from('saved_curated_spaces').select('id,name,composition,photo_data').eq('id',id).eq('owner_id',user.id).maybeSingle()
     if(error)throw error
     if(!data)return Response.json({error:'not_found'},{status:404,headers})
-    return Response.json(await loadSpace(db,data),{headers})
+    return Response.json(await loadSpace(db,data,{allowPartial:true}),{headers})
   }catch(error){console.error('[saved curated space]',error?.code || error?.message);return Response.json({error:'space_unavailable'},{status:503,headers})}
 }
