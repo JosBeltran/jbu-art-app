@@ -1,6 +1,23 @@
-import StableSceneImage from '@/components/prints/StableSceneImage'
+'use client'
+
+/* eslint-disable @next/next/no-img-element -- Exact prepared previews must not be replaced by derived assets or hidden transition layers. */
+import {useState} from 'react'
+import {useI18n} from '@/components/I18nProvider'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import styles from './WallArtStudio.module.css'
+
+function MockupImage({image,alt,fit,sizes}) {
+  const {t}=useI18n()
+  const [failed,setFailed]=useState(false)
+  const [attempt,setAttempt]=useState(0)
+  if(!image || failed)return <div role="status" style={{fontSize:'.75rem',padding:'.25rem',overflowWrap:'anywhere',color:'#161616',background:'#fff',position:'absolute',inset:0,overflow:'auto'}}>
+    {t('No se pudo mostrar la vista previa.','Preview could not be displayed.')}
+    {image && <button type="button" onClick={()=>{setFailed(false);setAttempt(value=>value+1)}}>{t('Reintentar imagen','Retry image')}</button>}
+  </div>
+  return <img key={attempt} src={image} alt={alt} sizes={sizes} loading="eager" decoding="async"
+    style={{position:'absolute',inset:0,width:'100%',height:'100%',display:'block',objectFit:fit || 'contain'}}
+    onError={()=>setFailed(true)} />
+}
 
 export default function WallArtMockup({ image, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
   const appearance = mockupAppearance(variant,borderMm,framed)
@@ -10,7 +27,7 @@ export default function WallArtMockup({ image, alt, variant, fit, borderMm = 0, 
     <div className={styles.print} style={{aspectRatio:ratio,width:`${previewWidth*Math.min(1,ratio)}%`,
       boxShadow:frameColor ? `0 0 0 ${frameWidth} ${frameColor}, 4px 6px 10px #23211b55` : undefined}}>
       <div className={styles.printImage} style={{inset:`${insetY}% ${insetX}%`}}>
-        <StableSceneImage src={image} alt={alt} sizes={imageSizes} style={{objectFit:fit}} />
+        <MockupImage key={image || "missing"} image={image} alt={alt} sizes={imageSizes} fit={fit} />
       </div>
     </div>
   </div>

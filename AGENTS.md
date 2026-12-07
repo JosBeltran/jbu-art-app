@@ -61,3 +61,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Version organization edits lineage through an Admin-verified service-only transaction; its isolated blocker checks actual original commitments, not manual catalog/sold labels or print orders. Conversion retains catalog status and prints, disables original sales, retires only unbound ownership/claim flags with private audit, repairs provenance/order/counters and invalidates print caches; commercial successor publication remains independent.
 
 - Coverage-to-Studio handoff uses exact artwork/country parameters and persisted publication-price projections; shared border/preset helpers and explicit existing-session acknowledgment reduce manual work without replacing supplier validation or publishing archived works.
+
+- Admin WallArtMockup renders exact prepared previews eagerly with explicit image bounds and visible retry errors; public StableSceneImage keeps its separate no-flicker transition behavior.
