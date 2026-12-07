@@ -25,7 +25,7 @@ export async function POST(req) {
     const { cartItems } = body
     // A browser-supplied userId never authorizes checkout.
     const verifiedUser = await userFromRequest(req, supabase)
-    if (!verifiedUser) {
+    if (!verifiedUser && body.curatedComposition === undefined) {
       return NextResponse.json({ error: 'Se requiere iniciar sesión para este tipo de compra.' }, { status: 401 })
     }
     // Misma moneda que el comprador ve; la tasa la fija el servidor.
@@ -42,6 +42,7 @@ export async function POST(req) {
       const url = await startFineArtCheckout(supabase,stripe,req,body,verifiedUser,charge)
       return NextResponse.json({ url })
     }
+    if (!verifiedUser) return NextResponse.json({error:'sign_in_required'},{status:401})
     if (cartItems.some(item => !['ORIGINAL', 'PRINT'].includes(String(item.type || item.item_type).toUpperCase()))) {
       return NextResponse.json({ error: 'invalid_product_type' }, { status: 400 })
     }

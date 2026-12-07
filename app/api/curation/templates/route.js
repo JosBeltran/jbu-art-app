@@ -42,8 +42,19 @@ export async function POST(request) {
       if(previewData.length<=900000)break
     }
     if(previewData.length>900000)throw new HttpError(413,'preview_too_large')
-    const {data,error:insertError}=await db.from('curation_templates').insert({created_by:user.id,source_space_id:space.id,name:space.name,composition:space.composition,photo_data:space.photo_data,preview_data:previewData,published:true}).select('id').single()
-    if(insertError || !data)throw insertError || new Error('publish_failed')
+    const payload={source_space_id:space.id,name:space.name,composition:space.composition,
+      photo_data:space.photo_data,preview_data:previewData,published:true}
+    let query
+    if(input.replaceTemplateId!==undefined) {
+      if(!isCommerceId(input.replaceTemplateId))throw new HttpError(404,'not_found')
+      query=db.from('curation_templates').update(payload)
+        .eq('id',input.replaceTemplateId).eq('created_by',user.id)
+    } else {
+      query=db.from('curation_templates').insert({...payload,created_by:user.id})
+    }
+    const {data,error:insertError}=await query.select('id').maybeSingle()
+    if(insertError)throw insertError
+    if(!data)throw new HttpError(404,'not_found')
     return Response.json({id:data.id},{status:201,headers})
   }catch(error){return fail(error)}
 }

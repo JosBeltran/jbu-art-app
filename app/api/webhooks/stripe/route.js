@@ -51,7 +51,7 @@ export async function POST(request) {
       const purchase = await completeFineArtCheckout(supabase,stripe,event.data.object,productSession)
       if (!purchase.existing && productSession.customer_details?.email) {
         await sendOrderConfirmationEmail(productSession.customer_details.email,{
-          orderId:purchase.orderId, orderUrl:(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.josuebeltranuresti.com') + '/orders/' + purchase.orderId,
+          orderId:purchase.orderId, ...(productSession.metadata.curated_guest==='1' ? {} : {orderUrl:(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.josuebeltranuresti.com') + '/orders/' + purchase.orderId}),
           totalAmount:event.data.object.amount_total / 100,currency:productSession.currency.toUpperCase(),artworks:purchase.items,
         })
       }

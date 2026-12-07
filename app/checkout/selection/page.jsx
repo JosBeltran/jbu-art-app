@@ -3,7 +3,6 @@
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {Button,InlineLoading,InlineNotification} from '@carbon/react'
-import {useCart} from '@/context/CartContext'
 import {useI18n} from '@/components/I18nProvider'
 import {shippingCheckoutFetch} from '@/components/shipping/ShippingProvider'
 import {authHeaders} from '@/lib/authHeaders'
@@ -24,25 +23,31 @@ async function registerRequests(selection,headers) {
   }
 }
 
-async function prepareSelection(stageFineArtPrints) {
+async function prepareSelection() {
   const selection=JSON.parse(sessionStorage.getItem(storageKey) || 'null')
   if(!selection || (!selection.lines?.length && !selection.requests?.length))return {status:'empty'}
-  const authorization=await authHeaders()
-  if(!authorization.Authorization) {
+  const authorization=await authHeaders().catch(()=>({}))
+  if(!authorization.Authorization && !selection.lines.length) {
     window.location.replace('/login?redirect='+encodeURIComponent('/checkout/selection'))
     return {status:'loading'}
   }
   const headers={'Content-Type':'application/json',...authorization}
   const {lines,country,currency,expectedAmounts}=selection
-  const savedRequests=registerRequests(selection,headers)
+  const savedRequests=authorization.Authorization ? registerRequests(selection,headers) : Promise.resolve(!selection.requests.length)
   if(!lines.length)return {status:await savedRequests?'requested':'requestError'}
-  const cartItems=await stageFineArtPrints(lines,country,currency)
-  if(!cartItems)return {status:'checkoutError'}
+  const quote=await fetch('/api/prints/commercial',{method:'POST',headers,
+    body:JSON.stringify({ids:lines.map(line=>line.variantId),destination:country,currency})})
+  if(!quote.ok)return {status:'checkoutError',error:'catalog_variant_unavailable'}
+  const {lines:current}=await quote.json()
+  const indexed=new Map(current.map(line=>[line.variantId,line]))
+  if(indexed.size!==lines.length || lines.some(line=>indexed.get(line.variantId)?.id!==line.id))
+    return {status:'checkoutError',error:'catalog_variant_unavailable'}
+  const cartItems=lines.map(line=>({...indexed.get(line.variantId),quantity:line.quantity}))
   if(cartItems.some(line=>line.amountMinor!==expectedAmounts?.[line.variantId])) {
     return {status:'checkoutError',error:'catalog_price_changed'}
   }
   const response=await shippingCheckoutFetch('/api/checkout',{
-    method:'POST',headers,body:JSON.stringify({cartItems,destination:country,currency}),
+    method:'POST',headers,body:JSON.stringify({cartItems,destination:country,currency,curatedComposition:selection.composition,locale:selection.locale?.startsWith('en')?'en':'es'}),
   })
   const result=await response.json()
   if(!response.ok || !result.url)return {status:'checkoutError',error:result.error}
@@ -56,16 +61,13 @@ function finishSelection(url) {
 
 export default function SelectionCheckout() {
   const {t}=useI18n()
-  const {stageFineArtPrints}=useCart()
-  const latest=useRef(stageFineArtPrints)
   const intent=useRef(null)
   const [attempt,setAttempt]=useState(0)
   const [result,setResult]=useState({status:'loading'})
-  useEffect(()=>{latest.current=stageFineArtPrints},[stageFineArtPrints])
   useEffect(()=>{
     let active=true
     if(intent.current?.attempt!==attempt) {
-      intent.current={attempt,promise:prepareSelection(latest.current).catch(()=>({status:'checkoutError'}))}
+      intent.current={attempt,promise:prepareSelection().catch(()=>({status:'checkoutError'}))}
     }
     intent.current.promise.then(next=>{
       if(!active)return
