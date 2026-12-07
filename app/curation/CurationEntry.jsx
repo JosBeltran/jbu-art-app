@@ -19,7 +19,7 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
   const t=(es,en)=>language==='en' ? en : es
   const [guestCopy,setGuestCopy]=useState(null)
   const [admin,setAdmin]=useState(false)
-  const [view,setView]=useState(template ? 'selection' : 'editor')
+  const [view,setView]=useState(template ? 'shopping' : 'editor')
   const open=view!==null
   const shared=Boolean(template)
   useEffect(()=>{
@@ -62,7 +62,7 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
         <p>{[details.destination,details.price && details.price+' '+details.currency,details.shippingLabel].filter(Boolean).join(' · ')}</p>
       </div>}
       <div className={styles.actions}>
-        <Button onClick={()=>openEditor(template?'selection':'editor')}>{template ? t('Comprar esta selección','Shop this selection') : t('Editar composición','Edit composition')}</Button>
+        <Button onClick={()=>openEditor(template?'shopping':'editor')}>{template ? t('Comprar esta selección','Shop this selection') : t('Editar composición','Edit composition')}</Button>
         {(!template || admin) && <Button kind="tertiary" as={Link} href={contextVariantId ? '/prints/'+contextVariantId : '/prints'}>{t('Explorar los prints','Explore prints')}</Button>}
         {template && admin && <>
           <Button kind="tertiary" onClick={()=>openEditor('editor')}>{t('Editar composición','Edit composition')}</Button>
@@ -85,7 +85,7 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
       initial={(guestCopy || template) ? {artworkId:(guestCopy || template).saved.composition.sourceArtworkId} : null}
       variants={guestCopy?.variants || template?.variants || []} roomScenes={template?.roomScenes || null}
       savedSpace={guestCopy || template} country={destination} currency={marketCurrency(destination)}
-      startInSelection={view==='selection'} shoppingTemplate={shared && view==='selection'}
+      shoppingTemplate={view==='shopping'}
       canManageTemplate={shared ? admin : null} saveMarketControls={saveMarketControls}
       onClose={()=>setView(null)} /></I18nLanguageOverride>}
   </main>

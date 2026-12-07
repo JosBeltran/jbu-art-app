@@ -94,7 +94,7 @@ function ArrangementGuide({corners,guide:[axis,value]}) {
   </svg>
 }
 
-export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null,currency=null,saveMarketControls=null,startInSelection=false,shoppingTemplate=false,canManageTemplate=null}) {
+export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null,currency=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null}) {
   const {t,locale}=useI18n()
   const preference=useCurrency()
   const chargeCurrency=currency || preference.chargeCurrency
@@ -149,7 +149,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const sceneChoice=restored?.sceneChoice
   const [pinnedScene,setPinnedScene]=useState(null)
   const [viewMode,setMode]=useState(['room','photo'].includes(restored?.viewMode) ? restored.viewMode : null)
-  const [selectionOpen,setSelectionOpen]=useState(startInSelection)
+  const [selectionOpen,setSelectionOpen]=useState(false)
   const [calibrating,setCalibrating]=useState(false)
   const [photo,setPhoto]=useState(()=>savedSpace?.saved.photo_data && restored?.photo
     ? {...restored.photo,url:savedSpace.saved.photo_data} : null)
@@ -948,7 +948,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           <TabPanel className={styles.viewPanel}>
             {selectionOpen && <div className={styles.ticketSection}>
               {shoppingTemplate && <Button kind="ghost" size="sm" onClick={()=>setSelectionOpen(false)}>
-                {t('Ajustar selección','Customize selection')}
+                {t('Volver al espacio','Back to the room')}
               </Button>}
               <CompositionSummary items={selection} />
             </div>}
@@ -1093,9 +1093,11 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       <strong className={styles.footerPrice} aria-live="polite" aria-atomic="true">
         {wallItems.length && !ready.length ? t('Sin precio para este país','No price for this country') : catalogMoney(total,chargeCurrency,locale)}
       </strong>
-      <Button disabled={(!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
+      {shoppingTemplate && !selectionOpen ? <Button onClick={()=>setSelectionOpen(true)}>
+        {t('Ver resumen','View summary')}
+      </Button> : <Button disabled={(!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
         {purchasable.length || !requests.length ? (shoppingTemplate ? t('Continuar al pago','Continue to checkout') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
-      </Button>
+      </Button>}
     </ModalFooter>}
   </ComposedModal>
 }
