@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { Button, Checkbox, InlineLoading, InlineNotification, Tag, TextInput } from '@carbon/react'
 import { authHeaders } from '@/lib/authHeaders'
 import { COVERAGE_BORDERS } from '@/lib/printCoverageWorkflow'
-import { COVERAGE_PRINT_SIZES } from '@/lib/artworkPrintSizes'
+import { COVERAGE_PRINT_SIZES, DISCOVERY_PREVIEW_SIZES, PRINT_SIZE_CATALOG } from '@/lib/artworkPrintSizes'
 import { isDiscoveryBorderPercent, MAX_DISCOVERY_BORDER_PERCENT } from '@/lib/printPresentation'
 import { useI18n } from '@/components/I18nProvider'
 import styles from './PrintManager.module.css'
@@ -36,7 +36,7 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
   const [error, setError] = useState('')
   const pending = useRef(false)
   const blocked = !printsEnabled
-  const identifier = (size, border) => size + ' · ' + border + ' %'
+  const identifier = (size, border) => PRINT_SIZE_CATALOG[size].label + ' · ' + border + ' %'
   const checked = (list, value, enabled) => enabled ? [...list, value] : list.filter(item=>item!==value)
   const pendingSelection = selected.filter(id=>!results[id]?.ok)
 
@@ -130,8 +130,10 @@ export default function DiscoveryPreviewBatch({ artwork, onBusy, onRefresh }) {
       'Open edition. Attach the master later from Preview and master.')}</p>
     <fieldset disabled={Boolean(busy)}>
       <legend>{t('Tamaños','Sizes')}</legend>
-      <div className={styles.actions}>{COVERAGE_PRINT_SIZES.map(size=><Checkbox key={size} id={'batch-size-'+size}
-        labelText={size} checked={sizes.includes(size)} onChange={(_,data)=>change(setSizes,size,data.checked)} />)}</div>
+      <p>{t('40 × 50 cm y 55 × 85 cm son opcionales y no cuentan para la cobertura de la serie A.',
+        '40 × 50 cm and 55 × 85 cm are optional and do not count toward A-series coverage.')}</p>
+      <div className={styles.actions}>{DISCOVERY_PREVIEW_SIZES.map(size=><Checkbox key={size} id={'batch-size-'+size}
+        labelText={PRINT_SIZE_CATALOG[size].label} checked={sizes.includes(size)} onChange={(_,data)=>change(setSizes,size,data.checked)} />)}</div>
     </fieldset>
     <fieldset disabled={Boolean(busy)}>
       <legend>{t('Borde por lado, sobre el lado corto del papel','Border per edge, based on the short side of the paper')}</legend>

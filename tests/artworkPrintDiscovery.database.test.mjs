@@ -105,6 +105,7 @@ before(async()=>{
   try {await db.exec(await migration('20261230_print_presentations.sql'));await db.exec(await migration('20270101_studio_default_commercial_mockup.sql'));await db.exec(await migration('20270101_studio_default_commercial_mockup.sql'))}
   catch(error){console.error('Presentation migration diagnostics',error.message,error.position,error.internalPosition,error.internalQuery,error.where);throw error}
   await db.exec(await migration('20270111_artwork_print_photo_formats.sql'))
+  await db.exec(await migration('20270115_artwork_print_resin_format.sql'))
   await db.exec(await migration('20261205083616_4e9ad03e-83a3-466b-9828-8bda51df89b2.sql'))
 })
 after(()=>db.close())
@@ -136,6 +137,9 @@ test('photo generation stores drafts with exact sizes and rejects equivalent dup
     ])
     return saved
   }
+  const resin=await commit({size:'55X85CM',orientation:'portrait'})
+  const resinPrint=await one('select size_code,orientation from artwork_prints where id=$1',[resin.print_id])
+  assert.deepEqual(resinPrint,{size_code:'55X85CM',orientation:'portrait'})
   const portrait=await commit({size:'40X80CM',orientation:'portrait',mode:'quality',unit:'mm',border:20})
   const landscape=await commit({size:'40X80CM',orientation:'landscape',mode:'quality',unit:'mm',border:20})
   assert.notEqual(portrait.print_id,landscape.print_id)

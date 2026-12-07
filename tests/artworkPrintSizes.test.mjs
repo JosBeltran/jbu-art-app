@@ -11,7 +11,7 @@ test('an active normalized Artwork Print enables a size without any file or revi
   assert.equal(matchingArtworkPrint(variant,[{...active,is_active:false}]),null)
 })
 test('normalization recognizes existing ISO and physical labels without guessing unknown sizes',()=>{
-  for(const [label,code] of [['A2 · 42 × 59.4 cm','A2'],['A3 - papel','A3'],['30 × 40 cm','30X40CM'],['20 × 30 in','20X30IN'],['50x70cm','50X70CM']])
+  for(const [label,code] of [['A2 · 42 × 59.4 cm','A2'],['A3 - papel','A3'],['30 × 40 cm','30X40CM'],['20 × 30 in','20X30IN'],['50x70cm','50X70CM'],['55 × 85 cm','55X85CM']])
     assert.equal(normalizedPrintSize(label),code)
   assert.equal(normalizedPrintSize('Custom 30 × 40'),null)
   assert.equal(artworkPrintSize({...active,size:'A1'}),'A2')
@@ -38,7 +38,7 @@ test('editing and duplicating preserve the normalized code and validate the allo
   const input={...row,id:active.id,create:false,currency:'MXN',price:100,edition_type:'OPEN',finish:'FINE_ART'}
   assert.equal(validatePrintForm(input).size_code,'A2')
   assert.throws(()=>validatePrintForm({...input,size_code:'arbitrary'}),/invalid_print_size/)
-  assert.equal(Object.keys(PRINT_SIZE_CATALOG).length,28)
+  assert.equal(Object.keys(PRINT_SIZE_CATALOG).length,29)
 })
 
 
