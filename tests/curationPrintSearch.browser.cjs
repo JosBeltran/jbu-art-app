@@ -12,7 +12,7 @@ const root=path.resolve(__dirname,'..')
  '@/components/market/MarketProvider':"export const useMarket=()=>({country:null})",
  '@/components/shipping/ShippingProvider':"export const useShipping=()=>({globalCountries:['MX']})",
  'next/navigation':'export const useRouter=()=>({push(path){window.destination=path}})',
- '@/components/I18nProvider':"export const useI18n=()=>({locale:'es-MX',t:es=>es})",
+ '@/components/I18nProvider':"export const useI18n=()=>({lang:'es',locale:'es-MX',t:es=>es});export const I18nLanguageOverride=({children})=>children",
  '@/components/CurrencyProvider':"export const useCurrency=()=>({chargeCurrency:'MXN'})",
  '@/context/CartContext':'export const useCart=()=>({addFineArtPrints(){}})',
  '@/lib/supabaseClient':'export const supabase={auth:{getUser:async()=>({data:{user:null}})},rpc:async()=>({data:false,error:null})}',

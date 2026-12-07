@@ -98,6 +98,17 @@ export function useI18n() {
   return context
 }
 
+export function I18nLanguageOverride({ language, children }) {
+  const current = useI18n()
+  const value = useMemo(() => ({
+    ...current,
+    lang: language,
+    locale: language === 'en' ? 'en-US' : 'es-MX',
+    t: (es, en) => language === 'en' ? en ?? es : es,
+  }), [current, language])
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+}
+
 export function localized(record, field, lang) {
   if (!record) return ''
   if (lang === 'en') {

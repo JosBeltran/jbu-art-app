@@ -14,7 +14,7 @@ const REPLY_TO = process.env.RESEND_REPLY_TO_EMAIL || undefined
 
 interface OrderEmailOptions {
   orderId: string
-  orderUrl: string
+  orderUrl?: string
   totalAmount: number
   currency?: 'MXN' | 'USD'
   artworks: Array<{ title: string; sku: string }>
@@ -109,7 +109,7 @@ export async function sendOrderConfirmationEmail(
     <p style="margin:0 0 8px 0; font-size:12px; color:#8a8580; text-transform:uppercase; letter-spacing:1px;">Obras adquiridas</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">${artworksHtmlList}</table>
     <p style="margin:0 0 8px 0;">Tu obra se ha añadido a tu colección. Puedes seguir el estado del pedido y acceder a su Certificado de Autenticidad digital desde tu cuenta JBU.</p>
-    ${ctaButton(orderUrl, 'Ver tu pedido')}
+    ${orderUrl ? ctaButton(orderUrl, 'Ver tu pedido') : ''}
   `
 
   try {

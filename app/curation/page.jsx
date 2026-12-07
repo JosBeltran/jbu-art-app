@@ -7,6 +7,7 @@ export const metadata = {
   alternates: { canonical: '/curation' },
 }
 
-export default function CurationPage() {
-  return <CurationEntry />
+export default async function CurationPage({searchParams}) {
+  const query=await searchParams
+  return <CurationEntry initialCountry={query?.country || null} initialLanguage={query?.lang || null} />
 }

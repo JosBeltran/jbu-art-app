@@ -296,8 +296,19 @@ function GuestPrintSuccess() {
   </article>
 }
 
+function CuratedGuestReturn() {
+  const {t}=useI18n()
+  return <main style={{maxWidth:'48rem',marginInline:'auto',padding:'2rem'}}>
+    <h1>{t('Gracias por tu compra','Thank you for your purchase')}</h1>
+    <p>{t('Cuando se confirme el pago, recibirás el número de pedido en el correo que ingresaste al pagar.',
+      'Once payment is confirmed, we’ll send the order number to the email you entered at checkout.')}</p>
+    <Link href="/curation">{t('Volver a Curaduría','Back to Curate')}</Link>
+  </main>
+}
+
 function SuccessRouter() {
   const params = useSearchParams()
+  if(params.get('curated_guest')==='1')return <CuratedGuestReturn />
   return params.get('guest_print') === '1' ? <GuestPrintSuccess /> : <SuccessContent />
 }
 

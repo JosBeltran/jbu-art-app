@@ -9,7 +9,7 @@ import {ARTWORK_PLACEHOLDER} from '@/lib/artworkPlaceholder'
 import {authHeaders} from '@/lib/authHeaders'
 import {templatePath} from '@/lib/curation/template'
 import {renderScenePreview} from '@/lib/curation/scenePreview'
-import {draftKey,roomPhotoData,saveSpace,savedSpacesPath} from './savedSpace'
+import {roomPhotoData,saveSpace} from './savedSpace'
 import PhotoCalibration from './PhotoCalibration'
 import CompositionSummary from './CompositionSummary'
 import {Button,Checkbox,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
@@ -94,9 +94,10 @@ function ArrangementGuide({corners,guide:[axis,value]}) {
   </svg>
 }
 
-export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null}) {
+export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null,currency=null,marketControls=null}) {
   const {t,locale}=useI18n()
-  const {chargeCurrency}=useCurrency()
+  const preference=useCurrency()
+  const chargeCurrency=currency || preference.chargeCurrency
   const control=useId()
   const router=useRouter()
   const restored=savedSpace?.saved.composition
@@ -136,6 +137,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   const [templateError,setTemplateError]=useState('')
   const [canPublish,setCanPublish]=useState(false)
   const [publishTemplate,setPublishTemplate]=useState(false)
+  const [replaceTemplate,setReplaceTemplate]=useState(false)
   const [confirmPhoto,setConfirmPhoto]=useState(false)
   useEffect(()=>{let active=true;supabase.rpc('is_jbu_admin').then(({data})=>{if(active)setCanPublish(data===true)}).catch(()=>{});return ()=>{active=false}},[])
   const [space,setSpace]=useState(null)
@@ -450,7 +452,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     variantId:pending.variantId,referenceVariantId:pending.referenceVariantId,
   }))
   const compositionSnapshot=JSON.stringify({
-    name:saveName.trim(),viewMode,sceneChoice:pinnedScene?.id || sceneChoice?.id,photo:photo?.url || null,
+    name:saveName.trim(),viewMode,country,locale,sceneChoice:pinnedScene?.id || sceneChoice?.id,photo:photo?.url || null,
     rectangle,widthCm,heightCm,
     items:wallItems.map(row=>({artworkId:row.artworkId,variantId:row.variant?.id || row.unavailableVariantId || null,
       geometry:row.geometry,center:row.center})),
@@ -628,12 +630,23 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     } catch {fallback()}
   }
 
+  function captureComposition(rows) {
+    return {version:1,sourceArtworkId:sourceArtworkId || rows[0]?.artworkId,viewMode:mode,country,language:locale.startsWith('en')?'en':'es',
+      rectangle,widthCm,heightCm,sceneChoice:chosen ? {scope:sceneScope,id:chosen.id} : null,
+      activeIndex:Math.max(0,rows.findIndex(row=>row.instanceId===activeInstanceId)),
+      photo:photo ? {width:photo.width,height:photo.height} : null,
+      items:rows.map(row=>({artworkId:row.artworkId,variantId:row.variant?.id || row.unavailableVariantId || null,
+        title:row.title,titleEn:row.titleEn,geometry:row.geometry,center:row.center})),
+    }
+  }
+
   function buySelection() {
     if((!purchasable.length && !requests.length) || cartStatus==='loading')return
     setCartStatus('loading')
     try {
       sessionStorage.setItem('jbu_curated_selection',JSON.stringify({
         lines:purchasable,requests,country,currency:chargeCurrency,expectedAmounts,locale,
+        composition:ready.length ? captureComposition(ready.map(item=>item.row)) : null,
       }))
       router.push('/checkout/selection')
     } catch {
@@ -652,19 +665,14 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       saveId.current=id
       const draft={
         id,name:saveName.trim(),
-        composition:{version:1,sourceArtworkId:sourceArtworkId || wallItems[0].artworkId,viewMode:mode,rectangle,widthCm,heightCm,
-          sceneChoice:chosen ? {scope:sceneScope,id:chosen.id} : null,
-          activeIndex:Math.max(0,wallItems.findIndex(row=>row.instanceId===activeInstanceId)),
-          photo:photo ? {width:photo.width,height:photo.height} : null,
-          items:wallItems.map(row=>({artworkId:row.artworkId,variantId:row.variant?.id || row.unavailableVariantId || null,
-            title:row.title,titleEn:row.titleEn,geometry:row.geometry,center:row.center})),
-        },
+        composition:captureComposition(wallItems),
         photo_data:await roomPhotoData(photo),
       }
       const {data:{user}}=await supabase.auth.getUser()
       if(!user) {
-        sessionStorage.setItem(draftKey,JSON.stringify(draft))
-        router.push('/login?redirect='+encodeURIComponent(savedSpacesPath))
+        localStorage.setItem('jbu_curate_copy:'+(savedSpace?.templateId || 'standalone'),JSON.stringify({...draft,variantOptions:[...new Map(wallItems.flatMap(row=>row.options || []).map(row=>[row.id,row])).values()]}))
+        savedSnapshot.current=compositionSnapshot
+        setSaveStatus('local-saved')
         return
       }
       await saveSpace(draft)
@@ -672,7 +680,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       savedSnapshot.current=compositionSnapshot
       if(publishTemplate) {
         const preview=await renderScenePreview(scene,visibleResult)
-        const response=await fetch('/api/curation/templates',{method:'POST',headers:{...await authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({spaceId:id,preview,confirmPublicPhoto:confirmPhoto})})
+        const response=await fetch('/api/curation/templates',{method:'POST',headers:{...await authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({spaceId:id,preview,confirmPublicPhoto:confirmPhoto,...(replaceTemplate && savedSpace?.templateId ? {replaceTemplateId:savedSpace.templateId} : {})})})
         const template=await response.json().catch(()=>null)
         if(!response.ok || !template?.id)throw new Error(template?.error || 'template_publish_failed')
         onClose()
@@ -807,6 +815,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
     <ModalBody className={styles.body}>
+      {marketControls && <div className={styles.actions} hidden={closeOpen || Boolean(candidate)}>{marketControls}</div>}
       {savedSpace?.isTemplate && <p role="status">{t('Estás editando una copia. La plantilla original no cambiará.','You are editing a copy. The original template will not change.')}</p>}
       <div ref={xrOverlay} style={ar==='running'?{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',background:'var(--cds-layer)',padding:'1rem'}:{display:'none'}}>
         <p role="status">{arStep==='placed'?t('Composición colocada','Arrangement placed'):arStep==='wall'?t('Toca para colocar las piezas','Tap to place the pieces'):t('Apunta a una pared vertical y mueve la cámara despacio','Aim at a vertical wall and move the camera slowly')}</p>
@@ -826,6 +835,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             onChange={event=>{setSaveName(event.target.value);setSaveStatus('')}} />
           {canPublish && <Checkbox id={control+'-publish-template'} labelText={t('Publicar también como plantilla compartible','Also publish as a shareable template')} checked={publishTemplate} disabled={saveStatus==='saving'} onChange={(_, {checked})=>setPublishTemplate(checked)} />}
           {publishTemplate && <p>{t('La escena y sus prints serán públicos. Las personas podrán editar una copia, nunca esta plantilla.','The scene and its prints will be public. Visitors can edit a copy, never this template.')}</p>}
+          {canPublish && publishTemplate && savedSpace?.isTemplate && savedSpace.templateId && <Checkbox id={control+'-replace-template'}
+            labelText={t('Actualizar la plantilla pública original','Update the original public template')}
+            checked={replaceTemplate} disabled={saveStatus==='saving'} onChange={(_, {checked})=>setReplaceTemplate(checked)} />}
           {publishTemplate && photo && <Checkbox id={control+'-confirm-public-photo'} labelText={t('Autorizo publicar esta foto de mi espacio','I authorize publishing this photo of my space')} checked={confirmPhoto} onChange={(_, {checked})=>setConfirmPhoto(checked)} />}
           {photo && !publishTemplate && <p>{t('La foto y la calibración se guardarán de forma privada en tu perfil.','The photo and calibration will be saved privately in your profile.')}</p>}
         </>}
@@ -845,12 +857,14 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
                   preview_too_large:t('La imagen para compartir excede el tamaño permitido.','The share image exceeds the allowed size.'),
                 }[templateError] || t('No se pudo publicar la plantilla.','The template could not be published.'))
                 : undefined} />}
+        {saveStatus==='local-saved' && <InlineNotification kind="success" lowContrast hideCloseButton
+          title={t('Tu copia se guardó en este dispositivo.','Your copy was saved on this device.')} />}
         <div className={styles.actions}>
           {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>
             {saveStatus==='saving' ? t('Guardando…','Saving…') : publishTemplate ? t('Guardar y publicar plantilla','Save and publish template') : t('Guardar y cerrar','Save and close')}
           </Button>}
           <Button type="button" size="sm" kind="secondary" disabled={saveStatus==='saving'} onClick={onClose}>
-            {t('Cerrar sin guardar','Close without saving')}
+            {saveStatus==='local-saved' ? t('Cerrar','Close') : t('Cerrar sin guardar','Close without saving')}
           </Button>
           <Button type="button" size="sm" kind="ghost" disabled={saveStatus==='saving'} onClick={continueEditing}>
             {t('Seguir editando','Keep editing')}
@@ -1072,7 +1086,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     </ModalBody>
     {!closeOpen && <ModalFooter className={styles.footer}>
       <strong className={styles.footerPrice} aria-live="polite" aria-atomic="true">
-        {catalogMoney(total,chargeCurrency,locale)}
+        {wallItems.length && !ready.length ? t('Sin precio para este país','No price for this country') : catalogMoney(total,chargeCurrency,locale)}
       </strong>
       <Button disabled={(!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
         {purchasable.length || !requests.length ? t('Comprar','Buy') : t('Enviar solicitudes','Submit requests')}
