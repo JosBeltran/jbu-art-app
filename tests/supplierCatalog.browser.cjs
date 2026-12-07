@@ -53,10 +53,10 @@ const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.
           case 'listSessions':data=[];break
           case 'artworkSearch':data=[artData];break
           case 'artworkAssets':data={artwork:artData,assets:[{id:art,asset_type:'original_photo',public_url:image,width_px:3000,height_px:6000,processing_status:'ready'}],
-            revisions:[],availablePrints:['A2','A3','A4'].flatMap((size_code,index)=>[5,10].map(border_value=>({id:`10000000-0000-4000-8000-${String(100+index*10+border_value).padStart(12,'0')}`,artwork_id:art,size_code,is_active:true,orientation:'portrait',border_unit:'percent',border_value,preview_is_prepared:true,image_url:image+'#border-'+border_value})))};break
+            revisions:[],availablePrints:['A2','A3','A4'].flatMap((size_code,index)=>[5,10].map(border_value=>({id:`10000000-0000-4000-8000-${String(100+index*10+border_value).padStart(12,'0')}`,artwork_id:art,size_code,is_active:true,orientation:'portrait',border_unit:'percent',border_value,preview_is_prepared:true,image_url:border_value===5 ? '/missing-variant-preview.webp' : image+'#border-'+border_value})))};break
           case 'createSession':data={id:session,artwork_id:art,criteria:input};break
           case 'list':data={books,products:[],families:[{code:'fine_art_print',label_es:'Impresión Fine Art',label_en:'Fine Art print'}]};break
-          case 'nativeDiscover':data=await engine.nativeDiscover(input);break
+          case 'nativeDiscover':data=await engine.nativeDiscover(input);data.categories.push({id:'metal',titles:['Metal','Metal']});break
           case 'nativeMatrixSnapshot':
             // Exercise the paginated fallback and checkpoint recovery in this browser fixture.
             await route.fulfill({status:503,json:{error:'catalog_unavailable'}});return
@@ -99,7 +99,15 @@ const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.
       await artworkOption.click()
       await page.getByRole('button',{name:es?'Elegir productos':'Choose products',exact:true}).click()
       await page.getByRole('button',{name:es?'Continuar':'Continue',exact:true}).click()
-      await page.getByLabel(es?'Categoría':'Category',{exact:true}).selectOption(posters?'posters':'framed')
+      const category=page.getByLabel(es?'Categoría':'Category',{exact:true})
+      const preset=page.getByLabel(es?'Selección habitual':'Usual selection',{exact:true})
+      await category.selectOption('metal')
+      await preset.selectOption('usual')
+      assert.equal(await category.inputValue(),'')
+      assert.equal(await category.locator('option[value="metal"]').count(),0)
+      assert.equal(await page.getByRole('button',{name:es?'Actualizar catálogo':'Refresh catalog',exact:true}).count(),1)
+      await preset.selectOption('')
+      await category.selectOption(posters?'posters':'framed')
       const title=posters?(es?'Póster 200 g/m² sin recubrimiento':'200 gsm uncoated poster'):(es?'Póster enmarcado':'Framed poster')
       const presentation=page.getByRole('article').filter({has:page.getByRole('heading',{name:title,exact:true})})
       await presentation.getByRole('heading',{name:title,exact:true}).waitFor()
@@ -167,7 +175,15 @@ const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.
       await page.getByText(es?'Solo fabricación; envío e impuestos pendientes.':'Manufacturing only; shipping and tax pending.',{exact:false}).waitFor()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
       if(process.env.JBU_VISUAL_DIR){await fs.mkdir(process.env.JBU_VISUAL_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.JBU_VISUAL_DIR,`matrix-${mode}-${width}-${lang}.png`),fullPage:true})}
-      for(let i=0;i<3;i++)await page.getByRole('button',{name:es?'Continuar':'Continue',exact:true}).click()
+      const next=page.getByRole('button',{name:es?'Continuar':'Continue',exact:true})
+      await next.click()
+      await page.getByRole('heading',{name:es?'Mockups e imágenes comerciales':'Mockups and commercial images',exact:true}).waitFor()
+      const mockups=page.getByRole('img',{name:'Industrial Pulse',exact:true})
+      await mockups.first().waitFor({state:'visible'})
+      await page.waitForFunction(url=>[...document.querySelectorAll('img[alt="Industrial Pulse"]')].some(img=>
+        img.getAttribute('src')===url && img.naturalWidth>0 && img.getBoundingClientRect().height>0),image)
+      await next.click()
+      await next.click()
       await page.getByRole('button',{name:es?'Crear borrador de producto':'Create product draft',exact:true}).click()
       await page.getByRole('heading',{name:es?'Borradores guardados':'Drafts saved',exact:true}).waitFor()
       assert.equal(candidates.length,2,'Two supplier variants are reused for four exact source selections')

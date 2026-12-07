@@ -125,7 +125,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
   }
   const currentCost=variant && cost?.id===matrixConfigurationId(variant) && cost.country===country && cost.currency===currency ? cost : null
   const check=(row,scope='list')=><div className={styles.choice} key={matrixConfigurationId(row)}>
-    <div style={{width:180,maxWidth:'100%'}}><WallArtMockup image={row.presentationPreview || image} alt={describe(row)} variant={row} fit="contain" borderMm={borderFor(row)} framed={['framed_print','framed_canvas'].includes(group.group)} /></div>
+    <div style={{width:180,maxWidth:'100%'}}><WallArtMockup image={row.presentationPreview} fallbackImage={image} fallbackBorderMm={row.presentationBorderMm} alt={describe(row)} variant={row} fit="contain" borderMm={borderFor(row)} framed={['framed_print','framed_canvas'].includes(group.group)} /></div>
     <Checkbox id={'matrix-choice-'+scope+'-'+rows.indexOf(row)} labelText={describe(row)} checked={isSelected(row)} disabled={busy || (!isSelected(row) && !canSelect)} onChange={(_,data)=>choose(row,data.checked)} />
     <small>{t('Cotización por confirmar','Quotation pending')}{!row.countries?.length ? ' · '+t('Destino sin confirmar','Destination unconfirmed') : ''}</small>
     <Button kind="ghost" size="sm" onClick={()=>{setFocus(matrixConfigurationId(row));setCost(null)}}>{t('Inspeccionar','Inspect')}</Button>
@@ -182,7 +182,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
       {!filtered.length && <p role="status">{t('No hay combinaciones compatibles con estos filtros. Cambia o borra una opción.','No combinations match these filters. Change or clear an option.')} {Object.keys(filters).filter(key=>filters[key]).map(label).join(' · ')}</p>}
       <p>{selectedRows.length} {t('seleccionadas en esta presentación; los filtros no eliminan selecciones.','selected in this presentation; filters retain selections.')}</p>
       <div className={common.cols}>
-        <div>{variant && <><WallArtMockup image={variant.presentationPreview || image} alt="" variant={variant} fit={currentFit} borderMm={borderFor(variant)} framed={['framed_print','framed_canvas'].includes(group.group)} /><p>{t('Vista ilustrativa de JBU; no es una fotografía del proveedor.','Illustrative JBU preview; this is not supplier photography.')}</p></>}
+        <div>{variant && <><WallArtMockup image={variant.presentationPreview} fallbackImage={image} fallbackBorderMm={variant.presentationBorderMm} alt="" variant={variant} fit={currentFit} borderMm={borderFor(variant)} framed={['framed_print','framed_canvas'].includes(group.group)} /><p>{t('Vista ilustrativa de JBU; no es una fotografía del proveedor.','Illustrative JBU preview; this is not supplier photography.')}</p></>}
           {compatibility.known && <p>{compatibility.effectiveDpi} {t('ppp estimados','estimated dpi')} · {Math.round(100*(currentFit==='cover'?compatibility.cropFraction:compatibility.borderFraction))}% {t('recorte o borde; validar producción','crop or border; validate production')}</p>}
           {variant && geometry.known && variantOrientation(variant).orientation &&
             geometry.orientation!==variantOrientation(variant).orientation && <p>{t('La orientación difiere de la obra. Revisa la composición antes de producción.',
