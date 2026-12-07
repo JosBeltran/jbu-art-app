@@ -8,6 +8,7 @@ const root=path.resolve(__dirname,'..')
  const dir=await fs.mkdtemp('/tmp/jbu-curation-')
  const mocks={
  'next/dynamic':"import WallSpace from '@/components/prints/space/WallSpace'; export default load=>String(load).includes('WallSpace') ? WallSpace : ()=>null",
+ 'next/link':"export default function Link(props){return <a {...props} /> }",
  '@/components/market/MarketProvider':"export const useMarket=()=>({country:null})",
  '@/components/shipping/ShippingProvider':"export const useShipping=()=>({globalCountries:['MX']})",
  'next/navigation':'export const useRouter=()=>({push(path){window.destination=path}})',
@@ -57,7 +58,7 @@ const root=path.resolve(__dirname,'..')
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  page.setDefaultTimeout(5000)
  const errors=[]
- page.on('pageerror',e=>errors.push(e.message))
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
  await page.goto('http://127.0.0.1:'+server.address().port)
  const browse=page.getByRole('button',{name:'Más prints',exact:true})
  await browse.waitFor()
