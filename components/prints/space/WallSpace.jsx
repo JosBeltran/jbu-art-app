@@ -645,6 +645,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     if(saving.current || !saveName.trim() || !wallItems.length)return
     saving.current=true
     setSaveStatus('saving')
+    let savedPrivately=false
     try {
       const id=saveId.current || crypto.randomUUID()
       saveId.current=id
@@ -665,20 +666,21 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         router.push('/login?redirect='+encodeURIComponent(savedSpacesPath))
         return
       }
-      const preview=publishTemplate ? await renderScenePreview(scene,visibleResult) : null
       await saveSpace(draft)
+      savedPrivately=true
+      savedSnapshot.current=compositionSnapshot
       if(publishTemplate) {
+        const preview=await renderScenePreview(scene,visibleResult)
         const response=await fetch('/api/curation/templates',{method:'POST',headers:{...await authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({spaceId:id,preview,confirmPublicPhoto:confirmPhoto})})
-        if(!response.ok)throw new Error('template_publish_failed')
-        const template=await response.json()
-        savedSnapshot.current=compositionSnapshot
+        const template=await response.json().catch(()=>null)
+        if(!response.ok || !template?.id)throw new Error(template?.error || 'template_publish_failed')
         onClose()
         router.push(templatePath(template.id))
-      } else {
-        savedSnapshot.current=compositionSnapshot
-        onClose()
-      }
-    } catch {setSaveStatus('error')}
+      } else onClose()
+    } catch(error) {
+      setSaveStatus(!savedPrivately ? 'error'
+        : error.message==='template_schema_missing' ? 'template-schema-missing' : 'template-error')
+    }
     finally {saving.current=false}
   }
 
@@ -825,8 +827,15 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
           {publishTemplate && photo && <Checkbox id={control+'-confirm-public-photo'} labelText={t('Autorizo publicar esta foto de mi espacio','I authorize publishing this photo of my space')} checked={confirmPhoto} onChange={(_, {checked})=>setConfirmPhoto(checked)} />}
           {photo && !publishTemplate && <p>{t('La foto y la calibración se guardarán de forma privada en tu perfil.','The photo and calibration will be saved privately in your profile.')}</p>}
         </>}
-        {saveStatus==='error' && <InlineNotification kind="error" lowContrast hideCloseButton
-          title={publishTemplate ? t('No se pudo publicar la plantilla. Comprueba que las imágenes cargaron y los prints siguen disponibles.','The template could not be published. Check that images loaded and prints are still available.') : t('No se pudo guardar el espacio.','The space could not be saved.')} />}
+        {['error','template-error','template-schema-missing'].includes(saveStatus) &&
+          <InlineNotification kind="error" lowContrast hideCloseButton
+            title={saveStatus==='error' ? t('No se pudo guardar el espacio.','The space could not be saved.')
+              : t('La curaduría se guardó en privado.','The arrangement was saved privately.')}
+            subtitle={saveStatus==='template-schema-missing'
+              ? t('Falta habilitar la tabla de plantillas en Supabase.','The templates table still needs to be enabled in Supabase.')
+              : saveStatus==='template-error'
+                ? t('No se pudo publicar la plantilla. Comprueba que las imágenes cargaron y los prints siguen disponibles.','The template could not be published. Check that images loaded and prints are still available.')
+                : undefined} />}
         <div className={styles.actions}>
           {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>
             {saveStatus==='saving' ? t('Guardando…','Saving…') : publishTemplate ? t('Guardar y publicar plantilla','Save and publish template') : t('Guardar y cerrar','Save and close')}

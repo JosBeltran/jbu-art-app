@@ -4,7 +4,11 @@ import {validComposition} from '@/lib/curation/template'
 import {loadSpace} from '@/lib/curation/loadSpace.server'
 import {isCommerceId} from '@/lib/productCatalog/commerce'
 const headers={'Cache-Control':'private, no-store'}
-function fail(error) {console.error('[curation templates]',error?.code || error?.message);return Response.json({error:error instanceof HttpError?error.code:'template_unavailable'},{status:error instanceof HttpError?error.status:503,headers})}
+function fail(error) {
+  console.error('[curation templates]',error?.code || error?.message)
+  if(['42P01','PGRST205'].includes(error?.code) && String(error.message).includes('curation_templates'))
+    return Response.json({error:'template_schema_missing'},{status:503,headers})
+  return Response.json({error:error instanceof HttpError?error.code:'template_unavailable'},{status:error instanceof HttpError?error.status:503,headers})}
 export async function GET(request) {
   try {
     const {user}=await requireCertificateAdmin(request),db=serviceClient()
