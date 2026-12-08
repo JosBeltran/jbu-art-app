@@ -5,15 +5,12 @@ import dynamic from 'next/dynamic'
 import {Button,InlineLoading,Select,SelectItem} from '@carbon/react'
 import {I18nLanguageOverride,useI18n} from '@/components/I18nProvider'
 import {useMarket} from '@/components/market/MarketProvider'
-import {useShipping} from '@/components/shipping/ShippingProvider'
-import {shareCountry,shareLanguage,sharedTemplatePath,templateMarket} from '@/lib/curation/shareMarket'
 import {supabase} from '@/lib/supabaseClient'
-import {marketCurrency} from '@/lib/market'
+import {templatePath,shareLanguage} from '@/lib/curation/template'
 import styles from './CurationEntry.module.css'
 const WallSpace=dynamic(()=>import('@/components/prints/space/WallSpace'),{ssr:false,loading:()=> <InlineLoading />})
-export default function CurationEntry({template=null,contextVariantId=null,initialCountry=null,initialLanguage=null,initialDetails=null}) {
-  const {lang}=useI18n(),{country}=useMarket(),{globalCountries}=useShipping()
-  const [selectedCountry,setSelectedCountry]=useState(shareCountry(initialCountry))
+export default function CurationEntry({template=null,contextVariantId=null,initialCountry=null,initialLanguage=null,detectedCountry=null}) {
+  const {lang}=useI18n(),{country}=useMarket()
   const [selectedLanguage,setSelectedLanguage]=useState(shareLanguage(initialLanguage))
   const language=selectedLanguage || lang
   const t=(es,en)=>language==='en' ? en : es
@@ -29,18 +26,8 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
     return ()=>{active=false}
   },[shared])
   const [copied,setCopied]=useState(false),[copyError,setCopyError]=useState(false)
-  const destination=template
-    ? templateMarket(template.saved.composition,template.variants || [],selectedCountry,country).country
-    : selectedCountry || country || (globalCountries.includes('MX')?'MX':globalCountries[0]) || 'MX'
-  const countries=[...new Set([destination,...globalCountries,...(template?.variants || []).flatMap(row=>row.countries)])].sort()
-  const countryLabel=new Intl.DisplayNames([language],{type:'region'})
-  const sharingPath=template ? sharedTemplatePath(template.templateId,destination,language) : ''
-  const shareUrl='https://www.josuebeltranuresti.com'+sharingPath
+  const shareUrl=template ? 'https://www.josuebeltranuresti.com'+templatePath(template.templateId) : ''
   const saveMarketControls=<>
-    <Select id="curation-country" labelText={t('País de entrega','Delivery country')} value={destination}
-      onChange={event=>{setSelectedCountry(event.target.value);setCopied(false)}}>
-      {countries.map(code=><SelectItem key={code} value={code} text={countryLabel.of(code) || code} />)}
-    </Select>
     <Select id="curation-language" labelText={t('Idioma','Language')} value={language}
       onChange={event=>{setSelectedLanguage(event.target.value);setCopied(false)}}>
       <SelectItem value="en" text="English" />
@@ -48,8 +35,7 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
     </Select>
   </>
   const name=template?.saved.name || t('Tu espacio, tu curaduría','Your space, your collection')
-  const image=template ? '/api/curation/templates/'+template.templateId+'/image?view=scene' : null
-  const details=initialDetails?.country===destination ? initialDetails : null
+  const image=template ? '/api/curation/templates/'+template.templateId+'/image' : null
   function openEditor(nextView) {
     setGuestCopy(null)
     setView(nextView)
@@ -57,10 +43,6 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
   return <main className={styles.page}>
     <div className={styles.intro}><span className={styles.eyebrow}>{t('CURADURÍA · JBU','CURATE · JBU')}</span>
       <h1>{name}</h1><p>{template ? t('Compra los prints tal como aparecen aquí o ajusta la selección antes de pagar.','Shop the prints as shown or adjust the selection before checkout.') : t('Combina prints, elige un ambiente y encuentra la composición para tu espacio.','Combine prints, choose a room and find the arrangement for your space.')}</p>
-      {details && <div>
-        <strong>{t('Qué incluye','What’s included')}</strong>
-        <p>{[details.destination,details.price && details.price+' '+details.currency,details.shippingLabel].filter(Boolean).join(' · ')}</p>
-      </div>}
       <div className={styles.actions}>
         <Button onClick={()=>openEditor(template?'shopping':'editor')}>{template ? t('Comprar esta selección','Shop this selection') : t('Editar composición','Edit composition')}</Button>
         {(!template || admin) && <Button kind="tertiary" as={Link} href={contextVariantId ? '/prints/'+contextVariantId : '/prints'}>{t('Explorar los prints','Explore prints')}</Button>}
@@ -74,7 +56,6 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
             const draft=JSON.parse(localStorage.getItem('jbu_curate_copy:standalone') || 'null')
             if(!draft)return
             setGuestCopy({artworks:[],saved:draft,variants:draft.variantOptions || []})
-            if(shareCountry(draft.composition.country))setSelectedCountry(draft.composition.country)
             setView('editor')
           } catch {setCopyError(true)}
         }}>{t('Abrir copia guardada en este dispositivo','Open copy saved on this device')}</Button>}
@@ -84,7 +65,7 @@ export default function CurationEntry({template=null,contextVariantId=null,initi
     {open && <I18nLanguageOverride language={language}><WallSpace key={view}
       initial={(guestCopy || template) ? {artworkId:(guestCopy || template).saved.composition.sourceArtworkId} : null}
       variants={guestCopy?.variants || template?.variants || []} roomScenes={template?.roomScenes || null}
-      savedSpace={guestCopy || template} country={destination} currency={marketCurrency(destination)}
+      savedSpace={guestCopy || template} country={country} requestedCountry={initialCountry} detectedCountry={detectedCountry}
       shoppingTemplate={view==='shopping'}
       canManageTemplate={shared ? admin : null} saveMarketControls={saveMarketControls}
       onClose={()=>setView(null)} /></I18nLanguageOverride>}

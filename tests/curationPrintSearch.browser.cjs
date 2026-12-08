@@ -9,8 +9,8 @@ const root=path.resolve(__dirname,'..')
  const mocks={
  'next/dynamic':"import WallSpace from '@/components/prints/space/WallSpace'; export default load=>String(load).includes('WallSpace') ? WallSpace : ()=>null",
  'next/link':"export default function Link(props){return <a {...props} /> }",
- '@/components/market/MarketProvider':"export const useMarket=()=>({country:null})",
- '@/components/shipping/ShippingProvider':"export const useShipping=()=>({globalCountries:['MX']})",
+ '@/components/market/MarketProvider':"export const useMarket=()=>({country:location.pathname.endsWith('/template')?'MX':null})",
+ '@/components/shipping/ShippingProvider':"export const useShipping=()=>({globalCountries:['MX','US']})",
  'next/navigation':'export const useRouter=()=>({push(path){window.destination=path}})',
  '@/components/I18nProvider':"export const useI18n=()=>({lang:'es',locale:'es-MX',t:es=>es});export const I18nLanguageOverride=({children})=>children",
  '@/components/CurrencyProvider':"export const useCurrency=()=>({chargeCurrency:'MXN'})",
@@ -19,23 +19,27 @@ const root=path.resolve(__dirname,'..')
  }
  const entry=`import {createRoot} from 'react-dom/client';import WallSpace from './components/prints/space/WallSpace';import CurationEntry from './app/curation/CurationEntry';
  const scene={id:'wall',targets:[{}],url:'/wall.svg',width:1200,height:800,placement:{corners:[[0,0],[1,0],[1,1],[0,1]],center:[.5,.5],widthCm:150,heightCm:100}};
- const first={id:'a',artworkId:'a',artworkTitle:'Pieza',productId:'product',countries:[],gallery:[{primary:true,illustration:true,url:'/art.svg'}],productFamily:'fine_art_print',size:'40x50',attributes:[],previewGeometry:{widthMm:400,heightMm:500,borderMm:0}};
+ const first={id:'a',artworkId:'a',artworkTitle:'Pieza',productId:'product',countries:[],gallery:[{primary:true,illustration:true,url:'/art.svg'}],productFamily:'fine_art_print',size:'40x50',attributes:[{code:'paper',value:'cotton'}],previewGeometry:{widthMm:400,heightMm:500,borderMm:0}};
  const companion={...first,id:'b',artworkId:'b',artworkTitle:'Segundo print',previewGeometry:{widthMm:150,heightMm:200,borderMm:0}};
  const later={...companion,id:'c',artworkId:'c',artworkTitle:'Tercer print'};
  const purchasable={...companion,countries:['MX'],priceBooks:[{id:'book',status:'active',country:'MX',currency:'MXN',channel:'storefront'}],
    entries:[{id:'entry',price_book_id:'book',product_variant_id:'b',status:'active',amount_minor:100000}]};
  const alternative={...purchasable,id:'b-large',size:'50x70',previewGeometry:{widthMm:500,heightMm:700,borderMm:0},
    entries:purchasable.entries.map(row=>({...row,product_variant_id:'b-large'}))};
+ const us={...purchasable,id:'b-us',countries:['US'],priceBooks:[{id:'us',status:'active',country:'US',currency:'USD',channel:'storefront'}],
+   entries:[{id:'entry-us',price_book_id:'us',product_variant_id:'b-us',status:'active',amount_minor:3250}]};
  const shared=location.pathname==='/curation/template';
  const standalone=location.pathname==='/curation';
- const template={templateId:'template',isTemplate:true,variants:[purchasable,alternative],artworks:[],roomScenes:{scenes:[scene]},
-   saved:{name:'Curaduría publicada',composition:{viewMode:'room',country:'MX',items:[
-     {artworkId:'b',variantId:'b',center:[.5,.5],geometry:purchasable.previewGeometry},
+ const template={templateId:'template',isTemplate:true,partial:false,variants:[purchasable,alternative,us],artworks:[],roomScenes:{scenes:[scene]},
+   saved:{name:'Curaduría publicada',composition:{viewMode:'room',country:'US',items:[
+     {artworkId:'b',variantId:'b-us',center:[.4,.5],geometry:purchasable.previewGeometry},
+     {artworkId:'b',variantId:'b-large',center:[.65,.5],geometry:alternative.previewGeometry},
    ]}}};
  window.searches=[];
  window.fetch=async url=>{
    const query=new URL(url,location.href).searchParams;
    window.searches.push(query.toString());
+   if(query.has('artworks'))return {ok:true,json:async()=>({variants:[purchasable,alternative,us]})};
    if(query.has('offset')) {
      const firstPage=query.get('offset')==='0';
      return {ok:true,json:async()=>({related:[firstPage?(standalone?[purchasable,alternative]:[companion]):[later]],scenes:[],nextOffset:firstPage?1:null})};
@@ -101,13 +105,20 @@ const root=path.resolve(__dirname,'..')
    await direct.getByRole('tab',{name:'Selección',exact:true}).press('Enter')
    const deliveryCountry=direct.getByLabel('País de entrega',{exact:true})
    const language=direct.getByLabel('Idioma',{exact:true})
-   assert.equal(await deliveryCountry.count(),0)
+   assert.equal(await deliveryCountry.isVisible(),false)
    assert.equal(await language.count(),0)
    await direct.getByRole('button',{name:'Cerrar',exact:true}).click()
-   await deliveryCountry.waitFor()
    await language.waitFor()
+   await direct.getByLabel('Nombre del espacio',{exact:true}).fill('Prueba de cotización')
+   await direct.getByRole('button',{name:'Guardar y cerrar',exact:true}).click()
+   await direct.getByText('Tu copia se guardó en este dispositivo.',{exact:true}).waitFor()
+   const snapshot=await direct.evaluate(()=>JSON.parse(localStorage.getItem('jbu_curate_copy:standalone')).composition)
+   assert.deepEqual(snapshot.creationMarket,{country:'MX',currency:'MXN'})
+   assert.equal(snapshot.originalPricingSnapshot.totalMinor,100000)
+   assert.equal(snapshot.pricingSnapshot.items[0].amountMinor,100000)
+   assert.equal(snapshot.items[0].variantId,'b-large')
    await direct.getByRole('button',{name:'Seguir editando',exact:true}).click()
-   assert.equal(await deliveryCountry.count(),0)
+   assert.equal(await deliveryCountry.isVisible(),false)
    assert.equal(await language.count(),0)
    await buy.click()
    await direct.waitForFunction(()=>window.destination==='/checkout/selection')
@@ -125,8 +136,9 @@ const root=path.resolve(__dirname,'..')
    await viewSummary.waitFor()
    assert.equal(await space.getAttribute('aria-selected'),'true')
    assert.equal(await summary.count(),0)
+   await shared.getByText('Los precios se han actualizado para tu país.',{exact:true}).waitFor()
    await viewSummary.click()
-   await summary.getByText('Segundo print',{exact:true}).waitFor()
+   await summary.getByText('Segundo print',{exact:true}).first().waitFor()
    assert.equal(await shared.getByRole('button',{name:'Continuar al pago',exact:true}).isEnabled(),true)
    await shared.getByRole('button',{name:'Volver al espacio',exact:true}).click()
    assert.equal(await space.getAttribute('aria-selected'),'true')
@@ -134,12 +146,29 @@ const root=path.resolve(__dirname,'..')
    assert.equal(await shared.getByRole('button',{name:'Editar composición',exact:true}).count(),0)
    assert.equal(await shared.getByRole('link',{name:'Facebook',exact:true}).count(),0)
    await shared.getByRole('button',{name:'Comprar esta selección',exact:true}).click()
+   const wallPrint=shared.getByRole('button',{name:'Segundo print',exact:true}).first()
+   await wallPrint.waitFor()
+   const before=await wallPrint.getAttribute('style')
+   await shared.getByText('México · MXN',{exact:true}).click()
+   const destination=shared.getByLabel('País de entrega',{exact:true})
+   await destination.selectOption('US')
+   await destination.selectOption('MX')
+   await destination.selectOption('US')
+   assert.equal(await destination.inputValue(),'US')
+   assert.equal(await shared.evaluate(()=>window.searches.filter(query=>new URLSearchParams(query).has('artworks')).length),0)
+   assert.equal(await wallPrint.getAttribute('style'),before)
    await viewSummary.click()
-   await summary.getByText('Segundo print',{exact:true}).waitFor()
-   await shared.getByRole('button',{name:'Continuar al pago',exact:true}).click()
+   await summary.getByText('No disponible para este mercado',{exact:true}).waitFor()
+   const payment=shared.getByRole('button',{name:'Continuar al pago',exact:true})
+   assert.equal(await payment.isDisabled(),true)
+   await shared.getByRole('checkbox',{name:/Comprar solo los prints disponibles/}).press('Space')
+   await payment.click()
    await shared.waitForFunction(()=>window.destination==='/checkout/selection')
-   assert.deepEqual(await shared.evaluate(()=>JSON.parse(sessionStorage.getItem('jbu_curated_selection')).lines),
-     [{id:'b',variantId:'b',quantity:1}])
+   const purchase=await shared.evaluate(()=>JSON.parse(sessionStorage.getItem('jbu_curated_selection')))
+   assert.deepEqual(purchase.lines,[{id:'b',variantId:'b-us',quantity:1}])
+   assert.equal(purchase.country,'US')
+   assert.equal(purchase.currency,'USD')
+   assert.deepEqual(purchase.expectedAmounts,{'b-us':3250})
    assert.deepEqual(errors,[])
    await shared.close()
  }
