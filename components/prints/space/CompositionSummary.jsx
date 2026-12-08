@@ -5,7 +5,7 @@ import { customerPrintChoices, customerPrintLabel } from '@/lib/productCatalog/c
 import { wallItemDimensions } from '@/lib/productCatalog/wallSpace'
 import styles from './WallSpace.module.css'
 
-export default function CompositionSummary({ items }) {
+export default function CompositionSummary({ items, pricing=false, priceError=false }) {
   const { t, locale } = useI18n()
   const measurement = new Intl.NumberFormat(locale, {maximumFractionDigits:1})
 
@@ -18,7 +18,7 @@ export default function CompositionSummary({ items }) {
         </tr></thead>
         <tbody>
           {items.map(({ id, row, title, pending, price })=>{
-            const choices=row.variant ? customerPrintChoices(row.variant) : null
+            const choices=row.savedConfiguration || (row.variant ? customerPrintChoices(row.variant) : null)
             const dimensions=wallItemDimensions(row.geometry).map(value=>measurement.format(value)).join(' × ')+' cm'
             const detail=choices ? ['paper','frame','border'].filter(field=>choices[field])
               .map(field=>customerPrintLabel(field,choices[field],t)) : []
@@ -35,7 +35,8 @@ export default function CompositionSummary({ items }) {
                 <small>{dimensions}</small>
                 {detail.length>0 && <small>{detail.join(' · ')}</small>}
                 <div className={styles.ticketAmount}>{price ? catalogMoney(price.amountMinor,price.currency,locale)
-                  : pending ? t('En solicitud','Requested') : t('Solo visualización','Preview only')}</div>
+                  : pricing ? t('Actualizando precio…','Updating price…') : priceError ? t('Precio sin confirmar','Price unconfirmed')
+                    : pending ? t('En solicitud','Requested') : t('No disponible para este mercado','Unavailable in this market')}</div>
               </th>
             </tr>
           })}

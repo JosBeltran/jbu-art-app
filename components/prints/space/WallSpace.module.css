@@ -404,3 +404,10 @@
 @media (prefers-reduced-motion:no-preference) {
   .stage[data-calibrated='false'] .layer { transition:transform 120ms ease-out; }
 }
+
+.marketBar { display:flex; align-items:center; gap:.5rem; padding:.25rem 1rem; min-block-size:2.5rem; }
+.marketBar small { flex:1; }
+.marketDetails { position:relative; font-size:.875rem; }
+.marketDetails summary { cursor:pointer; color:var(--cds-link-primary); width:fit-content; }
+.marketDetails .saveMarketControls { position:absolute; z-index:4; inset-block-start:100%; inset-inline-start:0;
+  inline-size:min(28rem,80vw); padding:.75rem; background:var(--cds-layer); box-shadow:0 2px 8px #0003; }

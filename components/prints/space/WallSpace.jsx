@@ -6,7 +6,10 @@ import StableSceneImage from '@/components/prints/StableSceneImage'
 import useStageSize from '@/components/prints/useStageSize'
 import {supabase} from '@/lib/supabaseClient'
 import {ARTWORK_PLACEHOLDER} from '@/lib/artworkPlaceholder'
+import {marketCurrency} from '@/lib/market'
 import {authHeaders} from '@/lib/authHeaders'
+import {useShipping} from '@/components/shipping/ShippingProvider'
+import {curationConfiguration,curationCountry,curationCurrencies,quoteCuration} from '@/lib/curation/repricing'
 import {templatePath} from '@/lib/curation/template'
 import {renderScenePreview} from '@/lib/curation/scenePreview'
 import {roomPhotoData,saveSpace} from './savedSpace'
@@ -19,7 +22,7 @@ import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
-import {catalogMoney,marketChoices,marketVariant} from '@/lib/productCatalog/commerce'
+import {catalogMoney} from '@/lib/productCatalog/commerce'
 import {roomPrintMatrix,roomPrintPlacement,roomSceneScope,visualFrameWidth,wallCoordinates,wallPoint,wallTransform} from '@/lib/productCatalog/roomScene'
 import {alignWallRow,arrangeWallDrop,bundleWallPrints,calibratedWall,compositionRoomScenes,compositionRoomWall,estimatePhotoWallWidth,estimatedPhotoPlacement,maxWallItems,photoRectanglePlacement,placeWallItem,proportionalPhotoLength,retainWallItemCenters,wallInsertionPosition,wallItemDimensions} from '@/lib/productCatalog/wallSpace'
 import {resolveWallPrintSpecification,sameWallSeries,wallPrintAffinity,wallPrintFields,wallPrintMatches,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
@@ -35,13 +38,13 @@ const fullPhoto=[0,0,1,1]
 const defaultRectangle=[.18,.15,.82,.78]
 const arrowSteps={ArrowLeft:[-.01,0],ArrowRight:[.01,0],ArrowUp:[0,-.01],ArrowDown:[0,.01]}
 const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value))
-const minorPrice=(row,country,currency)=>row?.variant ? marketVariant(row.variant,country,currency) : null
+const emptyVariants=[]
 
 function printItem(variant,options,sources) {
   const choices=customerPrintChoices(variant)
   const source=variant.gallery.find(image=>image.illustration && image.primary)?.url || sources[variant.id] || variant.spaceImage || variant.gallery[0]?.url
   return {
-    variant,options,artworkId:variant.artworkId,title:variant.artworkTitle,titleEn:variant.artworkTitleEn,image:source,
+    variant,options,savedConfiguration:null,savedArtworkPrintId:null,savedProductId:null,artworkId:variant.artworkId,title:variant.artworkTitle,titleEn:variant.artworkTitleEn,image:source,
     geometry:{...variant.previewGeometry,framed:choices.framing==='framed',frameWidthMm:variant.frameProfile?.widthMm,
       attributes:{frame_color:choices.frame_color,frame_material:choices.frame_material}},
   }
@@ -94,13 +97,19 @@ function ArrangementGuide({corners,guide:[axis,value]}) {
   </svg>
 }
 
-export default function WallSpace({initial,variants,roomScenes,country,onClose,savedSpace=null,currency=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null}) {
+export default function WallSpace({initial,variants,roomScenes,country:preferredCountry,onClose,savedSpace=null,currency=null,requestedCountry=null,detectedCountry=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null}) {
   const {t,locale}=useI18n()
   const preference=useCurrency()
-  const chargeCurrency=currency || preference.chargeCurrency
+  const {globalCountries}=useShipping()
+  const [market,setMarket]=useState(null)
+  const [marketCurrencyChoice,setMarketCurrencyChoice]=useState(null)
   const control=useId()
   const router=useRouter()
   const restored=savedSpace?.saved.composition
+  const initialPricing=useRef(null)
+  const origin=initialPricing.current?.creationMarket.country || restored?.creationMarket?.country || restored?.country
+  const country=curationCountry({preferred:market || preferredCountry,requested:requestedCountry,detected:detectedCountry,
+    origin,enabled:globalCountries})
   const serial=useRef(restored?.items.length || 1)
   const saveId=useRef(savedSpace?.isTemplate ? null : savedSpace?.saved.id || null)
   const saving=useRef(false)
@@ -126,9 +135,34 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         title:artwork?.title || item.title,titleEn:artwork?.titleEn || item.titleEn,
         image:artwork?.image || ARTWORK_PLACEHOLDER,geometry:item.geometry,
       }
-      return {...piece,instanceId:'piece-'+index,center:item.center}
+      return {...piece,geometry:item.geometry,instanceId:'piece-'+index,center:item.center,
+        savedConfiguration:item.configuration,savedArtworkPrintId:item.artworkPrintId,savedProductId:item.productId}
     })
   })
+  const artworkKey=[...new Set(wallItems.map(row=>row.artworkId))].sort().join(',')
+  const initialQuote=useRef(savedSpace?.partial===false ? {key:artworkKey,attempt:0,variants} : null)
+  const [catalogResponse,setPriceCatalog]=useState(null)
+  const [priceRetry,setPriceRetry]=useState(0)
+  const priceCatalog=priceRetry===0 && initialQuote.current?.key===artworkKey ? initialQuote.current : catalogResponse
+  const priceCurrent=priceCatalog?.key===artworkKey && priceCatalog.attempt===priceRetry
+  const priceLoading=Boolean(artworkKey) && !priceCurrent
+  const priceError=Boolean(priceCurrent && priceCatalog.error)
+  useEffect(()=>{
+    if(!artworkKey || (priceRetry===0 && initialQuote.current?.key===artworkKey))return
+    const request=new AbortController()
+    fetch('/api/curation/market?'+new URLSearchParams({artworks:artworkKey}),{signal:request.signal,cache:'no-store'})
+      .then(response=>{if(!response.ok)throw new Error('market_unavailable');return response.json()})
+      .then(data=>{if(!request.signal.aborted)setPriceCatalog({key:artworkKey,attempt:priceRetry,variants:data.variants})})
+      .catch(()=>{if(!request.signal.aborted)setPriceCatalog({key:artworkKey,attempt:priceRetry,error:true})})
+    return ()=>request.abort()
+  },[artworkKey,priceRetry])
+  const marketVariants=priceCurrent ? priceCatalog.variants || emptyVariants : emptyVariants
+  const currencies=curationCurrencies(marketVariants,country)
+  const preferredCurrency=marketCurrencyChoice?.country===country ? marketCurrencyChoice.currency
+    : origin===country ? restored?.pricingSnapshot?.currency || currency || preference.chargeCurrency : currency || preference.chargeCurrency
+  const chargeCurrency=currencies.includes(preferredCurrency) ? preferredCurrency : currencies[0]
+  const quote=useMemo(()=>quoteCuration(wallItems,marketVariants,country,chargeCurrency),[wallItems,marketVariants,country,chargeCurrency])
+  const [confirmedPartial,setConfirmedPartial]=useState(null)
   const [activeInstanceId,setActiveInstanceId]=useState('piece-'+(restored?.activeIndex || 0))
   const [saveName,setSaveName]=useState(savedSpace?.saved.name || '')
   const [closeOpen,setCloseOpen]=useState(false)
@@ -277,8 +311,8 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   }) : result,[displayPlacement,result,scene])
   const preparingPhoto=mode==='photo' && (!photoPlacement || calibrating)
   const insertionPosition=useMemo(()=>wallInsertionPosition(scene,wallItems,activeInstanceId),[scene,wallItems,activeInstanceId])
-  const compatible=active?.variant ? marketChoices(active.options,country,chargeCurrency).filter(row=>row.previewGeometry) : []
-  const selectedOptions=compatible.some(row=>row.id===active?.variant?.id) ? compatible : active?.options || []
+  const activeQuote=quote.items[wallItems.indexOf(active)]
+  const selectedOptions=activeQuote?.options || emptyVariants
   const name=row=>t(row.title,row.titleEn || row.title)
   const priceLabel=price=>catalogMoney(price.amountMinor,price.currency,locale)
 
@@ -439,21 +473,26 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
 
   const currentResult=specResult?.country===country && specResult?.currency===chargeCurrency ? specResult : null
   const hasFilters=matchingActive || Object.values(filters).some(Boolean)
-  const selection=wallItems.map(row=>{
+  const selection=wallItems.map((row,index)=>{
     const outcome=currentResult?.outcomes[row.instanceId]
     const pending=outcome?.status==='pending' && outcome.variantId===row.variant?.id ? outcome : null
-    return {row,id:row.instanceId,title:name(row),pending,price:pending ? null : minorPrice(row,country,chargeCurrency)}
+    const offer=pending ? null : quote.items[index].offer
+    return {row,id:row.instanceId,title:name(row),pending,offer,price:offer?.price}
   })
-  const ready=selection.filter(item=>item.price)
+  const ready=selection.filter(item=>item.offer)
   const activePrice=ready.find(item=>item.id===active?.instanceId)?.price
-  const purchasable=bundleWallPrints(ready.map(item=>item.row))
-  const expectedAmounts=Object.fromEntries(ready.map(item=>[item.row.variant.id,item.price.amountMinor]))
-  const total=selection.reduce((sum,item)=>sum+(item.price?.amountMinor || 0),0)
+  const purchasable=bundleWallPrints(ready.map(item=>({...item.row,variant:item.offer.variant})))
+  const expectedAmounts=Object.fromEntries(ready.map(({offer})=>[offer.variant.id,offer.price.amountMinor]))
+  const total=ready.length===wallItems.length ? quote.total : null
+  const partial=ready.length>0 && total===null
+  const availableTotal=ready.reduce((sum,item)=>sum+item.price.amountMinor,0)
+  const partialKey=partial ? JSON.stringify([country,chargeCurrency,purchasable,expectedAmounts,selection.filter(item=>!item.offer).map(item=>item.id)]) : null
+  const partialConfirmed=!partial || confirmedPartial===partialKey
   const requests=selection.filter(item=>item.pending).map(({pending})=>({
     variantId:pending.variantId,referenceVariantId:pending.referenceVariantId,
   }))
   const compositionSnapshot=JSON.stringify({
-    name:saveName.trim(),viewMode,country,locale,sceneChoice:pinnedScene?.id || sceneChoice?.id,photo:photo?.url || null,
+    name:saveName.trim(),viewMode,country,chargeCurrency,locale,sceneChoice:pinnedScene?.id || sceneChoice?.id,photo:photo?.url || null,
     rectangle,widthCm,heightCm,
     items:wallItems.map(row=>({artworkId:row.artworkId,variantId:row.variant?.id || row.unavailableVariantId || null,
       geometry:row.geometry,center:row.center})),
@@ -633,22 +672,25 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   }
 
   function captureComposition(rows) {
-    return {version:1,sourceArtworkId:sourceArtworkId || rows[0]?.artworkId,viewMode:mode,country,language:locale.startsWith('en')?'en':'es',
+    return {version:1,sourceArtworkId:sourceArtworkId || rows[0]?.artworkId,viewMode:mode,country,currency:chargeCurrency,language:locale.startsWith('en')?'en':'es',
       rectangle,widthCm,heightCm,sceneChoice:chosen ? {scope:sceneScope,id:chosen.id} : null,
       activeIndex:Math.max(0,rows.findIndex(row=>row.instanceId===activeInstanceId)),
       photo:photo ? {width:photo.width,height:photo.height} : null,
       items:rows.map(row=>({artworkId:row.artworkId,variantId:row.variant?.id || row.unavailableVariantId || null,
+        productId:row.variant?.productId || row.savedProductId || null,
+        artworkPrintId:row.variant?.artworkPrintId || row.savedArtworkPrintId || null,
+        configuration:row.savedConfiguration || curationConfiguration(row.variant),
         title:row.title,titleEn:row.titleEn,geometry:row.geometry,center:row.center})),
     }
   }
 
   function buySelection() {
-    if((!purchasable.length && !requests.length) || cartStatus==='loading')return
+    if(priceLoading || priceError || !partialConfirmed || (!purchasable.length && !requests.length) || cartStatus==='loading')return
     setCartStatus('loading')
     try {
       sessionStorage.setItem('jbu_curated_selection',JSON.stringify({
-        lines:purchasable,requests,country,currency:chargeCurrency,expectedAmounts,locale,
-        composition:ready.length ? captureComposition(ready.map(item=>item.row)) : null,
+        lines:purchasable,requests:partial ? [] : requests,country,currency:chargeCurrency,expectedAmounts,locale,
+        composition:ready.length ? captureComposition(ready.map(item=>({...item.row,variant:item.offer.variant}))) : null,
       }))
       router.push('/checkout/selection')
     } catch {
@@ -658,21 +700,33 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
 
   async function persistSpace(event) {
     event.preventDefault()
-    if(saving.current || !saveName.trim() || !wallItems.length)return
+    if(saving.current || priceLoading || priceError || !saveName.trim() || !wallItems.length)return
     saving.current=true
     setSaveStatus('saving')
     let savedPrivately=false
     try {
       const id=saveId.current || crypto.randomUUID()
       saveId.current=id
+      const pricingSnapshot={country,currency:chargeCurrency,evaluatedAt:new Date().toISOString(),totalMinor:total,
+        items:selection.map(({row,offer})=>({variantId:offer?.variant.id || row.variant?.id || row.unavailableVariantId || null,
+          productId:offer?.variant.productId || row.variant?.productId || row.savedProductId || null,
+          artworkPrintId:offer?.variant.artworkPrintId || row.variant?.artworkPrintId || row.savedArtworkPrintId || null,
+          amountMinor:offer?.price.amountMinor ?? null}))}
+      const keepOrigin=!savedSpace?.isTemplate || replaceTemplate
+      const creationMarket=initialPricing.current?.creationMarket || (keepOrigin && restored?.creationMarket) ||
+        {country:(keepOrigin && restored?.country) || country,
+          currency:(keepOrigin && restored?.country && (restored.currency || marketCurrency(restored.country))) || chargeCurrency}
+      const originalPricingSnapshot=initialPricing.current?.originalPricingSnapshot ||
+        (keepOrigin && (restored?.originalPricingSnapshot || restored?.pricingSnapshot)) || pricingSnapshot
       const draft={
         id,name:saveName.trim(),
-        composition:captureComposition(wallItems),
+        composition:{...captureComposition(wallItems),creationMarket,originalPricingSnapshot,pricingSnapshot},
         photo_data:await roomPhotoData(photo),
       }
       const {data:{user}}=await supabase.auth.getUser()
       if(!user) {
         localStorage.setItem('jbu_curate_copy:'+(savedSpace?.templateId || 'standalone'),JSON.stringify({...draft,variantOptions:[...new Map(wallItems.flatMap(row=>row.options || []).map(row=>[row.id,row])).values()]}))
+        initialPricing.current={creationMarket,originalPricingSnapshot}
         savedSnapshot.current=compositionSnapshot
         setSaveStatus('local-saved')
         return
@@ -817,6 +871,22 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
   return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
     <ModalBody className={styles.body}>
+      {!closeOpen && <div className={styles.marketBar}><details className={styles.marketDetails}>
+        <summary>{new Intl.DisplayNames([locale],{type:'region'}).of(country)} · {chargeCurrency}</summary>
+        <div className={styles.saveMarketControls}>
+          <Select id={control+'-market'} labelText={t('País de entrega','Delivery country')} value={country}
+            onChange={event=>{setMarket(event.target.value);setConfirmedPartial(null);setCartStatus('')}}>
+            {[...new Set([country,...globalCountries])].sort().map(code=><SelectItem key={code} value={code}
+              text={new Intl.DisplayNames([locale],{type:'region'}).of(code)} />)}
+          </Select>
+          <Select id={control+'-currency'} labelText={t('Moneda','Currency')} value={chargeCurrency}
+            onChange={event=>{setMarketCurrencyChoice({country,currency:event.target.value});setConfirmedPartial(null);setCartStatus('')}}>
+            {currencies.map(code=><SelectItem key={code} value={code} text={code} />)}
+          </Select>
+        </div>
+      </details>
+      <small role="status">{origin && country!==origin && !priceLoading && !priceError && ready.length>0
+        ? t('Los precios se han actualizado para tu país.','Prices have been updated for your country.') : ''}</small></div>}
       {savedSpace?.isTemplate && !shoppingTemplate && <p role="status">{t('Estás editando una copia. La plantilla original no cambiará.','You are editing a copy. The original template will not change.')}</p>}
       <div ref={xrOverlay} style={ar==='running'?{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',background:'var(--cds-layer)',padding:'1rem'}:{display:'none'}}>
         <p role="status">{arStep==='placed'?t('Composición colocada','Arrangement placed'):arStep==='wall'?t('Toca para colocar las piezas','Tap to place the pieces'):t('Apunta a una pared vertical y mueve la cámara despacio','Aim at a vertical wall and move the camera slowly')}</p>
@@ -829,6 +899,9 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         <p>{wallItems.length
           ? t('Guárdala en tu perfil para retomarla después.','Save it to your profile to continue later.')
           : t('Los cambios se perderán al cerrar.','Your changes will be lost when you close.')}</p>
+        {priceLoading && <InlineLoading description={t('Actualizando precios…','Updating prices…')} />}
+        {priceError && <Button kind="ghost" size="sm" onClick={()=>setPriceRetry(attempt=>attempt+1)}>
+          {t('Reintentar precios','Retry prices')}</Button>}
         {wallItems.length>0 && <>
           <TextInput id={control+'-space-name'} labelText={t('Nombre del espacio','Space name')}
             placeholder={t('Ej. Sala o Habitación 204','E.g. Living room or Room 204')} value={saveName}
@@ -862,7 +935,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
         {saveStatus==='local-saved' && <InlineNotification kind="success" lowContrast hideCloseButton
           title={t('Tu copia se guardó en este dispositivo.','Your copy was saved on this device.')} />}
         <div className={styles.actions}>
-          {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>
+          {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||priceLoading||priceError||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>
             {saveStatus==='saving' ? t('Guardando…','Saving…') : publishTemplate ? t('Guardar y publicar plantilla','Save and publish template') : t('Guardar y cerrar','Save and close')}
           </Button>}
           <Button type="button" size="sm" kind="secondary" disabled={saveStatus==='saving'} onClick={onClose}>
@@ -950,7 +1023,10 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
               {shoppingTemplate && <Button kind="ghost" size="sm" onClick={()=>setSelectionOpen(false)}>
                 {t('Volver al espacio','Back to the room')}
               </Button>}
-              <CompositionSummary items={selection} />
+              <CompositionSummary items={selection} pricing={priceLoading} priceError={priceError} />
+              {partial && <Checkbox id={control+'-partial'} checked={partialConfirmed}
+                labelText={t('Comprar solo los prints disponibles','Buy only the available prints')+' · '+catalogMoney(availableTotal,chargeCurrency,locale)}
+                onChange={(_, {checked})=>setConfirmedPartial(checked ? partialKey : null)} />}
             </div>}
           </TabPanel>
         </TabPanels>
@@ -1001,14 +1077,24 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
             iconDescription={t('Quitar pieza','Remove piece')} onClick={discard} />
         </div>
         <p>{wallItemDimensions(active.geometry).map(cm=>new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(cm)).join(' × ')} cm{activePrice && ' · '+priceLabel(activePrice)}</p>
-        {active.variant && <div className={styles.section}>{printChoiceOrder.map(field=>{
+        {!priceLoading && !priceError && !activeQuote?.offer && <p role="status">{t('Esta configuración no está disponible para el mercado seleccionado.','This configuration is unavailable in the selected market.')}</p>}
+        {!activeQuote?.offer && selectedOptions.length>0 && <Select id={control+'-alternatives'} value=""
+          labelText={t('Configuraciones alternativas','Alternative configurations')} onChange={event=>{
+            const next=selectedOptions.find(row=>row.id===event.target.value)
+            if(next)updateActive({...active,...printItem(next,selectedOptions,sources),unavailableVariantId:null})
+          }}>
+          <SelectItem value="" text={t('Elegir una alternativa','Choose an alternative')} />
+          {selectedOptions.map(row=><SelectItem key={row.id} value={row.id} text={printChoiceOrder.map(field=>
+            customerPrintLabel(field,customerPrintChoices(row)[field],t)).join(' · ')} />)}
+        </Select>}
+        {active.variant && activeQuote?.offer && <div className={styles.section}>{printChoiceOrder.map(field=>{
           const current=customerPrintChoices(active.variant)[field]
           const options=customerPrintOptions(selectedOptions,active.variant,field)
           if(!options.length)return null
           return <Select key={field} id={control+'-'+field} labelText={t(...fields[field])} value={current || ''}
             onChange={event=>{
               const next=resolveCustomerPrint(selectedOptions,active.variant,field,event.target.value)
-              if(next)updateActive({...active,...printItem(next,active.options,sources)})
+              if(next)updateActive({...active,...printItem(next,selectedOptions,sources)})
             }}>
             {!current && <SelectItem value="" text={t('Seleccionar','Select')} />}
             {options.map(({value})=><SelectItem key={value} value={value} text={customerPrintLabel(field,value,t)} />)}
@@ -1080,7 +1166,7 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
       {wallItems.some(row=>row.unavailableVariantId) && <InlineNotification kind="warning" lowContrast hideCloseButton
         title={t('Algunas presentaciones guardadas ya no están disponibles.','Some saved presentations are no longer available.')}
         subtitle={t('Puedes reemplazarlas por prints del catálogo.','You can replace them with prints from the catalog.')} />}
-      {wallItems.some(row=>row.variant && !minorPrice(row,country,chargeCurrency)) && <p role="status">
+      {!priceLoading && !priceError && total===null && <p role="status">
         {t('Los prints sin precio para tu destino o moneda siguen en la visualización.','Prints without a price for your destination or currency stay in the arrangement.')}
       </p>}
       {cartStatus==='error' && <InlineNotification lowContrast kind="error" hideCloseButton
@@ -1091,11 +1177,14 @@ export default function WallSpace({initial,variants,roomScenes,country,onClose,s
     </ModalBody>
     {!closeOpen && <ModalFooter className={styles.footer}>
       <strong className={styles.footerPrice} aria-live="polite" aria-atomic="true">
-        {wallItems.length && !ready.length ? t('Sin precio para este país','No price for this country') : catalogMoney(total,chargeCurrency,locale)}
+        {priceLoading ? <InlineLoading description={t('Actualizando precios…','Updating prices…')} />
+          : priceError ? <Button kind="ghost" size="sm" onClick={()=>setPriceRetry(attempt=>attempt+1)}>
+            {t('Reintentar precios','Retry prices')}</Button>
+          : total===null ? t('Selección no disponible completa','Full selection unavailable') : catalogMoney(total,chargeCurrency,locale)}
       </strong>
-      {shoppingTemplate && !selectionOpen ? <Button onClick={()=>setSelectionOpen(true)}>
+      {(shoppingTemplate || partial) && !selectionOpen ? <Button onClick={()=>setSelectionOpen(true)}>
         {t('Ver resumen','View summary')}
-      </Button> : <Button disabled={(!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
+      </Button> : <Button disabled={priceLoading || priceError || !partialConfirmed || (!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
         {purchasable.length || !requests.length ? (shoppingTemplate ? t('Continuar al pago','Continue to checkout') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
       </Button>}
     </ModalFooter>}
