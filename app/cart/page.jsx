@@ -24,11 +24,18 @@ export default function CartDrawer() {
   const { cart, removeFromCart, clearCart, setFineArtQuantity } = useCart()
   const { country } = useMarket()
   const [paymentGroup, setPaymentGroup] = useState('catalog')
-  const fineArtLines = cart.filter(item => item.type === fineArtLineType)
-  const mixed = fineArtLines.length > 0 && fineArtLines.length < cart.length
-  const checkoutItems = mixed ? cart.filter(item => (item.type === fineArtLineType) === (paymentGroup === 'catalog')) : cart
-  const hasFineArt = checkoutItems.some(item => item.type === fineArtLineType)
-  const catalogOnly = checkoutItems.length > 0 && checkoutItems.every(item => item.type === fineArtLineType)
+  const [user, setUser] = useState(null)
+  const groups = { catalog: [], open: [], legacy: [] }
+  for (const item of cart) {
+    if (item.type === fineArtLineType) groups.catalog.push(item)
+    else if (!user && item.type === 'PRINT' && item.variantId && item.edition_type === 'OPEN') groups.open.push(item)
+    else groups.legacy.push(item)
+  }
+  const availableGroups = Object.keys(groups).filter(group => groups[group].length)
+  const activeGroup = availableGroups.includes(paymentGroup) ? paymentGroup : availableGroups[0]
+  const checkoutItems = groups[activeGroup] || []
+  const catalogOnly = activeGroup === 'catalog'
+  const hasFineArt = catalogOnly
   const openEditionOnly = checkoutItems.length > 0 && checkoutItems.every(
     item => item.type === 'PRINT' && item.variantId && item.edition_type === 'OPEN'
   )
@@ -41,7 +48,6 @@ export default function CartDrawer() {
   const marketCompatible = !country || !shipping.requiresShipping || shipping.countries.includes(country)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [user, setUser] = useState(null)
   const [checkingAuth, setCheckingAuth] = useState(true)
 
   useEffect(() => {
@@ -171,10 +177,11 @@ export default function CartDrawer() {
       </div>
 
       <div className={styles.footer}>
-        {mixed && <Select id="cart-payment-group" className={styles.paymentGroup} labelText={t('Artículos para este pago','Items for this payment')} value={paymentGroup}
+        {availableGroups.length > 1 && <Select id="cart-payment-group" className={styles.paymentGroup} labelText={t('Artículos para este pago','Items for this payment')} value={activeGroup}
           onChange={event=>{ setPaymentGroup(event.target.value);setError('') }} disabled={loading}>
-          <SelectItem value="catalog" text={t('Presentaciones de Product Studio','Product Studio presentations')} />
-          <SelectItem value="legacy" text={t('Otros artículos del carrito','Other cart items')} />
+          {groups.catalog.length > 0 && <SelectItem value="catalog" text={t('Presentaciones de Product Studio','Product Studio presentations')} />}
+          {groups.open.length > 0 && <SelectItem value="open" text={t('Prints de edición abierta','Open edition prints')} />}
+          {groups.legacy.length > 0 && <SelectItem value="legacy" text={t('Otros artículos del carrito','Other cart items')} />}
         </Select>}
         {!catalogCompatible && <p role="alert" className={styles.compatibility}>{t('Paga las presentaciones de Product Studio por separado, con el destino y la moneda que seleccionaste.','Check out Product Studio presentations separately in the original destination and currency.')}</p>}
         {user && !hasFineArt && <WelcomePromoBadge />}
