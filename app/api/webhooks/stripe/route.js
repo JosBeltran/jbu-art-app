@@ -1,3 +1,5 @@
+import {notifyPrintOrder} from '@/lib/emails/orderPrintNotifications.server'
+import {orderItemKind} from '@/lib/orderPresentation'
 import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
 import { completeFineArtCheckout } from '@/lib/productCatalog/commerceCheckout.server'
 import { physicalCheckoutSelect, reconcilePhysicalHold } from '@/lib/physicalEditionRecovery.server'
@@ -25,6 +27,14 @@ async function recordCharged(orderId, session, charge) {
   if (error) console.error('[payments] charged currency not recorded', { order: orderId, code: error.code })
 }
 
+async function recordStripeCustomer(orderId,session) {
+  const customer=typeof session.customer==='string' ? session.customer : session.customer?.id
+  if(!customer)return
+  const {error}=await supabase.from('orders').update({stripe_customer_id:customer})
+    .eq('id',orderId).is('stripe_customer_id',null)
+  if(error)throw error
+}
+
 export async function POST(request) {
   const body = await request.text()
   const signature = request.headers.get('stripe-signature')
@@ -49,9 +59,15 @@ export async function POST(request) {
       return NextResponse.json({ received:true })
     try {
       const purchase = await completeFineArtCheckout(supabase,stripe,event.data.object,productSession)
-      if (!purchase.existing && productSession.customer_details?.email) {
+      await recordStripeCustomer(purchase.orderId,productSession)
+      const {data:types,error:typesError}=await supabase.from('order_items')
+        .select('commercial_kind,product_type_snapshot,catalog_configuration_snapshot,physical_edition_unit_id').eq('order_id',purchase.orderId)
+      if(typesError)throw typesError
+      if(types.some(item=>orderItemKind(item)==='OPEN_EDITION')) {
+        await notifyPrintOrder(supabase,purchase.orderId,{lang:productSession.metadata.jbu_language,testMode:productSession.livemode===false})
+      } else if (!purchase.existing && productSession.customer_details?.email) {
         await sendOrderConfirmationEmail(productSession.customer_details.email,{
-          orderId:purchase.orderId, ...(productSession.metadata.curated_guest==='1' ? {} : {orderUrl:(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.josuebeltranuresti.com') + '/orders/' + purchase.orderId}),
+          orderId:purchase.orderId,orderUrl:(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.josuebeltranuresti.com') + '/orders/' + purchase.orderId,
           totalAmount:event.data.object.amount_total / 100,currency:productSession.currency.toUpperCase(),artworks:purchase.items,
         })
       }
@@ -214,7 +230,14 @@ export async function POST(request) {
     await recordCharged(result.data,session,mxn.charge)
     if (fulfillmentItems.some(item => item.revision_id)) await Promise.allSettled([deliverNotificationEmails(supabase, result.data)])
     for(const item of fulfillmentItems)if(item.type!=='PRINT')await recordArtworkSold({artworkId:item.id,orderId:result.data,auction:metadata.auction_id?{id:metadata.auction_id,saleType:metadata.auction_sale_type}:null},supabase)
-    if(!existing.data&&session.customer_details?.email)await sendOrderConfirmationEmail(session.customer_details.email,{orderId:result.data,orderUrl:`${process.env.NEXT_PUBLIC_SITE_URL||'https://www.josuebeltranuresti.com'}/orders/${result.data}`,totalAmount:session.amount_total/100,currency:mxn.charge.currency.toUpperCase(),artworks:lines.data.map(line=>({title:line.description||'Artwork',sku:''}))})
+    await recordStripeCustomer(result.data,session)
+    const {data:paidItems,error:paidItemsError}=await supabase.from('order_items')
+      .select('commercial_kind,product_type_snapshot,catalog_configuration_snapshot,physical_edition_unit_id').eq('order_id',result.data)
+    if(paidItemsError)throw paidItemsError
+    if(paidItems.some(item=>orderItemKind(item)==='OPEN_EDITION')) {
+      await notifyPrintOrder(supabase,result.data,{lang:session.locale,testMode:session.livemode===false})
+    } else if(!existing.data&&session.customer_details?.email)
+      await sendOrderConfirmationEmail(session.customer_details.email,{orderId:result.data,orderUrl:`${process.env.NEXT_PUBLIC_SITE_URL||'https://www.josuebeltranuresti.com'}/orders/${result.data}`,totalAmount:session.amount_total/100,currency:mxn.charge.currency.toUpperCase(),artworks:lines.data.map(line=>({title:line.description||'Artwork',sku:''}))})
     await supabase.from('stripe_events').upsert({id:event.id,type:event.type},{onConflict:'id'})
     return NextResponse.json({received:true})
   } catch(error) {

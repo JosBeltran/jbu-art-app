@@ -82,7 +82,7 @@ export default function CartDrawer() {
       const res = await shippingCheckoutFetch(openEditionOnly ? '/api/checkout/open-edition' : '/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-        body: JSON.stringify({ cartItems: checkoutItems, ...(catalogOnly ? { destination: country } : {}), currency: chargeCurrency }),
+        body: JSON.stringify({ cartItems: checkoutItems, ...(catalogOnly ? { destination: country } : {}), currency: chargeCurrency, locale: locale.startsWith('en') ? 'en' : 'es' }),
       })
 
       const data = await res.json()
