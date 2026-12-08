@@ -28,6 +28,11 @@ export default function CartDrawer() {
   const mixed = fineArtLines.length > 0 && fineArtLines.length < cart.length
   const checkoutItems = mixed ? cart.filter(item => (item.type === fineArtLineType) === (paymentGroup === 'catalog')) : cart
   const hasFineArt = checkoutItems.some(item => item.type === fineArtLineType)
+  const catalogOnly = checkoutItems.length > 0 && checkoutItems.every(item => item.type === fineArtLineType)
+  const openEditionOnly = checkoutItems.length > 0 && checkoutItems.every(
+    item => item.type === 'PRINT' && item.variantId && item.edition_type === 'OPEN'
+  )
+  const canPayAsGuest = catalogOnly || openEditionOnly
   const shipping = resolveShippingCountries(checkoutItems, globalCountries)
   const catalogCompatible = !hasFineArt || checkoutItems.every(item => item.currency === chargeCurrency && item.destination === country)
   const cartTotal = hasFineArt
@@ -59,9 +64,7 @@ export default function CartDrawer() {
   const handleCheckout = async () => {
     if (!catalogCompatible) return
     if (!resolveShippingCountries(checkoutItems, globalCountries).compatible) return
-    const allPrints = checkoutItems.length > 0 && checkoutItems.every(i => i.type === 'PRINT' && i.variantId)
-    const printOnly = allPrints && checkoutItems.every(i => i.edition_type === 'OPEN')
-    if (!user && !printOnly) {
+    if (!user && !canPayAsGuest) {
       window.location.href = '/login?redirect=' + encodeURIComponent('/cart')
       return
     }
@@ -70,15 +73,15 @@ export default function CartDrawer() {
     setError('')
     setLoading(true)
     try {
-      const res = await shippingCheckoutFetch(printOnly ? '/api/checkout/open-edition' : '/api/checkout', {
+      const res = await shippingCheckoutFetch(openEditionOnly ? '/api/checkout/open-edition' : '/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-        body: JSON.stringify({ cartItems: checkoutItems, userId: user?.id || null, currency: chargeCurrency }),
+        body: JSON.stringify({ cartItems: checkoutItems, ...(catalogOnly ? { destination: country } : {}), currency: chargeCurrency }),
       })
 
       const data = await res.json()
       if (data.url) {
-        if (printOnly && data.session_id && data.guest_access_token) {
+        if (openEditionOnly && data.session_id && data.guest_access_token) {
           try { sessionStorage.setItem('jbu_open_print_access:' + data.session_id, data.guest_access_token) } catch {}
         }
         window.location.href = data.url
@@ -185,7 +188,7 @@ export default function CartDrawer() {
           </span>
         </div>
 
-        {!user && !checkoutItems.every(i => i.type === 'PRINT' && i.variantId && i.edition_type === 'OPEN') ? (
+        {!user && !canPayAsGuest ? (
           <Button
             kind="tertiary"
             className={styles.checkoutButton}
@@ -196,7 +199,7 @@ export default function CartDrawer() {
             {t('Inicia Sesión para Pagar', 'Sign In to Pay')}
           </Button>
         ) : (
-          hasFineArt || checkoutItems.every(i => i.type === 'PRINT' && i.variantId && i.edition_type === 'OPEN')
+          canPayAsGuest
           ? <Button className={styles.checkoutButton} onClick={handleCheckout} disabled={loading || !shipping.compatible || !marketCompatible || !catalogCompatible}>{t('Pagar reproducciones', 'Checkout prints')}</Button>
           : <PaymentDelivery items={checkoutItems} onOnline={handleCheckout} disabled={loading || !shipping.compatible || !marketCompatible || !catalogCompatible} onlineLabel={t('Proceder al pago','Proceed to payment')} />
         )}

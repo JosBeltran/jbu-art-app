@@ -25,9 +25,6 @@ export async function POST(req) {
     const { cartItems } = body
     // A browser-supplied userId never authorizes checkout.
     const verifiedUser = await userFromRequest(req, supabase)
-    if (!verifiedUser && body.curatedComposition === undefined) {
-      return NextResponse.json({ error: 'Se requiere iniciar sesión para este tipo de compra.' }, { status: 401 })
-    }
     // Misma moneda que el comprador ve; la tasa la fija el servidor.
     const charge = await resolveCheckoutCurrency(req, body.currency)
 
