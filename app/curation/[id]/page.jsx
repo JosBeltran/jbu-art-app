@@ -16,14 +16,14 @@ export async function generateMetadata({params,searchParams}) {
   const info=await shareDetails(template.composition,query?.country,lang).catch(()=>null)
   const path=sharedTemplatePath(id,info?.country || query?.country,lang)
   const image=origin+'/api/curation/templates/'+id+'/image?'+new URLSearchParams({
-    v:template.updated_at+'-2',lang,...(info?.country ? {country:info.country} : {}),
+    v:template.updated_at+'-3',lang,...(info?.country ? {country:info.country} : {}),
   })
   const title=template.name+(lang==='en'?' — JBU Curate':' — Curaduría JBU')
   const description=info
     ? [info.destination,info.price && info.price+' '+info.currency,info.shippingLabel].filter(Boolean).join(' · ')
     : lang==='en'?'Explore this fine art print arrangement.':'Descubre esta composición de prints.'
   return {title,description,alternates:{canonical:path},openGraph:{title,description,type:'website',url:origin+path,
-    locale:lang==='en'?'en_US':'es_MX',images:[{url:image,width:1200,height:630,alt:template.name}]},
+    locale:lang==='en'?'en_US':'es_MX',images:[{url:image,type:'image/jpeg',width:1200,height:630,alt:template.name}]},
     twitter:{card:'summary_large_image',title,description,images:[image]}}
 }
 export default async function TemplatePage({params,searchParams}) {

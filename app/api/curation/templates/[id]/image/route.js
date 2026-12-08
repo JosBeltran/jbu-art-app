@@ -18,7 +18,8 @@ export async function GET(request,{params}) {
     }})
     const info=await shareDetails(data.composition,query.get('country'),query.get('lang')).catch(()=>null)
     let image=original
-    if(info) {
+    let decorated=false
+    if(info) try {
       const caption=[info.price && info.price+' '+info.currency,info.shippingLabel].filter(Boolean).join(' · ')
       const band=new ImageResponse(createElement('div',{style:{
         display:'flex',flexDirection:'column',justifyContent:'center',gap:4,width:'100%',height:'100%',
@@ -30,7 +31,10 @@ export async function GET(request,{params}) {
       const scene=await sharp(original).resize(1200,518,{fit:'contain',background:'#f4f4f4'}).toBuffer()
       image=await sharp({create:{width:1200,height:630,channels:3,background:'#181321'}})
         .composite([{input:scene,left:0,top:0},{input:overlay,left:0,top:518}]).jpeg({quality:88}).toBuffer()
+      decorated=true
+    } catch(error) {
+      console.warn('[curation social image] caption unavailable',error?.name || 'Error')
     }
-    return new Response(image,{headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=60','X-Content-Type-Options':'nosniff'}})
+    return new Response(image,{headers:{'Content-Type':'image/jpeg','Cache-Control':decorated ? 'public, max-age=60' : 'no-store','X-Content-Type-Options':'nosniff'}})
   }catch{return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}})}
 }
