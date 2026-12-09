@@ -1,3 +1,5 @@
+import { POST as openEditionCheckout } from './open-edition/route'
+import { guestOnlyAllowed } from '@/lib/guestPrintCart'
 import { CatalogCheckoutError, startFineArtCheckout } from '@/lib/productCatalog/commerceCheckout.server'
 import { fineArtLineType } from '@/lib/productCatalog/commerce'
 import { NextResponse } from 'next/server'
@@ -21,7 +23,7 @@ const supabase = createClient(
 
 export async function POST(req) {
   try {
-    const body = await req.json()
+    const body = await req.clone().json()
     const { cartItems } = body
     // A browser-supplied userId never authorizes checkout.
     const verifiedUser = await userFromRequest(req, supabase)
@@ -39,7 +41,10 @@ export async function POST(req) {
       const url = await startFineArtCheckout(supabase,stripe,req,body,verifiedUser,charge)
       return NextResponse.json({ url })
     }
-    if (!verifiedUser) return NextResponse.json({error:'sign_in_required'},{status:401})
+    if (!verifiedUser) {
+      if (guestOnlyAllowed(cartItems,false)) return openEditionCheckout(req)
+      return NextResponse.json({error:'sign_in_required'},{status:401})
+    }
     if (cartItems.some(item => !['ORIGINAL', 'PRINT'].includes(String(item.type || item.item_type).toUpperCase()))) {
       return NextResponse.json({ error: 'invalid_product_type' }, { status: 400 })
     }

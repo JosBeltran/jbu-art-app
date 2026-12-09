@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabaseClient'
 import Link from 'next/link'
 import AdminDeliveryOrder from '@/components/delivery/AdminDeliveryOrder'
 import OrderFulfillment from './OrderFulfillment'
+import OrderConfirmationStatus from './OrderConfirmationStatus'
 import {authHeaders} from '@/lib/authHeaders'
 import {
   Tile,
@@ -454,6 +455,7 @@ Country: ${address?.country || ''}`
 
                   </div>
                   {order.payment_status === "PAID" && order.payment_method === "stripe" && <OrderFulfillment orderId={order.id} />}
+                  {order.payment_status === "PAID" && order.payment_method === "stripe" && <OrderConfirmationStatus orderId={order.id} />}
                 </Tile>
               )
             })}

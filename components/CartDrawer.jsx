@@ -5,6 +5,7 @@ import { shippingCheckoutFetch, useShipping } from '@/components/shipping/Shippi
 import { useMarket } from '@/components/market/MarketProvider'
 import CartShippingNotice from '@/components/CartShippingNotice'
 import { resolveShippingCountries, shippingErrorText } from '@/lib/shippingCountries'
+import { guestOnlyAllowed } from '@/lib/guestPrintCart'
 import { authHeaders } from '@/lib/authHeaders'
 import PaymentDelivery from '@/components/delivery/PaymentDelivery'
 import WelcomePromoBadge from '@/components/promo/WelcomePromoBadge'
@@ -53,9 +54,9 @@ export default function CartDrawer({ isOpen, onClose }) {
       const { data: { session } } = await supabase.auth.getSession()
       const userId = session?.user?.id || null
 
-      const allPrints = cart.length > 0 && cart.every(i => i.type === 'PRINT' && i.variantId)
+      const allPrints = guestOnlyAllowed(cart,false)
       const printOnly = allPrints && cart.every(i => i.edition_type === 'OPEN')
-      if (!userId && !printOnly) {
+      if (!userId && !allPrints && !hasFineArt) {
         router.push('/login?redirect=' + encodeURIComponent('/cart'))
         return
       }
@@ -65,14 +66,19 @@ export default function CartDrawer({ isOpen, onClose }) {
         headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({
           cartItems: cart,
-          userId: userId,
+          ...(hasFineArt ? { destination: country } : {}),
+          locale: locale.startsWith('en') ? 'en' : 'es',
           currency: chargeCurrency
         }),
       })
 
       const data = await res.json()
+      if (res.status === 401 && data.error === 'sign_in_required') {
+        router.push('/login?redirect=' + encodeURIComponent('/cart'))
+        return
+      }
       if (data.url) {
-        if (printOnly && data.session_id && data.guest_access_token) {
+        if (data.session_id && data.guest_access_token) {
           try { sessionStorage.setItem('jbu_open_print_access:' + data.session_id, data.guest_access_token) } catch {}
         }
         window.location.href = data.url

@@ -124,6 +124,7 @@ export async function POST(request) {
     // Never reveal this token from a session_id-only public status lookup.
     return Response.json({ url: session.url, session_id: session.id, guest_access_token: guestToken }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
+    if (error?.message === 'not_open_edition') return Response.json({error:'sign_in_required'},{status:401})
     console.error('[open-prints] checkout creation failed', { reason: error?.message })
     return Response.json({ countries:error.countries, error: shippingErrorStatus(error) ? error.message : 'open_print_checkout_failed' }, { status: shippingErrorStatus(error) || 500 })
   }
