@@ -20,12 +20,11 @@ Aplica `20270118_catalog_gelato_drafts.sql` después de `20270117_open_print_aft
 | Variable | Uso |
 | --- | --- |
 | `GELATO_API_KEY` | Credencial del proveedor para cotizaciones y operación real. |
-| `ENABLE_GELATO_DRAFTS=true` | Habilita crear o actualizar borradores. Puede quedar apagada para preparación local. |
-| `GELATO_TEST_DRAFT_API_KEY` | Credencial de una cuenta aislada para borradores de pedidos pagados mediante Stripe Test. Opcional. Si falta, la prueba puede llegar hasta cotizar y guardar la preparación local. El borrador remoto contiene la dirección y referencia de prueba. |
+| `ENABLE_GELATO_DRAFTS=true` | Habilita crear, consultar y actualizar borradores en Preview y Production. Puede quedar apagada para preparación local. |
 | `ENABLE_PRODUCT_PROVIDER_SUBMISSION=true` | Autoriza el botón de producción exclusivamente cuando Vercel identifica el deployment como producción y la sesión Stripe empieza con `cs_live_`. Mantener apagada hasta verificar el flujo. |
 | `PRODIGI_API_KEY` | Credencial para cotización, envío autorizado y reconciliación de Prodigi v5. |
 | `GELATO_TRACKING_WEBHOOK_SECRET` | Secreto del endpoint de tracking existente. Registrar `order_status_updated` en `/api/webhooks/gelato?key=<secreto>`. |
 
-En Preview, usa Stripe Test, dirección sintética y producción desactivada. Con la credencial aislada puedes confirmar que aparece un borrador. El servidor bloquea autorizar la fabricación para pedidos de prueba incluso si se activa la opción de envío. Las URLs de maestro son privadas y firmadas por 24 h. Al actualizar o convertir el borrador, JBU emite un enlace nuevo.
+En Preview, usa Stripe Test, dirección sintética y producción desactivada. Configura GELATO_API_KEY en Preview para confirmar que aparece un borrador en tu cuenta Gelato habitual. El servidor bloquea autorizar la fabricación para pedidos de prueba incluso si se activa la opción de envío. Las URLs de maestro son privadas y firmadas por 24 h. Al actualizar o convertir el borrador, JBU emite un enlace nuevo.
 
 Pruebas locales: contratos Gelato v4 con red simulada, preparación idempotente de líneas pagadas, reserva única de creación, validación de cotización caducada y destino modificado, seguimiento de paquetes y presentación comercial. La verificación contra cuentas de proveedores se realiza desde un entorno con credenciales configuradas.
