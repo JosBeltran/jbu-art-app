@@ -11,6 +11,8 @@ import { supabase } from '@/lib/supabaseClient'
 import { numberPhysicalEdition } from '@/lib/physicalEdition'
 import { authHeaders } from '@/lib/authHeaders'
 import ArtworkImage from '@/components/ArtworkImage'
+import TrackingView,{TrackingDetails} from '@/app/track-order/TrackingView'
+import {certificateEligible,openPrintOrder} from '@/lib/orderPresentation'
 import { useCart } from '@/context/CartContext' // 👈 Ajusta si la ruta de tu CartContext difiere
 import { useI18n } from '@/components/I18nProvider'
 import styles from './Success.module.css'
@@ -116,17 +118,18 @@ function SuccessContent() {
     return () => { cancelled = true }
   }, [sessionId])
 
+  const openOnly=openPrintOrder(items) || (lookup!=='found' && catalogCart)
   const orderNumber = order?.id ? order.id.slice(0, 8).toUpperCase() : null
 
   return (
     <article className={styles.wrap}>
-      <p className={styles.eyebrow}>JBU · {t('Adquisición', 'Acquisition')}</p>
+      <p className={styles.eyebrow}>JBU · {openOnly ? t('Pedido','Order') : t('Adquisición','Acquisition')}</p>
       <p className={styles.status}><CheckmarkOutline size={16} aria-hidden="true" /> {(physicalEdition || catalogCart) && lookup !== 'found' ? t('Confirmando pago', 'Confirming payment') : t('Pago confirmado', 'Payment confirmed')}</p>
-      <h1 className={styles.title}>{t('Gracias por tu adquisición.', 'Thank you for your acquisition.')}</h1>
+      <h1 className={styles.title}>{(openOnly ? t('Gracias por tu compra.', 'Thank you for your purchase.') : t('Gracias por tu adquisición.', 'Thank you for your acquisition.'))}</h1>
       {orderNumber && <p className={styles.orderNo}>{t('Orden', 'Order')} #{orderNumber}</p>}
 
       <p className={styles.lead}>
-        {t(
+        {openOnly ? t('Consulta aquí el estado de tu compra.','Check your purchase status here.') : t(
           (physicalEdition || catalogCart) && lookup !== 'found' ? 'El pedido aparecerá cuando se confirme el pago.' : 'Tu adquisición ha sido confirmada. Puedes seguir el estado del pedido y la entrega desde tu espacio de coleccionista.',
           (physicalEdition || catalogCart) && lookup !== 'found' ? 'Your order will appear once payment is confirmed.' : 'Your acquisition has been confirmed. You can follow the order and delivery status from your collector space.'
         )}
@@ -164,17 +167,17 @@ function SuccessContent() {
 
       {lookup === 'pending' && sessionId && (
         <p className={styles.note}>
-          {t('Estamos terminando de registrar tu pedido. Aparecerá en tu colección en unos momentos.', 'We are finishing recording your order. It will appear in your collection shortly.')}
+          {t('Estamos terminando de registrar tu pedido. Vuelve a consultar en unos momentos.', 'We are finishing recording your order. Check back shortly.')}
           <span className={styles.ref}>{t('Referencia', 'Reference')}: {sessionId}</span>
         </p>
       )}
 
-      <p className={styles.note}>
+      {items.some(certificateEligible) && <p className={styles.note}>
         {t(
           'Tu Certificado Digital de Autenticidad estará disponible desde tu espacio de coleccionista una vez emitido.',
           'Your Certificate of Authenticity will be available from your collector space once issued.'
         )}
-      </p>
+      </p>}
 
       <div className={styles.actions}>
         {order?.id && (
@@ -182,8 +185,8 @@ function SuccessContent() {
             {t('Ver pedido', 'View order')}
           </Button>
         )}
-        <Button as={Link} href="/collection" kind={order?.id ? 'tertiary' : 'primary'} className={styles.cta}>
-          {t('Ir a mi colección', 'Go to my collection')}
+        <Button as={Link} href={openOnly?'/track-order':'/collection'} kind={order?.id ? 'tertiary' : 'primary'} className={styles.cta}>
+          {openOnly?t('Rastrear pedido','Track order'):t('Ir a mi colección', 'Go to my collection')}
         </Button>
         <Link href="/catalog" className={styles.explore}>{t('Seguir explorando', 'Continue exploring')}</Link>
       </div>
@@ -258,13 +261,14 @@ function GuestPrintSuccess() {
   return <article className={styles.wrap}>
     <p className={styles.eyebrow}>JBU · OPEN EDITION PRINT</p>
     {paid ? <>
-      <p className={styles.status}><CheckmarkOutline size={16} aria-hidden="true" /> {(physicalEdition || catalogCart) && lookup !== 'found' ? t('Confirmando pago', 'Confirming payment') : t('Pago confirmado', 'Payment confirmed')}</p>
+      <p className={styles.status}><CheckmarkOutline size={16} aria-hidden="true" /> {t('Pago confirmado', 'Payment confirmed')}</p>
       <h1 className={styles.title}>{t('Gracias por tu compra.', 'Thank you for your purchase.')}</h1>
       <p className={styles.lead}>{t(
         'El pago y el registro de tu pedido están confirmados.',
         'Your payment and order registration are confirmed.'
       )}</p>
-      {result.order_reference && (
+      {result.order && <TrackingDetails order={result.order} />}
+      {result.order_reference && !result.order && (
         <p className={styles.note}><strong>{t('Referencia del pedido', 'Order reference')}: {result.order_reference}</strong></p>
       )}
       <p className={styles.note}>{result.confirmation_email_status === 'sent'
@@ -308,6 +312,7 @@ function CuratedGuestReturn() {
 
 function SuccessRouter() {
   const params = useSearchParams()
+  if(params.get('open_order')==='1')return <TrackingView confirmation />
   if(params.get('curated_guest')==='1')return <CuratedGuestReturn />
   return params.get('guest_print') === '1' ? <GuestPrintSuccess /> : <SuccessContent />
 }

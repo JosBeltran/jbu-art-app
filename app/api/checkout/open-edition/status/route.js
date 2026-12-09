@@ -34,7 +34,7 @@ export async function GET(request) {
       const digest = createHash('sha256').update(token).digest()
       const stored = Buffer.from(data.token_hash, 'hex')
       if (stored.length === digest.length && timingSafeEqual(stored, digest))
-        return Response.json({ ...receipt, order_url: '/guest-orders/' + token }, { headers: noStore })
+        return Response.json({ ...receipt, order_url: '/track-order#access=' + token }, { headers: noStore })
     }
     return Response.json(receipt, { headers: noStore })
   } catch (error) {

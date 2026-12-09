@@ -1,3 +1,4 @@
+import {notifyPrintOrder} from '@/lib/emails/orderPrintNotifications.server'
 import { serviceClient } from '@/lib/offersAuth'
 import {
   deliveryAdmin,
@@ -101,6 +102,11 @@ export async function PATCH(request, { params }) {
           ? 'print_preparation_pending'
           : 'order_save_failed'
       )
+    if (['SHIPPED','DELIVERED'].includes(result.data.status)) {
+      const event=result.data.status.toLowerCase()
+      await notifyPrintOrder(db,id,{event,testMode:result.data.stripe_session_id?.startsWith('cs_test_')})
+        .catch(error=>console.error('[print order notification]',error?.code || error?.name))
+    }
     return Response.json({ order: result.data })
   } catch (error) {
     return deliveryResponseError(error)

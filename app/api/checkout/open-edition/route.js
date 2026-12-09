@@ -104,6 +104,7 @@ export async function POST(request) {
       metadata: {
         ...shipping.metadata,
         guest_open_prints: 'v1',
+        jbu_language:body.locale==='en'?'en':'es',
         guest_checkout_id: checkout.id,
         guest_order_token: guestToken,
         ...chargeMetadata(charge),

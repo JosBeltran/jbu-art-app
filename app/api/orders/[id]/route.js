@@ -1,3 +1,5 @@
+import {readOrderTracking} from '@/lib/orderTracking.server'
+import {orderItemKind} from '@/lib/orderPresentation'
 import { NextResponse } from 'next/server'
 import {deliveryAdmin} from '@/lib/localDelivery.server'
 import { serviceClient, getRequestUser } from '@/lib/offersAuth'
@@ -35,8 +37,15 @@ export async function GET(request, { params }) {
         .in('id', unitIds).eq('status', 'SOLD')
       units = new Map((data || []).map(unit => [unit.id, unit]))
     }
-    const {notes,calendar_error,calendar_lease,calendar_lease_until,...buyerOrder}=order
-    return NextResponse.json({ order:admin?order:buyerOrder, items: (items || []).map(item => units.has(item.physical_edition_unit_id)
+    const {notes,calendar_error,calendar_lease,calendar_lease_until,stripe_customer_id,...buyerOrder}=order
+    const tracking=(items || []).some(item=>orderItemKind(item)==='OPEN_EDITION')
+      ? (await readOrderTracking(db,id).catch(()=>null))?.view : null
+    const presented=(items || []).map(item=>{
+      if (admin || !item.catalog_configuration_snapshot)return item
+      const {supplierConfiguration,priceBookId,priceEntryId,...configuration}=item.catalog_configuration_snapshot
+      return {...item,catalog_configuration_snapshot:configuration}
+    })
+    return NextResponse.json({ order:admin?order:buyerOrder, tracking,items: presented.map(item => units.has(item.physical_edition_unit_id)
       ? { ...item, physical_edition_unit: units.get(item.physical_edition_unit_id) } : item) }, { headers: noStore })
   } catch (error) {
     console.error('Error al consultar la orden:', error)
