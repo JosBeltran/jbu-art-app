@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 import Link from 'next/link'
 import AdminDeliveryOrder from '@/components/delivery/AdminDeliveryOrder'
+import OrderFulfillment from './OrderFulfillment'
 import {authHeaders} from '@/lib/authHeaders'
 import {
   Tile,
@@ -452,6 +453,7 @@ Country: ${address?.country || ''}`
                     </div>}
 
                   </div>
+                  {order.payment_status === "PAID" && order.payment_method === "stripe" && <OrderFulfillment orderId={order.id} />}
                 </Tile>
               )
             })}
