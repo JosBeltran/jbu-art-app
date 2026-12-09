@@ -51,6 +51,7 @@ test('large uploads use bounded TUS chunks and reach 100 only after the last ack
       assert.equal(new URL(url).hostname, 'project.storage.supabase.co')
       assert.equal(options.headers['x-signature'], 'scoped-token')
       if (options.method === 'POST') {
+        assert.equal(new URL(url).pathname, '/storage/v1/upload/resumable/sign')
         assert.equal(options.headers['Upload-Length'], String(source.size))
         return response(201, { Location: url + '/transfer' })
       }
