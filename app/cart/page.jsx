@@ -5,6 +5,8 @@ import { shippingCheckoutFetch, useShipping } from '@/components/shipping/Shippi
 import { useMarket } from '@/components/market/MarketProvider'
 import CartShippingNotice from '@/components/CartShippingNotice'
 import { resolveShippingCountries, shippingErrorText } from '@/lib/shippingCountries'
+import { useRouter } from 'next/navigation'
+import { guestOnlyAllowed } from '@/lib/guestPrintCart'
 import { authHeaders } from '@/lib/authHeaders'
 import PaymentDelivery from '@/components/delivery/PaymentDelivery'
 import WelcomePromoBadge from '@/components/promo/WelcomePromoBadge'
@@ -39,7 +41,8 @@ export default function CartDrawer() {
   const openEditionOnly = checkoutItems.length > 0 && checkoutItems.every(
     item => item.type === 'PRINT' && item.variantId && item.edition_type === 'OPEN'
   )
-  const canPayAsGuest = catalogOnly || openEditionOnly
+  const canPayAsGuest = catalogOnly || guestOnlyAllowed(checkoutItems, false)
+  const router = useRouter()
   const shipping = resolveShippingCountries(checkoutItems, globalCountries)
   const catalogCompatible = !hasFineArt || checkoutItems.every(item => item.currency === chargeCurrency && item.destination === country)
   const cartTotal = hasFineArt
@@ -68,10 +71,10 @@ export default function CartDrawer() {
   }, [])
 
   const handleCheckout = async () => {
-    if (!catalogCompatible) return
+    if (checkingAuth || !catalogCompatible) return
     if (!resolveShippingCountries(checkoutItems, globalCountries).compatible) return
     if (!user && !canPayAsGuest) {
-      window.location.href = '/login?redirect=' + encodeURIComponent('/cart')
+      router.push('/login?redirect=' + encodeURIComponent('/cart'))
       return
     }
 
@@ -86,8 +89,12 @@ export default function CartDrawer() {
       })
 
       const data = await res.json()
+      if (res.status === 401 && data.error === 'sign_in_required') {
+        router.push('/login?redirect=' + encodeURIComponent('/cart'))
+        return
+      }
       if (data.url) {
-        if (openEditionOnly && data.session_id && data.guest_access_token) {
+        if (data.session_id && data.guest_access_token) {
           try { sessionStorage.setItem('jbu_open_print_access:' + data.session_id, data.guest_access_token) } catch {}
         }
         window.location.href = data.url

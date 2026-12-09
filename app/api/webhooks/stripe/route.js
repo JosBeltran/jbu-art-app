@@ -47,6 +47,10 @@ export async function POST(request) {
     return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 })
   }
 
+  const keyMode = /^(?:sk|rk)_(test|live)_/.exec(process.env.STRIPE_SECRET_KEY || '')?.[1]
+  if (keyMode && event.livemode !== (keyMode === 'live'))
+    return NextResponse.json({error:'stripe_mode_mismatch'},{status:400})
+
   let productSession = event.data.object
   if (['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type) && productSession.mode === 'payment' && productSession.payment_status === 'paid') {
     try { productSession = await validateSessionShipping(supabase, stripe, productSession) }
