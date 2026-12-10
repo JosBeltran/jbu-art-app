@@ -62,6 +62,7 @@ export default function ShippingProvider({ children }) {
       if (request) return
       const controller = new AbortController()
       request = controller
+      setConfig(previous => previous.error ? { ...previous, loaded: false, error: null } : previous)
       const deadline = setTimeout(() => controller.abort(), 8000)
       fetch('/api/shipping', { cache: 'no-store', signal: controller.signal })
         .then(async response => {

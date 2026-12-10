@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { authHeaders } from '@/lib/authHeaders'
 import { supabase } from '@/lib/supabaseClient'
 import {
   Button,
@@ -19,6 +20,10 @@ import { FEED_URL, feedExclusionReason, FEED_ARTWORK_FIELDS } from '@/lib/google
 import styles from '../artworks/[id]/edit/EditArtwork.module.css'
 
 const REASON_LABELS = {
+  PRINT_NO_PUBLIC_PAGE: ['Sin ficha pública', 'No public print page'],
+  PRINT_MX_UNAVAILABLE: ['No disponible para México', 'Unavailable in Mexico'],
+  PRINT_NO_MXN_PRICE: ['Sin precio vigente en MXN', 'No current MXN price'],
+  PRINT_MISSING_IMAGE: ['Sin imagen pública', 'No public image'],
   DRAFT: ['Borrador', 'Draft'],
   HIDDEN: ['Oculta', 'Hidden'],
   INACTIVE_SERIES: ['Serie inactiva', 'Inactive series'],
@@ -41,6 +46,23 @@ export default function AdminMerchantPage() {
   const [eligible, setEligible] = useState([])
   const [excluded, setExcluded] = useState([])
   const [copied, setCopied] = useState(false)
+  const [prints, setPrints] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      try {
+        const response = await fetch('/api/admin/merchant/prints', { headers: await authHeaders() })
+        if (!response.ok) throw new Error('merchant_print_diagnostic_failed')
+        const data = await response.json()
+        if (!cancelled) setPrints(data)
+      } catch {
+        if (!cancelled) setPrints({ failed: true })
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -101,8 +123,8 @@ export default function AdminMerchantPage() {
               <h2 className={styles.sectionTitle}>{t('URL del feed', 'Feed URL')}</h2>
               <p className={styles.sectionHelp}>
                 {t(
-                  'Se genera dinámicamente desde las obras publicadas. Google lo lee solo; aquí no se edita nada.',
-                  'Generated dynamically from published artworks. Google reads it; nothing is edited here.'
+                  'Se genera dinámicamente desde obras publicadas y variantes de prints comprables en México. Google lo lee solo; aquí no se edita nada.',
+                  'Generated dynamically from published artworks and print variants available for purchase in Mexico. Google reads it; nothing is edited here.'
                 )}
               </p>
             </div>
@@ -121,7 +143,7 @@ export default function AdminMerchantPage() {
         <section className={styles.section}>
           <div className={styles.sectionHead}>
             <div>
-              <h2 className={styles.sectionTitle}>{t('Elegibilidad', 'Eligibility')}</h2>
+              <h2 className={styles.sectionTitle}>{t('Elegibilidad de originales', 'Original artwork eligibility')}</h2>
               <p className={styles.sectionHelp}>
                 {t(
                   'Diagnóstico en vivo con las mismas reglas del feed y del catálogo público.',
@@ -165,6 +187,44 @@ export default function AdminMerchantPage() {
                         </StructuredListRow>
                       )
                     })}
+                  </StructuredListBody>
+                </StructuredListWrapper>
+              )}
+            </>
+          )}
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>{t('Elegibilidad de prints en México', 'Print eligibility in Mexico')}</h2>
+          <p className={styles.sectionHelp}>{t('Se evalúan las variantes candidatas del catálogo público.', 'Checks candidate variants from the public catalog.')}</p>
+          {!prints && <InlineLoading description={t('Calculando…', 'Calculating…')} />}
+          {(prints?.failed || prints?.incomplete) && (
+            <InlineNotification kind={prints.failed ? 'error' : 'warning'} lowContrast
+              title={t('No se pudo verificar todo el catálogo de prints', 'Could not verify the entire print catalog')} />
+          )}
+          {prints && !prints.failed && (
+            <>
+              <p>
+                <Tag type="green">{t(`Variantes elegibles: ${prints.eligible}`, `Eligible variants: ${prints.eligible}`)}</Tag>{' '}
+                <Tag type="red">{t(`Variantes excluidas: ${prints.excluded.length}`, `Excluded variants: ${prints.excluded.length}`)}</Tag>
+              </p>
+              {prints.excluded.length > 0 && (
+                <StructuredListWrapper>
+                  <StructuredListHead>
+                    <StructuredListRow head>
+                      <StructuredListCell head>{t('Variante', 'Variant')}</StructuredListCell>
+                      <StructuredListCell head>{t('Obra', 'Artwork')}</StructuredListCell>
+                      <StructuredListCell head>{t('Motivo', 'Reason')}</StructuredListCell>
+                    </StructuredListRow>
+                  </StructuredListHead>
+                  <StructuredListBody>
+                    {prints.excluded.map(({ id, sku, title, reason }) => (
+                      <StructuredListRow key={id}>
+                        <StructuredListCell>{id}</StructuredListCell>
+                        <StructuredListCell>{[title, sku].filter(Boolean).join(' · ') || '—'}</StructuredListCell>
+                        <StructuredListCell>{t(...(REASON_LABELS[reason] || [reason, reason]))}</StructuredListCell>
+                      </StructuredListRow>
+                    ))}
                   </StructuredListBody>
                 </StructuredListWrapper>
               )}
