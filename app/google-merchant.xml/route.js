@@ -7,7 +7,7 @@ export const revalidate = 3600
 /**
  * Feed público de productos para Google Merchant Center.
  * RSS 2.0 + namespace Google Merchant, generado dinámicamente desde las
- * obras existentes. Sin autenticación, sin HTML, sin secretos.
+ * obras y variantes públicas disponibles en México. Sin autenticación, sin HTML, sin secretos.
  */
 export async function GET() {
   let feed

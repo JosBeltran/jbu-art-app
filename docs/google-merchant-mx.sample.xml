@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <!-- Muestra local generada con datos de prueba -->
+  <channel>
+    <title>JBU — Josué Beltrán Uresti</title>
+    <link>https://www.josuebeltranuresti.com</link>
+    <description>Original contemporary artworks and fine art prints by Josué Beltrán Uresti</description>
+    <item>
+      <g:id>OG-DEMO-001</g:id>
+      <g:title>Geología Urbana (muestra)</g:title>
+      <g:description>Geología Urbana (muestra)</g:description>
+      <g:link>https://www.josuebeltranuresti.com/artwork/OG-DEMO-001</g:link>
+      <g:image_link>https://www.josuebeltranuresti.com/assets-optimized/artwork-monumental-2.webp</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>14900.00 MXN</g:price>
+      <g:condition>new</g:condition>
+      <g:brand>JBU</g:brand>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:product_type>Art &gt; Original Art &gt; Painting</g:product_type>
+      <g:custom_label_1>Original Artwork</g:custom_label_1>
+    </item>
+    <item>
+      <g:id>print-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee1</g:id>
+      <g:item_group_id>print-11111111-2222-3333-4444-555555555555</g:item_group_id>
+      <g:size>A3</g:size>
+      <g:material>Mate Mejorado 200 G/m²</g:material>
+      <g:title>Geología Urbana (muestra) · A3 · Mate Mejorado 200 G/m² · Sin Marco</g:title>
+      <g:description>Impresión artística de Geología Urbana (muestra). A3 Mate Mejorado 200 G/m² Sin Marco</g:description>
+      <g:link>https://www.josuebeltranuresti.com/prints/OG-DEMO-001?variant=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee1&amp;country=MX&amp;lang=es</g:link>
+      <g:image_link>https://www.josuebeltranuresti.com/assets-optimized/IMG_6137.webp</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>1200.00 MXN</g:price>
+      <g:condition>new</g:condition>
+      <g:brand>JBU</g:brand>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:product_type>Art &gt; Fine Art Prints</g:product_type>
+      <g:custom_label_1>Fine Art Print</g:custom_label_1>
+    </item>
+    <item>
+      <g:id>print-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee2</g:id>
+      <g:item_group_id>print-11111111-2222-3333-4444-555555555555</g:item_group_id>
+      <g:size>A2</g:size>
+      <g:material>Mate Mejorado 200 G/m²</g:material>
+      <g:title>Geología Urbana (muestra) · A2 · Mate Mejorado 200 G/m² · Sin Marco</g:title>
+      <g:description>Impresión artística de Geología Urbana (muestra). A2 Mate Mejorado 200 G/m² Sin Marco</g:description>
+      <g:link>https://www.josuebeltranuresti.com/prints/OG-DEMO-001?variant=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee2&amp;country=MX&amp;lang=es</g:link>
+      <g:image_link>https://www.josuebeltranuresti.com/assets-optimized/IMG_6202.webp</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>1850.00 MXN</g:price>
+      <g:condition>new</g:condition>
+      <g:brand>JBU</g:brand>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:product_type>Art &gt; Fine Art Prints</g:product_type>
+      <g:custom_label_1>Fine Art Print</g:custom_label_1>
+    </item>
+  </channel>
+</rss>
