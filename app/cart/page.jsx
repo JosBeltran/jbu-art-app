@@ -1,10 +1,10 @@
 'use client'
 import { catalogMoney, fineArtLineType } from '@/lib/productCatalog/commerce'
-import { shippingCheckoutFetch, useShipping } from '@/components/shipping/ShippingProvider'
+import { shippingCheckoutFetch } from '@/components/shipping/ShippingProvider'
 
 import { useMarket } from '@/components/market/MarketProvider'
-import CartShippingNotice from '@/components/CartShippingNotice'
-import { resolveShippingCountries, shippingErrorText } from '@/lib/shippingCountries'
+import CartShippingNotice, { useCartShippingAvailability } from '@/components/CartShippingNotice'
+import { shippingErrorText } from '@/lib/shippingCountries'
 import { useRouter } from 'next/navigation'
 import { guestOnlyAllowed } from '@/lib/guestPrintCart'
 import { authHeaders } from '@/lib/authHeaders'
@@ -20,7 +20,6 @@ import { useCurrency, ExchangeNote } from '@/components/CurrencyProvider'
 import styles from './Cart.module.css'
 
 export default function CartDrawer() {
-  const { globalCountries } = useShipping()
   const { t, locale } = useI18n()
   const { price: displayPrice, total: displayTotal, chargeCurrency } = useCurrency()
   const { cart, removeFromCart, clearCart, setFineArtQuantity } = useCart()
@@ -43,12 +42,12 @@ export default function CartDrawer() {
   )
   const canPayAsGuest = catalogOnly || guestOnlyAllowed(checkoutItems, false)
   const router = useRouter()
-  const shipping = resolveShippingCountries(checkoutItems, globalCountries)
+  const availability = useCartShippingAvailability(checkoutItems)
+  const shippingReady = availability.status === 'available'
   const catalogCompatible = !hasFineArt || checkoutItems.every(item => item.currency === chargeCurrency && item.destination === country)
   const cartTotal = hasFineArt
     ? catalogCompatible ? { text:catalogMoney(checkoutItems.reduce((total,item)=>total+item.amountMinor*item.quantity,0),chargeCurrency,locale) } : { text:'—' }
     : displayTotal(checkoutItems)
-  const marketCompatible = !country || !shipping.requiresShipping || shipping.countries.includes(country)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [checkingAuth, setCheckingAuth] = useState(true)
@@ -72,7 +71,7 @@ export default function CartDrawer() {
 
   const handleCheckout = async () => {
     if (checkingAuth || !catalogCompatible) return
-    if (!resolveShippingCountries(checkoutItems, globalCountries).compatible) return
+    if (!shippingReady) return
     if (!user && !canPayAsGuest) {
       router.push('/login?redirect=' + encodeURIComponent('/cart'))
       return
@@ -128,7 +127,7 @@ export default function CartDrawer() {
 
   return (
     <div className={styles.page}>
-      <CartShippingNotice items={checkoutItems} />
+      <CartShippingNotice availability={availability} />
       {error && <InlineNotification kind="error" title={t('No se pudo procesar el pago', 'Could not process payment')} subtitle={error} onCloseButtonClick={() => setError('')} />}
       <div className={styles.header}>
         <h2 className={styles.heading}>
@@ -190,7 +189,7 @@ export default function CartDrawer() {
           {groups.open.length > 0 && <SelectItem value="open" text={t('Prints de edición abierta','Open edition prints')} />}
           {groups.legacy.length > 0 && <SelectItem value="legacy" text={t('Otros artículos del carrito','Other cart items')} />}
         </Select>}
-        {!catalogCompatible && <p role="alert" className={styles.compatibility}>{t('Paga las presentaciones de Product Studio por separado, con el destino y la moneda que seleccionaste.','Check out Product Studio presentations separately in the original destination and currency.')}</p>}
+        {shippingReady && !catalogCompatible && <p role="alert" className={styles.compatibility}>{t('Paga las presentaciones de Product Studio por separado, con el destino y la moneda que seleccionaste.','Check out Product Studio presentations separately in the original destination and currency.')}</p>}
         {user && !hasFineArt && <WelcomePromoBadge />}
         <div className={styles.subtotal}>
           <span className={styles.subtotalLabel}>
@@ -206,7 +205,7 @@ export default function CartDrawer() {
           <Button
             kind="tertiary"
             className={styles.checkoutButton}
-            disabled={!shipping.compatible || !marketCompatible || !catalogCompatible}
+            disabled={!shippingReady || !catalogCompatible}
             renderIcon={Login}
             onClick={handleCheckout}
           >
@@ -214,8 +213,8 @@ export default function CartDrawer() {
           </Button>
         ) : (
           canPayAsGuest
-          ? <Button className={styles.checkoutButton} onClick={handleCheckout} disabled={loading || !shipping.compatible || !marketCompatible || !catalogCompatible}>{t('Pagar reproducciones', 'Checkout prints')}</Button>
-          : <PaymentDelivery items={checkoutItems} onOnline={handleCheckout} disabled={loading || !shipping.compatible || !marketCompatible || !catalogCompatible} onlineLabel={t('Proceder al pago','Proceed to payment')} />
+          ? <Button className={styles.checkoutButton} onClick={handleCheckout} disabled={loading || !shippingReady || !catalogCompatible}>{t('Pagar reproducciones', 'Checkout prints')}</Button>
+          : <PaymentDelivery items={checkoutItems} onOnline={handleCheckout} disabled={loading || !shippingReady || !catalogCompatible} onlineLabel={t('Proceder al pago','Proceed to payment')} />
         )}
       </div>
     </div>
