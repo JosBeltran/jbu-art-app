@@ -488,6 +488,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const availableTotal=ready.reduce((sum,item)=>sum+item.price.amountMinor,0)
   const partialKey=partial ? JSON.stringify([country,chargeCurrency,purchasable,expectedAmounts,selection.filter(item=>!item.offer).map(item=>item.id)]) : null
   const partialConfirmed=!partial || confirmedPartial===partialKey
+  const shoppingTotal=partial && partialConfirmed ? availableTotal : total
+  const marketName=new Intl.DisplayNames([locale],{type:'region'}).of(country)
   const requests=selection.filter(item=>item.pending).map(({pending})=>({
     variantId:pending.variantId,referenceVariantId:pending.referenceVariantId,
   }))
@@ -872,7 +874,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
     <ModalBody className={styles.body}>
       {!closeOpen && <div className={styles.marketBar}><details className={styles.marketDetails}>
-        <summary>{new Intl.DisplayNames([locale],{type:'region'}).of(country)} · {chargeCurrency}</summary>
+        <summary>{marketName} · {chargeCurrency}</summary>
         <div className={styles.saveMarketControls}>
           <Select id={control+'-market'} labelText={t('País de entrega','Delivery country')} value={country}
             onChange={event=>{setMarket(event.target.value);setConfirmedPartial(null);setCartStatus('')}}>
@@ -1020,10 +1022,17 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           </TabPanel>
           <TabPanel className={styles.viewPanel}>
             {selectionOpen && <div className={styles.ticketSection}>
-              {shoppingTemplate && <Button kind="ghost" size="sm" onClick={()=>setSelectionOpen(false)}>
-                {t('Volver al espacio','Back to the room')}
-              </Button>}
-              <CompositionSummary items={selection} pricing={priceLoading} priceError={priceError} />
+              {shoppingTemplate && <div className={styles.summaryActions}>
+                <Button kind="ghost" size="sm" renderIcon={ArrowLeft} onClick={()=>setSelectionOpen(false)}>
+                  {t('Volver al espacio','Back to the room')}
+                </Button>
+                <Button kind="ghost" size="sm" onClick={()=>{
+                  setSelectionOpen(false)
+                  setExpandedWall(false)
+                  setPanel(active ? 'piece' : 'prints')
+                }}>{t('Ajustar selección','Adjust selection')}</Button>
+              </div>}
+              <CompositionSummary items={selection} pricing={priceLoading} priceError={priceError} shopping={shoppingTemplate} />
               {partial && <Checkbox id={control+'-partial'} checked={partialConfirmed}
                 labelText={t('Comprar solo los prints disponibles','Buy only the available prints')+' · '+catalogMoney(availableTotal,chargeCurrency,locale)}
                 onChange={(_, {checked})=>setConfirmedPartial(checked ? partialKey : null)} />}
@@ -1175,17 +1184,26 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       </div>}
       </div>
     </ModalBody>
-    {!closeOpen && <ModalFooter className={styles.footer}>
-      <strong className={styles.footerPrice} aria-live="polite" aria-atomic="true">
+    {!closeOpen && <ModalFooter className={styles.footer} data-shopping={shoppingTemplate}>
+      <div className={styles.footerInfo} aria-live="polite" aria-atomic="true">
+        {shoppingTemplate && <span className={styles.footerCaption}>
+          {selectionOpen
+            ? (partial && partialConfirmed ? t('Total de piezas disponibles','Total for available prints') : t('Total','Total'))
+            : (wallItems.length===1 ? '1 print' : wallItems.length+' prints')+' · '+marketName}
+        </span>}
+        <strong className={styles.footerPrice}>
         {priceLoading ? <InlineLoading description={t('Actualizando precios…','Updating prices…')} />
           : priceError ? <Button kind="ghost" size="sm" onClick={()=>setPriceRetry(attempt=>attempt+1)}>
             {t('Reintentar precios','Retry prices')}</Button>
-          : total===null ? t('Selección no disponible completa','Full selection unavailable') : catalogMoney(total,chargeCurrency,locale)}
-      </strong>
+          : (shoppingTemplate ? shoppingTotal : total)===null
+            ? t('Selección no disponible completa','Full selection unavailable')
+            : catalogMoney(shoppingTemplate ? shoppingTotal : total,chargeCurrency,locale)}
+        </strong>
+      </div>
       {(shoppingTemplate || partial) && !selectionOpen ? <Button onClick={()=>setSelectionOpen(true)}>
         {t('Ver resumen','View summary')}
       </Button> : <Button disabled={priceLoading || priceError || !partialConfirmed || (!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
-        {purchasable.length || !requests.length ? (shoppingTemplate ? t('Continuar al pago','Continue to checkout') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
+        {purchasable.length || !requests.length ? (shoppingTemplate ? t('Comprar esta selección','Buy this selection') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
       </Button>}
     </ModalFooter>}
   </ComposedModal>

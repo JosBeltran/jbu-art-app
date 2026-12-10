@@ -411,3 +411,56 @@
 .marketDetails summary { cursor:pointer; color:var(--cds-link-primary); width:fit-content; }
 .marketDetails .saveMarketControls { position:absolute; z-index:4; inset-block-start:100%; inset-inline-start:0;
   inline-size:min(28rem,80vw); padding:.75rem; background:var(--cds-layer); box-shadow:0 2px 8px #0003; }
+
+.footerInfo { min-inline-size:0; }
+.footerCaption {
+  display:block;
+  color:var(--cds-text-secondary);
+  font-size:.75rem;
+  line-height:1.25;
+  margin-block-end:.2rem;
+}
+.summaryActions { display:flex; flex-wrap:wrap; justify-content:space-between; }
+.compositionSummary[data-shopping='true'] .ticket thead th:first-child {
+  inline-size:clamp(5rem,26%,10rem);
+}
+.ticketSpecs {
+  display:grid;
+  gap:.2rem;
+  margin-block:.35rem;
+  font-size:.75rem;
+  line-height:1.35;
+}
+.ticketSpecs div { display:flex; flex-wrap:wrap; column-gap:.35rem; }
+.ticketSpecs dt { color:var(--cds-text-secondary); }
+.ticketSpecs dd { margin:0; }
+
+@media (max-width:48rem) {
+  .footer.footer[data-shopping='true'] {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:.5rem;
+    padding:.5rem .75rem max(.5rem,env(safe-area-inset-bottom));
+  }
+  .footer[data-shopping='true'] .footerPrice {
+    font-size:.9rem;
+    line-height:1.25;
+    overflow-wrap:anywhere;
+  }
+  .footer[data-shopping='true'] > :global(.cds--btn) {
+    justify-content:center;
+    min-inline-size:0;
+    min-block-size:2.75rem;
+    padding:.375rem;
+    font-size:.875rem;
+    text-align:center;
+  }
+}
+@media (max-width:48rem) {
+  .footer[data-shopping='true'] .footerPrice :global(.cds--btn) {
+    min-inline-size:0;
+    min-block-size:2.75rem;
+    padding:.375rem 0;
+    font-size:inherit;
+  }
+}
