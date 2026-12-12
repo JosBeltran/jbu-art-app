@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
+    "worker:masters": "node scripts/print-master-worker.mjs",
     "lint": "eslint"
   },
   "dependencies": {

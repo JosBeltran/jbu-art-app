@@ -77,6 +77,6 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm install --no-package-lock --no-save --no-audit --no-fund
-      - run: node --test tests/printPresentations.test.mjs tests/artworkPrintSizes.test.mjs tests/artworkPrintDiscovery.database.test.mjs tests/artworkPrintMaster.test.mjs tests/printSourceUpload.test.mjs tests/nextFontResponses.test.mjs lib/deferredPrintMaster.test.js lib/printAssetRender.test.js lib/printAssetGeneration.test.js lib/printImages.test.js lib/printManager.test.js lib/printManager.database.test.js lib/guestPrintCart.test.js tests/catalogPrintDiscovery.test.mjs
+      - run: node --test tests/artworkPrintQueue.test.mjs lib/artworkPrintPrimaryMaster.test.js tests/printPresentations.test.mjs tests/artworkPrintSizes.test.mjs tests/artworkPrintDiscovery.database.test.mjs tests/artworkPrintMaster.test.mjs tests/printSourceUpload.test.mjs tests/nextFontResponses.test.mjs lib/deferredPrintMaster.test.js lib/printAssetRender.test.js lib/printAssetGeneration.test.js lib/printImages.test.js lib/printManager.test.js lib/printManager.database.test.js lib/guestPrintCart.test.js tests/catalogPrintDiscovery.test.mjs
       - run: npm run build
 

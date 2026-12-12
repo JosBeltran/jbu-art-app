@@ -8,14 +8,14 @@ import {supabase} from '@/lib/supabaseClient'
 import {PRINT_SOURCE_TYPES} from '@/lib/printAssetPresets'
 import {uploadPrintSource} from '@/lib/printSourceUpload'
 
-async function requestMaster(printId,body) {
-  const response=await fetch('/api/admin/prints/files'+(body ? '' : '?id='+encodeURIComponent(printId)),{
+async function requestMaster(printId,body,statusOnly=false) {
+  const response=await fetch('/api/admin/prints/files'+(body ? '' : '?id='+encodeURIComponent(printId)+(statusOnly?'&status=1':'')),{
     method:body ? 'POST' : 'GET',cache:'no-store',
     headers:{...await authHeaders(),...(body ? {'Content-Type':'application/json'} : {})},
     body:body ? JSON.stringify({...body,printId}) : undefined,
   })
   const data=await response.json()
-  if(!response.ok)throw new Error(data.error || 'storage_failed')
+  if(!response.ok)throw Object.assign(new Error(data.error || 'storage_failed'),{http:response.status})
   return data
 }
 
@@ -31,7 +31,41 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     requestMaster(printId).then(value=>{if(alive)setData(value)}).catch(err=>{if(alive)setError(err.message)})
     return ()=>{alive=false}
   },[printId])
+  const pending=['queued','running','checking'].includes(data?.job?.state)
+  const notify=useRef(onChange)
+  useEffect(()=>{notify.current=onChange},[onChange])
+  useEffect(()=>{
+    if(!pending)return
+    let alive=true,timer
+    async function poll() {
+      try {
+        const result=await requestMaster(printId,null,true)
+        if(!alive)return
+        setError('')
+        setData(previous=>({...previous,...result}))
+        if(result.hasMaster) {
+          setCheck(null);setConfirmed(false);setFile(null);setPreviewFile(null);staged.current={}
+          notify.current?.()
+          return
+        }
+        if(!['queued','running'].includes(result.job.state)) {
+          if(result.job.state==='idle')setError('master_unconfirmed')
+          return
+        }
+      } catch {
+        if(alive)setError('master_connection')
+      }
+      if(alive)timer=setTimeout(poll,5000)
+    }
+    timer=setTimeout(poll,5000)
+    return ()=>{alive=false;clearTimeout(timer)}
+  },[pending,printId])
   const messages={
+    master_unconfirmed:t('No se confirmó el guardado. Revisa la vista previa y vuelve a intentarlo.','Save unconfirmed. Check the preview and retry.'),
+    master_connection:t('No se pudo consultar el estado. Reconectando…','Unable to check status. Reconnecting…'),
+    master_interrupted:t('La preparación se interrumpió. Puedes volver a generar el maestro.','Preparation was interrupted. You can generate the master again.'),
+    master_failed:t('Falló la generación. Revisa la imagen y vuelve a intentarlo.','Generation failed. Check the image and retry.'),
+    storage_failed:t('No se pudo guardar el archivo. Revisa el almacenamiento.','Could not save the file. Check storage.'),
     invalid_print_size:t('Guarda un tamaño normalizado en este Artwork Print antes de cargar el maestro.','Save a normalized size on this Artwork Print before uploading the master.'),
     source_missing:t('La obra no tiene imagen principal. Agrega una o carga un maestro preparado.','This artwork has no primary image. Add one or upload a prepared master.'),
     source_unavailable:t('No se pudo leer la imagen principal. Revisa el archivo o carga un maestro preparado.','The primary image could not be read. Check the file or upload a prepared master.'),
@@ -90,15 +124,23 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     try {
       const result=await requestMaster(printId,{action:save ? 'generate' : 'inspect_primary',
         revisionId:data.revisionId,key:save ? check.key : undefined,confirm:save && confirmed})
-      if(save || result.production?.hasMaster) {
+      if(save && result.job && result.job.state!=='done') {
+        setData(previous=>({...previous,job:result.job}))
+        setConfirmed(false)
+      } else if(save || result.production?.hasMaster) {
         setCheck(null);setConfirmed(false);setFile(null);setPreviewFile(null);staged.current={}
         setData(await requestMaster(printId))
         onChange?.()
       } else {
         setConfirmed(false)
+        setData(previous=>({...previous,job:{state:'idle'}}))
         setCheck({...result,fromPrimary:true})
       }
-    } catch(err) {setError(err.message)}
+    } catch(err) {
+      if(save && (!err.http || err.http>=500 || ['master_busy','master_already_exists'].includes(err.message))) {
+        setData(previous=>({...previous,job:{state:'checking'}}))
+      } else setError(err.message)
+    }
     finally {setBusy(false);locked.current=false}
   }
   async function approve() {
@@ -126,7 +168,12 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     <p>{t('El maestro se asocia a este mismo registro. Su ID y las referencias del discovery se conservan.','The master is attached to this same record. Its ID and discovery references are preserved.')}</p>
     {error && <InlineNotification kind="error" lowContrast title={messages[error] || t('No se pudo completar la operación. Vuelve a intentar.','The operation could not be completed. Try again.')} onClose={()=>setError('')} />}
     {!data && !error && <InlineLoading />}
-    {data?.hasMaster ? <>
+    {pending ? <div role="status" aria-live="polite">
+      <InlineLoading description={data.job.state==='queued' ? t('Maestro en cola…','Master queued…')
+        : data.job.state==='checking' ? t('Verificando el guardado…','Checking save status…')
+        : t('Generando y guardando el maestro…','Generating and saving the master…')} />
+      <p>{t('Puedes continuar con otra obra. El estado se actualiza cada 5 segundos.','You can work on another artwork. Status updates every 5 seconds.')}</p>
+    </div> : data?.hasMaster ? <>
       <p>{data.masterApproved ? t('Maestro aprobado para producción.','Master approved for production.')
         : t('Maestro disponible. Pendiente de aprobación para producción.','Master available. Production approval is pending.')}</p>
       <Button kind="secondary" size="sm" onClick={download}>{t('Descargar maestro','Download master')}</Button>
@@ -141,6 +188,8 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
       </>}
 
     </> : data && <>
+      {!error && data.job?.state==='failed' && <InlineNotification kind="warning" lowContrast hideCloseButton
+        title={messages[data.job.error] || messages.master_failed} />}
       {!data.print.size_code && <p>{messages.invalid_print_size}</p>}
       <p>{t('Genera el maestro con la imagen principal de la obra y el tamaño, la orientación y el borde guardados. Revisa el resultado antes de guardarlo.','Generate the master from the artwork’s primary image and its saved size, orientation, and border. Review the result before saving.')}</p>
       <Button size="sm" disabled={busy || !data.print.size_code} onClick={()=>generate()}>

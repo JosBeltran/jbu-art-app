@@ -1,3 +1,5 @@
+import {after} from 'next/server'
+import {masterContext,readMasterState,runMasterJob} from '@/lib/printMasterJobs.server'
 import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
 import {requireCertificateAdmin,serviceClient,HttpError} from '@/lib/certificates/adminAuth.server'
 import {isPrintId} from '@/lib/printManager'
@@ -25,14 +27,7 @@ async function execute(request,action) {
 }
 async function context(db,id) {
   if(!isPrintId(id))throw new HttpError(400,'invalid_print')
-  const {data:print,error}=await db.from('artwork_prints')
-    .select('id,artwork_id,title,size,size_code,paper_type,image_url,orientation,border_unit,border_value,preview_is_prepared')
-    .eq('id',id).maybeSingle()
-  if(error)throw error
-  if(!print)throw new HttpError(404,'print_not_found')
-  const current=await db.from('print_asset_generations').select('*').eq('print_id',id).eq('is_current',true).maybeSingle()
-  if(current.error)throw current.error
-  return {print,current:current.data}
+  return masterContext(db,id)
 }
 export function GET(request) {
   return execute(request,async db=>{
@@ -44,8 +39,11 @@ export function GET(request) {
       if(error || !data?.signedUrl)throw new HttpError(503,'storage_failed')
       return {url:data.signedUrl}
     }
-    return {print,hasMaster:Boolean(current?.production_file_path),masterApproved:Boolean(current?.master_approved_at),hasPreview:Boolean(print.image_url),
-      revisionId:current?.revision_id || null,uploadPolicy:await printUploadPolicy(db)}
+    const job=await readMasterState(db,print.id,current)
+    const status={job,revisionId:current?.revision_id || null,hasMaster:Boolean(current?.production_file_path),
+      masterApproved:Boolean(current?.master_approved_at)}
+    if(new URL(request.url).searchParams.has('status')) return status
+    return {...status,print,hasPreview:Boolean(print.image_url),uploadPolicy:await printUploadPolicy(db)}
   })
 }
 export function POST(request) {
@@ -82,10 +80,24 @@ export function POST(request) {
     if((current?.revision_id || null)!==(input.revisionId || null))throw new HttpError(409,'layout_changed')
     const config={supabaseUrl:process.env.NEXT_PUBLIC_SUPABASE_URL,siteUrl:process.env.NEXT_PUBLIC_SITE_URL}
     if(fromPrimary) {
-      const result=await artworkPrintPrimaryMaster(db,print,current,admin,input,config)
-      if(input.action==='generate')invalidatePrintDetail()
-      return result
+      if(input.action==='inspect_primary') return artworkPrintPrimaryMaster(db,print,current,admin,input,config)
+      if(input.confirm!==true || typeof input.key!=='string' || !/^[a-f0-9]{64}$/.test(input.key))
+        throw new HttpError(409,'preview_changed')
+      const {data:state,error}=await db.rpc('enqueue_print_master',{
+        _print:print.id,_actor:admin,_revision:current?.revision_id || null,_key:input.key,
+      })
+      if(error) throw error
+      if(state==='queued' && process.env.PRINT_MASTER_EXTERNAL_WORKER!=='true') {
+        after(async()=>{
+          try {
+            if(await runMasterJob(db,config,print.id)) invalidatePrintDetail()
+          } catch(err) {console.error('[print-master] Queue unavailable',err.code || err.name)}
+        })
+      }
+      return {job:{state}}
     }
+    if(input.action==='save' && ['queued','running'].includes((await readMasterState(db,print.id,current)).state))
+      throw new HttpError(409,'master_busy')
     const plan=await loadPreparedFiles(db,print,current,admin,input,config)
     if(input.action==='inspect')return {key:plan.key,image:'data:image/webp;base64,'+plan.inspectPreview.toString('base64'),
       width:plan.masterMeta?.width || plan.previewMeta.width,height:plan.masterMeta?.height || plan.previewMeta.height,
