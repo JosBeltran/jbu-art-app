@@ -30,7 +30,6 @@
 @media (max-width:42rem) {
   .options { display:contents; }
   .choices:empty { display:none; }
-  .purchase[data-purchasable="true"] { margin-inline:calc(-1 * clamp(1.25rem,4vw,3rem)); padding-inline:clamp(1.25rem,4vw,3rem); }
 }
 .previewModes { display:flex; flex-wrap:wrap; gap:.25rem; margin-block-end:.65rem; }
 .previewModes button[aria-pressed=true] { box-shadow:inset 0 -2px var(--jbu-purple); }
@@ -39,9 +38,6 @@
 .fixedChoice { display:grid; gap:.35rem; }
 .fixedChoice span:first-child { color:var(--cds-text-secondary); }
 
-.breadcrumbs { grid-column: 1 / -1; min-width: 0; }
-.breadcrumbs :global(.cds--breadcrumb) { display: flex; flex-wrap: wrap; row-gap: .25rem; }
-.breadcrumbs :global(.cds--link) { overflow-wrap: anywhere; }
 
 .originalLink { justify-self:start; color:var(--cds-link-primary); text-underline-offset:.2em; }
 
@@ -51,8 +47,6 @@
   filter:drop-shadow(0 0 .45rem var(--jbu-print-glow-near))
     drop-shadow(0 0 1rem var(--jbu-print-glow-far));
 }
-.galleryActions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem 1rem; margin-top:.5rem; }
-.galleryActions span { color:var(--cds-text-secondary); font-size:.875rem; }
 
 /* Scope brand tokens to the commercial detail and its native preview dialog. */
 .shell {
@@ -112,4 +106,78 @@
   .previewViewport { padding-inline:.45rem; }
   .previewContent > button { width:2.25rem; height:2.5rem; }
   .previewFooter { padding-bottom:max(.65rem,env(safe-area-inset-bottom)); }
+}
+
+/* The stage stays in place while the purchase controls open over the wall. */
+.wallDetail {
+  position:relative;
+  isolation:isolate;
+  width:100%;
+  max-width:none;
+  min-height:max(28rem,calc(100dvh - 3rem - var(--jbu-announcement-height,0px)));
+  margin:0;
+  padding:1rem 1rem 6rem;
+  grid-template-columns:minmax(0,1fr);
+  place-items:center;
+  background:
+    radial-gradient(ellipse at 0% 106%,light-dark(
+      color-mix(in srgb,var(--jbu-accent) 30%,transparent),
+      color-mix(in srgb,var(--jbu-action) 45%,transparent)
+    ),transparent 58%),
+    var(--cds-background);
+}
+.wallDetail .gallery { width:min(100%,max(28rem,calc((100dvh - 10rem) * 1.25))); }
+.wallDetail .expand .productStage img { filter:none; }
+.wallDetail .expand:focus-visible,.wallToggle:focus-visible { outline:2px solid var(--cds-focus); outline-offset:2px; }
+.wallDock {
+  position:absolute;
+  z-index:2;
+  inset-inline-end:clamp(1rem,3vw,3rem);
+  inset-block-end:1rem;
+  width:min(24rem,calc(100% - 2rem));
+}
+.wallToggle {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  width:100%;
+  min-height:3.25rem;
+  padding:.7rem .85rem;
+  text-align:start;
+  color:var(--cds-text-primary);
+  border:1px solid var(--cds-border-subtle);
+  background:var(--cds-layer-01);
+  cursor:pointer;
+}
+.wallToggle:hover { background:var(--cds-layer-hover); }
+.wallToggleText { display:grid; gap:.2rem; min-width:0; overflow-wrap:anywhere; }
+.wallToggleText strong { font-size:.875rem; font-weight:500; font-variant-numeric:tabular-nums; }
+.wallToggleIcon { display:grid; place-items:center; flex:none; width:2rem; height:2rem; background:var(--jbu-action); color:var(--jbu-on-action); }
+.wallDetail .wallOptions {
+  position:absolute;
+  inset-inline:0;
+  inset-block-end:calc(100% + .4rem);
+  display:grid;
+  max-height:max(12rem,calc(100dvh - 9rem - var(--jbu-announcement-height,0px)));
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:.9rem;
+  background:var(--cds-layer-01);
+  border:1px solid var(--cds-border-subtle);
+  box-shadow:0 .5rem 1.5rem #0002;
+}
+.wallDetail .wallOptions[hidden] { display:none; }
+.wallOptions .purchase { display:grid; gap:.5rem; padding-block:.6rem 0; }
+.wallOptions .purchase :global(.cds--btn) { width:100%; max-width:none; }
+.previewPhoto { display:block; width:100%; max-height:100cqh; object-fit:contain; }
+.previewViewport[data-zoom='true'] .previewPhoto { max-height:none; }
+@media (max-width:47.99rem) {
+  .wallDetail {
+    min-height:max(22rem,calc(100dvh - 7rem - var(--jbu-announcement-height,0px) - env(safe-area-inset-bottom,0px)));
+    padding-inline:.8rem;
+  }
+  .wallDetail .gallery { width:100%; }
+  .wallDock { inset-inline:1rem; width:auto; }
+  .wallDetail .wallOptions { max-height:max(12rem,calc(100dvh - 13rem - var(--jbu-announcement-height,0px))); }
 }

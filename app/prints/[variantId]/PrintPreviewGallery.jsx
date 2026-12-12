@@ -2,11 +2,12 @@
 
 import {useEffect,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight,Close,Image as ImageIcon,ZoomIn,ZoomOut} from '@carbon/icons-react'
+import OptimizedImg from '@/components/media/OptimizedImg'
 import ArtworkImage from '@/components/ArtworkImage'
 import RoomScene from '@/components/prints/RoomScene'
 import styles from './CommercialPresentations.module.css'
 
-export default function PrintPreviewGallery({dialogRef,open,onClose,rooms,source,print,neutral,neutralUrl,title,t}) {
+export default function PrintPreviewGallery({dialogRef,open,onClose,rooms,source,print,neutral,neutralUrl,title,t,photos=[]}) {
   const [index,setIndex]=useState(0)
   const [zoom,setZoom]=useState(false)
   const [failed,setFailed]=useState(null)
@@ -15,7 +16,8 @@ export default function PrintPreviewGallery({dialogRef,open,onClose,rooms,source
     const dialog=dialogRef.current
     if (open && dialog && !dialog.open) dialog.showModal()
   },[dialogRef,open])
-  const entries=[{id:'product',name:t('Fondo neutro','Neutral background'),url:neutralUrl},...rooms]
+  const entries=[{id:'product',name:t('Fondo neutro','Neutral background'),url:neutralUrl},...rooms,
+    ...photos.map((photo,i)=>({id:'photo-'+i,name:t(`Foto ${i+1}`,`Photo ${i+1}`),url:photo.url,photo:true}))]
   const position=Math.min(index,entries.length-1)
   const entry=entries[position]
   function select(next) {
@@ -54,7 +56,8 @@ export default function PrintPreviewGallery({dialogRef,open,onClose,rooms,source
             if (Math.abs(delta)>45 && Math.abs(delta)>Math.abs(event.changedTouches[0].clientY-start[1])) select(position+(delta>0 ? -1 : 1))
           }}>
           <div className={styles.previewMedia} style={{'--preview-ratio':entry.width && entry.height ? entry.width/entry.height : 1.25}}>
-            {position>0 && failed!==entry.id
+            {entry.photo ? <OptimizedImg src={entry.url} alt={entry.name} sizes="85vw" className={styles.previewPhoto} />
+              : position>0 && failed!==entry.id
               ? <RoomScene key={entry.id} scene={entry} print={print} source={source} alt={title} onImageError={()=>setFailed(entry.id)} />
               : neutral}
           </div>
