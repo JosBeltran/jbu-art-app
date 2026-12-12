@@ -33,6 +33,12 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
   },[printId])
   const messages={
     invalid_print_size:t('Guarda un tamaño normalizado en este Artwork Print antes de cargar el maestro.','Save a normalized size on this Artwork Print before uploading the master.'),
+    source_missing:t('La obra no tiene imagen principal. Agrega una o carga un maestro preparado.','This artwork has no primary image. Add one or upload a prepared master.'),
+    source_unavailable:t('No se pudo leer la imagen principal. Revisa el archivo o carga un maestro preparado.','The primary image could not be read. Check the file or upload a prepared master.'),
+    unsupported_source_location:t('La imagen principal no está en una ubicación admitida.','The primary image is not in a supported location.'),
+    unsupported_source:t('La imagen principal no tiene un formato admitido.','The primary image is not in a supported format.'),
+    invalid_layout:t('Revisa el tamaño, la orientación y el borde guardados.','Check the saved size, orientation, and border.'),
+    invalid_print_border:t('El borde guardado no cabe en el tamaño del papel.','The saved border does not fit this paper size.'),
     source_too_large:t('El archivo supera el límite efectivo del proyecto o del bucket privado.','The file exceeds the effective project or private bucket limit.'),
     invalid_upload:t('Selecciona JPG, PNG, WebP o TIFF.','Choose JPG, PNG, WebP or TIFF.'),
     insufficient_resolution:t('El archivo no alcanza la resolución mínima para este tamaño.','The file does not meet the minimum resolution for this size.'),
@@ -77,6 +83,23 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
       if(['source_unavailable','upload_incomplete'].includes(err.message))staged.current={}
     } finally {setBusy(false);setProgress(null);locked.current=false}
   }
+  async function generate(save=false) {
+    if(locked.current || !data?.print.size_code || data.hasMaster || (save && (!confirmed || !check?.fromPrimary || check.errors?.length)))return
+    locked.current=true;setBusy(true);setError('')
+    try {
+      const result=await requestMaster(printId,{action:save ? 'generate' : 'inspect_primary',
+        revisionId:data.revisionId,key:save ? check.key : undefined,confirm:save && confirmed})
+      if(save || result.production?.hasMaster) {
+        setCheck(null);setConfirmed(false);setFile(null);setPreviewFile(null);staged.current={}
+        setData(await requestMaster(printId))
+        onChange?.()
+      } else {
+        setConfirmed(false)
+        setCheck({...result,fromPrimary:true})
+      }
+    } catch(err) {setError(err.message)}
+    finally {setBusy(false);locked.current=false}
+  }
   async function download() {
     try {
       const response=await fetch('/api/admin/prints/files?id='+encodeURIComponent(printId)+'&download',{headers:await authHeaders()})
@@ -95,6 +118,10 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
       <Button kind="secondary" size="sm" onClick={download}>{t('Descargar maestro','Download master')}</Button>
     </> : data && <>
       {!data.print.size_code && <p>{messages.invalid_print_size}</p>}
+      <p>{t('Genera el maestro con la imagen principal de la obra y el tamaño, la orientación y el borde guardados. Revisa el resultado antes de guardarlo.','Generate the master from the artwork’s primary image and its saved size, orientation, and border. Review the result before saving.')}</p>
+      <Button size="sm" disabled={busy || !data.print.size_code} onClick={()=>generate()}>
+        {t('Generar desde la imagen principal','Generate from primary image')}
+      </Button>
       <p>{t('Carga el archivo final al tamaño del papel, incluidos los bordes que deba llevar.','Upload the final file at the paper size, including any required borders.')}</p>
       <FileUploaderDropContainer name={'preview-'+printId} accept={PRINT_SOURCE_TYPES} multiple={false} disabled={busy || !data.print.size_code}
         labelText={t('Selecciona tu preview preparado (opcional)','Choose your prepared preview (optional)')}
@@ -108,12 +135,16 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
       {check && <>
         {/* eslint-disable-next-line @next/next/no-img-element -- Bounded authenticated thumbnail. */}
         <img src={check.image} alt={t('Maestro propuesto','Proposed master')} className="max-h-64 max-w-full object-contain" />
-        <p>{check.width} × {check.height} px · {check.dpi==null ? t('Maestro pendiente','Master pending') : Math.round(check.dpi)+' DPI'}</p>
+        <p>{check.width} × {check.height} px · {check.fromPrimary ? Math.round(check.effectiveDpi)+' '+t('DPI efectivos de origen','effective source DPI') : check.dpi==null ? t('Maestro pendiente','Master pending') : Math.round(check.dpi)+' DPI'}</p>
         {check.marginsMm && <p>{t('Bordes blancos aproximados (mm):','Estimated white borders (mm):')} {Object.values(check.marginsMm).map(value=>Math.round(value*10)/10).join(' / ')}</p>}
-        <Checkbox id={'confirm-master-'+printId} checked={confirmed} disabled={busy}
+        {check.errors?.map(code=><InlineNotification key={code} kind="warning" lowContrast hideCloseButton
+          title={messages[code] || messages.invalid_layout} />)}
+        <Checkbox id={'confirm-master-'+printId} checked={confirmed} disabled={busy || Boolean(check.errors?.length)}
           labelText={t('Confirmo que este es el archivo final correcto para este Artwork Print.','I confirm this is the correct final file for this Artwork Print.')}
           onChange={(_,value)=>setConfirmed(value.checked)} />
-        <Button size="sm" disabled={busy || !confirmed} onClick={()=>run(true)}>{t('Guardar archivos en este Artwork Print','Save files on this Artwork Print')}</Button>
+        <Button size="sm" disabled={busy || !confirmed || Boolean(check.errors?.length)} onClick={()=>check.fromPrimary ? generate(true) : run(true)}>
+          {check.fromPrimary ? t('Guardar maestro generado','Save generated master') : t('Guardar archivos en este Artwork Print','Save files on this Artwork Print')}
+        </Button>
       </>}
     </>}
     {busy && <InlineLoading description={t('Procesando archivo…','Processing file…')} />}

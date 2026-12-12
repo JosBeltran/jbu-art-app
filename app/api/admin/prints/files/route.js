@@ -4,6 +4,7 @@ import {isPrintId} from '@/lib/printManager'
 import {PRINT_MASTER_BUCKET} from '@/lib/printAssetPresets'
 import {printUploadPolicy} from '@/lib/printUploadPolicy.server'
 import {PrintAssetError} from '@/lib/printAssetLayout'
+import {artworkPrintPrimaryMaster} from '@/lib/artworkPrintPrimaryMaster.server'
 import {loadPreparedFiles} from '@/lib/preparedPrintFiles.server'
 import {removeFiles,printStagingPath} from '@/lib/printAssetGeneration.server'
 
@@ -16,7 +17,7 @@ async function execute(request,action) {
   } catch(error) {
     if(error instanceof HttpError || error instanceof PrintAssetError)
       return Response.json({error:error.code},{status:error.status,headers:{'Cache-Control':'no-store'}})
-    if(['layout_changed','print_specs_locked','master_already_exists','print_identity_locked'].includes(error?.message))
+    if(['layout_changed','print_specs_locked','master_already_exists','master_busy','print_identity_locked'].includes(error?.message))
       return Response.json({error:error.message},{status:409,headers:{'Cache-Control':'no-store'}})
     console.error('[prepared print files]',error?.code || error?.name)
     return Response.json({error:'storage_failed'},{status:503,headers:{'Cache-Control':'no-store'}})
@@ -50,9 +51,10 @@ export function GET(request) {
 export function POST(request) {
   return execute(request,async(db,admin)=>{
     const input=await request.json().catch(()=>null)
-    if(!input || !['inspect','save'].includes(input.action) ||
+    const fromPrimary = ['inspect_primary','generate'].includes(input?.action)
+    if(!input || (!fromPrimary && (!['inspect','save'].includes(input.action) ||
       (!input.previewUploadId && !input.masterUploadId) ||
-      [input.previewUploadId,input.masterUploadId].some(id=>id!=null && !isPrintId(id)))
+      [input.previewUploadId,input.masterUploadId].some(id=>id!=null && !isPrintId(id)))))
       throw new HttpError(400,'invalid_upload')
     const {print,current}=await context(db,input.printId)
     if(current?.production_file_path) {
@@ -61,6 +63,11 @@ export function POST(request) {
     }
     if((current?.revision_id || null)!==(input.revisionId || null))throw new HttpError(409,'layout_changed')
     const config={supabaseUrl:process.env.NEXT_PUBLIC_SUPABASE_URL,siteUrl:process.env.NEXT_PUBLIC_SITE_URL}
+    if(fromPrimary) {
+      const result=await artworkPrintPrimaryMaster(db,print,current,admin,input,config)
+      if(input.action==='generate')invalidatePrintDetail()
+      return result
+    }
     const plan=await loadPreparedFiles(db,print,current,admin,input,config)
     if(input.action==='inspect')return {key:plan.key,image:'data:image/webp;base64,'+plan.inspectPreview.toString('base64'),
       width:plan.masterMeta?.width || plan.previewMeta.width,height:plan.masterMeta?.height || plan.previewMeta.height,
