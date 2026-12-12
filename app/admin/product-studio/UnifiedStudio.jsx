@@ -116,6 +116,8 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
   const hasUnsupportedSelection=selected.some(row=>!eligibleSelection(row))
   async function refreshMasters() {
     const refreshed=await callCatalog('artworkAssets',{artworkId:artwork.id})
+    const activeIds=new Set(refreshed.availablePrints.map(print=>print.id))
+    setSelected(previous=>previous.filter(row=>activeIds.has(row.artworkPrintId)))
     setContext(previous=>previous?.artwork.id===refreshed.artwork.id ? {...previous,revisions:refreshed.revisions,assets:refreshed.assets,availablePrints:refreshed.availablePrints,sourceGeometry:refreshed.sourceGeometry} : previous)
   }
   const currencyLabel = (minor, currency) => new Intl.NumberFormat(lang, { style: 'currency', currency })
@@ -174,7 +176,8 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
         const resolved={...variant,externalId:candidate.external_id,configuration,sourceAttributes,attributes:candidate.catalog_snapshot?.mode==='native_v1' ? commercialAttributes(sourceAttributes,variant) : {...(candidate.provider_code==='gelato' && candidate.catalog_snapshot?.mode!=='native_v1' ? gelatoSeries(candidate.external_id).attributes : {}),...describeStudioVariant({...variant,attributes:sourceAttributes})}}
         const printId=choice.artworkPrintId
         const printPresentation=expandPrintPresentations(resolved,artworkContext.availablePrints).find(row=>row.artworkPrintId===printId)
-        Object.assign(resolved,printPresentation || {artworkPrintId:printId})
+        if (!printPresentation) return []
+        Object.assign(resolved,printPresentation)
         return [{...item,id:candidate.id,artworkPrintId:printId,rowKey:candidate.id+':'+matrixConfigurationId(resolved),series:item.id,titles:presentation.titles,variant:resolved,requiresAttention:variantOrientation(resolved).conflict,fit:'contain',borderMm:printPresentation?.previewIsPrepared ? 0 : printPresentation?.presentationBorderMm || 0,scenes:['gallery'],primaryScene:'gallery'}]
       })
     })
@@ -197,6 +200,15 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
   }
 
   async function pinSelections(rows) {
+    // Previously pinned rows can be disabled in a different tab before quoting or saving.
+    const current=await callCatalog('artworkAssets',{artworkId:artwork.id})
+    const activeIds=new Set(current.availablePrints.map(print=>print.id))
+    if(rows.some(row=>!activeIds.has(row.artworkPrintId))) {
+      setContext(previous=>({...previous,availablePrints:current.availablePrints}))
+      setSelected(previous=>previous.filter(row=>activeIds.has(row.artworkPrintId)))
+      setStep(2)
+      throw new Error(t('Se retiraron especificaciones desactivadas. Revisa la selección antes de continuar.','Disabled specifications were removed. Review the selection before continuing.'))
+    }
     const byKey=new Map(rows.filter(row=>row.id).map(row=>[row.rowKey,row.id]))
     const pending=rows.filter(row=>!row.id)
     for(let start=0;start<pending.length;start+=12) {
@@ -338,7 +350,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     return value != null && value !== '' && (!Number.isSafeInteger(minor) || minor < 1 || minor > 999999999999)
   }))
   const invalidTitles = groups.some(([series, rows]) => !productContent(series, rows).titleEs.trim())
-  const canContinue = step === 2 || step === 3 ? selected.length > 0 && groups.length <= 6 && !hasUnsupportedSelection && !selected.some(row=>row.requiresAttention)
+  const canContinue = step === 1 ? availablePrints.length > 0 : step === 2 || step === 3 ? selected.length > 0 && groups.length <= 6 && !hasUnsupportedSelection && !selected.some(row=>row.requiresAttention)
     : step === 5 ? editorValid : true
 
   return <div className={shared.shell}>
@@ -382,7 +394,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
           {SHIPPING_COUNTRY_CODES.map(code=><SelectItem key={code} value={code} text={displayNames.of(code)} />)}
         </Select>
         {needsSessionConfirmation && <Checkbox id="studio-new-session-confirm" labelText={t('Ya revisé las sesiones existentes; quiero crear una selección adicional','I reviewed existing sessions; create an additional selection')} checked={confirmNewSession} onChange={(_,data)=>setConfirmNewSession(data.checked)} />}
-        <Button type="submit" disabled={busy || Boolean(initialArtwork && (sessionsLoading || sessionsError || (needsSessionConfirmation && !confirmNewSession)))}>{t('Elegir productos','Choose products')}</Button>
+        <Button type="submit" disabled={busy || !availablePrints.length || Boolean(initialArtwork && (sessionsLoading || sessionsError || (needsSessionConfirmation && !confirmNewSession)))}>{t('Elegir productos','Choose products')}</Button>
       </form>}
       {relevantSessions.some(row=>row.artwork_id && row.state!=='archived' && row.state!=='drafted') && <details>
         <summary>{t('Continuar una sesión anterior','Resume a previous session')}</summary>
@@ -399,7 +411,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
           }}>{t('Continuar publicación','Continue publishing')}</Button>
         </li>))}</ul>
       </details>}
-      {artwork && availablePrints.length===0 && <Link href={(artistWorkspace ? '/studio/artworks?id=' : '/admin/prints?artwork=')+artwork.id}>{t('Configurar tamaños en Artwork Prints','Configure sizes in Artwork Prints')}</Link>}
+      {artwork && availablePrints.length===0 && <Link href={(artistWorkspace ? '/studio/artworks?id=' : '/admin/prints?artwork=')+artwork.id}>{t('Activa al menos una especificación en Artwork Prints para continuar','Activate at least one Artwork Print specification to continue')}</Link>}
       {artwork && !artwork.primary_image_url && <p>{t('Añade una imagen principal a esta obra para continuar.','Add a primary image to this artwork to continue.')}</p>}
     </section>}
 
@@ -407,7 +419,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
       <h2>{t('Analizar obra','Analyze artwork')}</h2>
       <p>{geometry.known ? `${geometry.widthPx} × ${geometry.heightPx} px · ${geometry.orientation==='portrait' ? t('Vertical','Portrait') : geometry.orientation==='landscape' ? t('Horizontal','Landscape') : t('Cuadrada','Square')} · ${geometry.aspectRatio.toFixed(3)}:1`
         : t('Dimensiones en píxeles sin confirmar. Selecciona un archivo de producción con metadatos para estimar compatibilidad.','Pixel dimensions unconfirmed. Choose a production file with metadata to estimate compatibility.')}</p>
-      <p>{availablePrints.length} {t('tamaños configurados en Artwork Prints. El maestro puede cargarse después.','configured Artwork Print sizes. The master can be uploaded later.')}</p>
+      <p>{availablePrints.length} {t('especificaciones activas en Artwork Prints. El maestro se requiere al preparar la fabricación.','active Artwork Print specifications. A master is required for production preparation.')}</p>
       <p>{t('El tamaño, recorte y resolución se revisarán para cada configuración. La orientación no cambia la identidad del producto.','Size, cropping and resolution are reviewed for each configuration. Artwork orientation does not change product identity.')}</p>
     </section>}
     {session && <NativeCatalogBrowser initialPreset={initialPreset} country={destination} key={session.id} providers={session.criteria?.providers || Object.keys(suppliers)}
@@ -521,7 +533,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     {step > 0 && !saved && <div className={styles.actions}>
       <Button type="button" kind="ghost" disabled={busy} onClick={() => navigate(step - 1)}>{t('Atrás','Back')}</Button>
       {step < 6 ? <Button type="button" disabled={busy || !canContinue} onClick={() => navigate(step + 1)}>{t('Continuar','Continue')}</Button>
-        : <Button type="button" disabled={busy || invalidPrices || invalidTitles || hasUnsupportedSelection || selected.some(row=>row.requiresAttention)} onClick={submit}>{groups.length===1 ? t('Crear borrador de producto','Create product draft') : t('Guardar borradores','Save drafts')}</Button>}
+        : <Button type="button" disabled={busy || !selected.length || invalidPrices || invalidTitles || hasUnsupportedSelection || selected.some(row=>row.requiresAttention)} onClick={submit}>{groups.length===1 ? t('Crear borrador de producto','Create product draft') : t('Guardar borradores','Save drafts')}</Button>}
     </div>}
   </div>
 }
