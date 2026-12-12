@@ -6,7 +6,7 @@ import {useI18n} from '@/components/I18nProvider'
 import {authHeaders} from '@/lib/authHeaders'
 import RoomScene from '@/components/prints/RoomScene'
 import OptimizedImg from '@/components/media/OptimizedImg'
-import {roomPlacement,roomPrintPlacement,wallCoordinates,wallPoint,wallTransform} from '@/lib/productCatalog/roomScene'
+import {fullImageRoomPlacement,roomPlacement,roomPrintPlacement,wallCoordinates,wallPoint,wallTransform} from '@/lib/productCatalog/roomScene'
 import styles from './PrintScenes.module.css'
 
 const endpoint='/api/admin/print-scenes'
@@ -94,7 +94,7 @@ export default function PrintScenes() {
   const errors={
     invalid_scene:t('Revisa los datos, la geometría y el archivo JPG o WebP de hasta 4 MB.','Check the fields, geometry and JPG or WebP file up to 4 MB.'),
     scene_image_too_large:t('La fotografía supera 4 MB.','The photograph exceeds 4 MB.'),
-    scene_target_already_assigned:t('Ese destino ya tiene un ambiente predeterminado. Retira la asignación anterior para cambiarlo.','That destination already has a default room. Remove the previous assignment to change it.'),
+    scene_target_already_assigned:t('El ambiente ya está asignado al catálogo general o el destino específico ya tiene un ambiente.','The room is already assigned to the entire catalog, or the specific target already has a room.'),
     scene_revision_changed:t('Otra sesión modificó esta escena. Recarga antes de guardar.','Another session edited this scene. Reload before saving.'),
     invalid_scene_target:t('Ese destino ya no está disponible.','That destination is no longer available.'),
   }
@@ -134,6 +134,7 @@ export default function PrintScenes() {
             <div aria-hidden="true" onClick={event=>{
               const {left,top,width,height}=event.currentTarget.getBoundingClientRect()
               place(clamp((event.clientX-left)/width),clamp((event.clientY-top)/height))
+              if (mode==='perspective' && pointIndex!==null) setHandle(pointIndex===3 ? 'center' : String(pointIndex+1))
             }} className={styles.clickArea} />
           </div>
           <div className={styles.controls}>
@@ -144,10 +145,10 @@ export default function PrintScenes() {
                 const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
                 calibrate({corners:[[left,top],[right,top],[right,bottom],[left,bottom]]})
               }
-              setMode(next);setHandle('center')
+              setMode(next);setHandle(next==='perspective' ? '0' : 'center')
             }}>
               <SelectItem value="rectangle" text={t('Rectángulo frontal','Frontal rectangle')} />
-              <SelectItem value="perspective" text={t('Cuatro esquinas','Four corners')} />
+              <SelectItem value="perspective" text={t('Cuatro puntos manuales','Four manual points')} />
             </Select>
             <Select id="wall-point" labelText={t('Punto que vas a mover','Point to move')} value={handle} onChange={event=>setHandle(event.target.value)}>
               <SelectItem value="center" text={t('Centro del print','Print center')} />
@@ -160,6 +161,15 @@ export default function PrintScenes() {
             {['widthCm','heightCm'].map((field,i)=><TextInput key={field} id={field} type="number" min={10} max={5000} step="any"
               labelText={i ? t('Alto medido (cm)','Measured height (cm)') : t('Ancho medido (cm)','Measured width (cm)')}
               value={draft.placement[field] ?? ''} onChange={event=>calibrate({[field]:event.target.value ? Number(event.target.value) : null})} />)}
+          </div>
+          <div className={styles.controls}>
+            <Button kind="tertiary" size="sm" onClick={()=>{
+              setDraft(previous=>({...previous,placement:fullImageRoomPlacement(previous.placement)}))
+              setMode('rectangle');setHandle('center')
+            }}>{t('Usar las esquinas de la imagen','Use photo corners')}</Button>
+            <p>{mode==='perspective'
+              ? t('Marca superior izquierda, superior derecha, inferior derecha e inferior izquierda. El editor avanza con cada clic.','Mark top left, top right, bottom right, and bottom left. The editor advances after each click.')
+              : t('Para calibrar la imagen completa, usa sus esquinas e ingresa el ancho y alto de referencia.','To calibrate the whole image, use its corners and enter the reference width and height.')}</p>
           </div>
           {!valid && <p role="alert">{t('Revisa el orden de las esquinas y las medidas.','Check corner order and measurements.')}</p>}
         </section>
@@ -204,7 +214,8 @@ export default function PrintScenes() {
         <Button type="submit" disabled={busy || !valid}>{t('Guardar calibración','Save calibration')}</Button>
       </form>
       <section className={styles.fields}>
-        <h2>{t('Ambiente predeterminado para','Default room for')}</h2>
+        <h2>{t('Asignaciones del ambiente','Room assignments')}</h2>
+        <p>{t('Puedes agregar varios ambientes al catálogo general. Los activos aparecen juntos en el selector de Curaduría.','You can add multiple rooms to the entire catalog. Active rooms appear together in the Curate selector.')}</p>
         <Select id="scene-scope" labelText={t('Tipo de asignación','Assignment type')} value={scope} onChange={event=>{setScope(event.target.value);setTarget('');setMatches([])}}>
           <SelectItem value="artwork" text={t('Obra o versión exacta','Artwork or exact version')} />
           <SelectItem value="product" text={t('Producto padre','Parent product')} />
@@ -223,7 +234,7 @@ export default function PrintScenes() {
           {scope==='family' ? library.families.map(f=><SelectItem key={f.code} value={f.code} text={t(f.label_es,f.label_en)} />)
             : matches.map(row=><SelectItem key={row.id} value={row.id} text={`${row.title || row.title_es} · ${row.sku}`} />)}
         </Select>}
-        <Button kind="secondary" size="sm" disabled={busy || (scope!=='global' && !target)} onClick={()=>void run(async()=>{
+        <Button kind="secondary" size="sm" disabled={busy || (scope==='global' ? draft.print_room_scene_targets.some(row=>!row.artwork_id && !row.product_id && !row.family_code) : !target)} onClick={()=>void run(async()=>{
           const result=await request('','PATCH',{id:draft.id,action:'assign',scope,target})
           saveLocal({...draft,print_room_scene_targets:[...draft.print_room_scene_targets,result.target]})
         })}>{t('Asignar ambiente','Assign room')}</Button>
