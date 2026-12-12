@@ -1,3 +1,4 @@
+import { settled, stageDiscount, catalogAmounts } from '@/lib/stripeDiscount'
 import {notifyPrintOrder} from '@/lib/emails/orderPrintNotifications.server'
 import {orderItemKind} from '@/lib/orderPresentation'
 import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
@@ -51,15 +52,18 @@ export async function POST(request) {
   if (keyMode && event.livemode !== (keyMode === 'live'))
     return NextResponse.json({error:'stripe_mode_mismatch'},{status:400})
 
+  let receipt = null
   let productSession = event.data.object
-  if (['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type) && productSession.mode === 'payment' && productSession.payment_status === 'paid') {
-    try { productSession = await validateSessionShipping(supabase, stripe, productSession) }
+  if (['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type) && settled(productSession)) {
+    try { productSession = await validateSessionShipping(supabase, stripe, productSession)
+      receipt = await stageDiscount(supabase,stripe,event.data.object)
+    }
     catch (error) { console.error('[shipping] paid session requires reconciliation', { session:productSession.id, code:error.message }); return NextResponse.json({ error:'shipping_payment_requires_reconciliation' }, { status:500 }) }
   }
   const paidEvent = ['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)
 
   if (productSession.metadata?.fine_art_checkout) {
-    if (!paidEvent || productSession.mode !== 'payment' || productSession.payment_status !== 'paid')
+    if (!paidEvent || !settled(productSession))
       return NextResponse.json({ received:true })
     try {
       const purchase = await completeFineArtCheckout(supabase,stripe,event.data.object,productSession)
@@ -72,7 +76,7 @@ export async function POST(request) {
       } else if (!purchase.existing && productSession.customer_details?.email) {
         await sendOrderConfirmationEmail(productSession.customer_details.email,{
           orderId:purchase.orderId,orderUrl:(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.josuebeltranuresti.com') + '/orders/' + purchase.orderId,
-          totalAmount:event.data.object.amount_total / 100,currency:productSession.currency.toUpperCase(),artworks:purchase.items,
+          receipt,totalAmount:event.data.object.amount_total / 100,currency:productSession.currency.toUpperCase(),artworks:purchase.items,
         })
       }
       return NextResponse.json({ received:true })
@@ -136,7 +140,7 @@ export async function POST(request) {
         return NextResponse.json({ error: 'edition_expiration_failed' }, { status: 500 })
       }
     }
-    if (session.mode !== 'payment' || session.payment_status !== 'paid') {
+    if (!settled(session)) {
       return NextResponse.json({ received: true, unpaid: true })
     }
     try {
@@ -144,7 +148,8 @@ export async function POST(request) {
       if (lineItems.has_more || lineItems.data.length !== 1 || lineItems.data[0].quantity !== 1) {
         throw new Error('edition_line_items_invalid')
       }
-      const paid = mxnFulfillment(productSession, lineItems.data)
+      const gross = catalogAmounts(productSession,lineItems.data)
+      const paid = mxnFulfillment({...productSession,amount_total:gross.total},gross.lines)
       if (paid.units.length !== 1 || paid.total <= 0 ||
           Math.abs(paid.units[0] - paid.total) > 0.01) {
         throw new Error('edition_payment_amount_invalid')
@@ -169,7 +174,7 @@ export async function POST(request) {
           await sendOrderConfirmationEmail(session.customer_details?.email || session.customer_email, {
             orderId: sale.order_id,
             orderUrl: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.josuebeltranuresti.com'}/orders/${sale.order_id}`,
-            totalAmount: Number(session.amount_total) / 100,
+            receipt,totalAmount: Number(session.amount_total) / 100,
             currency: paid.charge.currency.toUpperCase(),
             artworks: [{ title: lineItems.data[0].description || 'Physical edition', sku: sale.unit_identifier }],
           })
@@ -196,14 +201,14 @@ export async function POST(request) {
       if(error||!sale?.order_id){console.error('[payments] fulfillment requires reconciliation',{session:session.id,error});return NextResponse.json({error:'Paid purchase requires reconciliation'},{status:500})}
       await recordArtworkSold({artworkId:sale.artwork_id,orderId:sale.order_id,auction:m.auction_id?{id:m.auction_id,saleType:'BID'}:null},supabase)
       await recordCharged(sale.order_id,session,pendingAmount.charge)
-      if(!sale.existing&&sale.email)await sendOrderConfirmationEmail(sale.email,{orderId:sale.order_id,orderUrl:`${process.env.NEXT_PUBLIC_SITE_URL||'https://www.josuebeltranuresti.com'}/orders/${sale.order_id}`,totalAmount:Number(session.amount_total)/100,currency:pendingAmount.charge.currency.toUpperCase(),artworks:[{title:sale.title,sku:sale.sku}]})
+      if(!sale.existing&&sale.email)await sendOrderConfirmationEmail(sale.email,{orderId:sale.order_id,orderUrl:`${process.env.NEXT_PUBLIC_SITE_URL||'https://www.josuebeltranuresti.com'}/orders/${sale.order_id}`,receipt,totalAmount:Number(session.amount_total)/100,currency:pendingAmount.charge.currency.toUpperCase(),artworks:[{title:sale.title,sku:sale.sku}]})
       return NextResponse.json({received:true,duplicate:!!sale.existing})
     }
   }
 
   if (!paidEvent) return NextResponse.json({received:true})
   const session=event.data.object
-  if(session.mode!=='payment'||session.payment_status!=='paid')return NextResponse.json({received:true,unpaid:true})
+  if(!settled(session))return NextResponse.json({received:true,unpaid:true})
   try {
     const metadata=session.metadata||{}
     const printCart = metadata.print_cart === 'v1'
@@ -218,7 +223,8 @@ export async function POST(request) {
     const items = printCart ? lines.data.map(printCheckoutItem) : legacyItems
     if (!Array.isArray(items) || !items.length || items.length > 30) throw new Error('invalid_items')
     if (lines.has_more || lines.data.length !== items.length) throw new Error('line_items_mismatch')
-    const mxn=mxnFulfillment(productSession,lines.data)
+    const gross = catalogAmounts(productSession,lines.data)
+    const mxn=mxnFulfillment({...productSession,amount_total:gross.total},gross.lines)
     const fulfillmentItems=items.map((item,index)=>({id:typeof item==='string'?item:item.id||item.artwork_id||item._id,type:typeof item==='string'?'ORIGINAL':item.type||item.item_type||'ORIGINAL',quantity:lines.data[index].quantity,unit_amount:mxn.units[index]}))
     if (printCart) {
       fulfillmentItems.forEach((item, index) => {
@@ -241,7 +247,7 @@ export async function POST(request) {
     if(paidItems.some(item=>orderItemKind(item)==='OPEN_EDITION')) {
       await notifyPrintOrder(supabase,result.data,{lang:session.locale,testMode:session.livemode===false})
     } else if(!existing.data&&session.customer_details?.email)
-      await sendOrderConfirmationEmail(session.customer_details.email,{orderId:result.data,orderUrl:`${process.env.NEXT_PUBLIC_SITE_URL||'https://www.josuebeltranuresti.com'}/orders/${result.data}`,totalAmount:session.amount_total/100,currency:mxn.charge.currency.toUpperCase(),artworks:lines.data.map(line=>({title:line.description||'Artwork',sku:''}))})
+      await sendOrderConfirmationEmail(session.customer_details.email,{orderId:result.data,orderUrl:`${process.env.NEXT_PUBLIC_SITE_URL||'https://www.josuebeltranuresti.com'}/orders/${result.data}`,receipt,totalAmount:session.amount_total/100,currency:mxn.charge.currency.toUpperCase(),artworks:lines.data.map(line=>({title:line.description||'Artwork',sku:''}))})
     await supabase.from('stripe_events').upsert({id:event.id,type:event.type},{onConflict:'id'})
     return NextResponse.json({received:true})
   } catch(error) {

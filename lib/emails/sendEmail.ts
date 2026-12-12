@@ -15,6 +15,7 @@ const REPLY_TO = process.env.RESEND_REPLY_TO_EMAIL || undefined
 interface OrderEmailOptions {
   orderId: string
   orderUrl?: string
+  receipt?: {subtotal:number, discount:number, shipping:number, code:string|null} | null
   totalAmount: number
   currency?: 'MXN' | 'USD'
   artworks: Array<{ title: string; sku: string }>
@@ -87,6 +88,7 @@ export async function sendOrderConfirmationEmail(
   collectorEmail: string,
   options: OrderEmailOptions
 ) {
+  const { receipt } = options
   const { orderId, orderUrl, totalAmount, artworks, currency = 'MXN' } = options
   const shortOrderId = orderId.slice(0, 8).toUpperCase()
 
@@ -105,6 +107,9 @@ export async function sendOrderConfirmationEmail(
   const body = `
     <p style="margin:0 0 16px 0;">Gracias por tu adquisición.</p>
     <p style="margin:0 0 4px 0; font-size:12px; color:#8a8580; text-transform:uppercase; letter-spacing:1px;">Pedido #${shortOrderId}</p>
+    ${receipt ? `<p>Subtotal ${currency} ${(receipt.subtotal/100).toFixed(2)}</p>
+      <p>Descuento ${receipt.code?.replace(/[^a-zA-Z0-9_-]/g,'') || ''} −${currency} ${(receipt.discount/100).toFixed(2)}</p>
+      ${receipt.shipping ? `<p>Envío ${currency} ${(receipt.shipping/100).toFixed(2)}</p>` : ''}` : ''}
     <p style="margin:0 0 24px 0; font-size:20px; color:#111111;">Total &nbsp;${currency} $${totalAmount.toLocaleString(currency === 'USD' ? 'en-US' : 'es-MX')}</p>
     <p style="margin:0 0 8px 0; font-size:12px; color:#8a8580; text-transform:uppercase; letter-spacing:1px;">Obras adquiridas</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">${artworksHtmlList}</table>

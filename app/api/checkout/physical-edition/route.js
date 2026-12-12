@@ -59,7 +59,7 @@ export async function POST(request) {
       ? `https://${process.env.VERCEL_URL}`
       : (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.josuebeltranuresti.com')
     const params = {
-      mode: 'payment',
+      mode: 'payment', allow_promotion_codes: true,
       customer_email: user.email,
       expires_at: hold.expires_at ? Math.floor(Date.parse(hold.expires_at) / 1000) - 4 * 60 : Math.floor(Date.now() / 1000) + 31 * 60,
       line_items: [{

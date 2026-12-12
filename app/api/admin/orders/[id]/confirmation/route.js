@@ -1,3 +1,4 @@
+import { settled } from '@/lib/stripeDiscount'
 import Stripe from 'stripe'
 import {requireCertificateAdmin,serviceClient,HttpError} from '@/lib/certificates/adminAuth.server'
 import {notifyPrintOrder} from '@/lib/emails/orderPrintNotifications.server'
@@ -35,7 +36,7 @@ export function POST(request,{params}) {
     if (order.payment_status!=='PAID' || order.status==='CANCELLED' || !/^cs_(test|live)_/.test(order.stripe_session_id || ''))
       throw new HttpError(409,'order_not_eligible')
     const session=await new Stripe(process.env.STRIPE_SECRET_KEY).checkout.sessions.retrieve(order.stripe_session_id)
-    if (session.payment_status!=='paid' || session.mode!=='payment')
+    if (!settled(session))
       throw new HttpError(409,'order_not_eligible')
     return notifyPrintOrder(db,order.id,{testMode:session.livemode===false,lang:session.metadata?.jbu_language || session.locale})
   })

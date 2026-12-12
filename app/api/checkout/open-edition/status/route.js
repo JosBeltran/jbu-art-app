@@ -1,3 +1,4 @@
+import { settled } from '@/lib/stripeDiscount'
 import Stripe from 'stripe'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { serviceClient } from '@/lib/offersAuth'
@@ -14,7 +15,7 @@ export async function GET(request) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
     const session = await stripe.checkout.sessions.retrieve(sessionId)
     if (session.metadata?.guest_open_prints !== 'v1' ||
-      session.mode !== 'payment' || session.payment_status !== 'paid')
+      !settled(session))
       return Response.json({ status: 'pending' }, { headers: noStore })
     const db = serviceClient()
     const { data, error } = await db.from('guest_open_print_checkouts').select('order_id,token_hash,email_state')
