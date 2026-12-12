@@ -20,7 +20,7 @@ import { loadArtistByProfileId } from '@/lib/artistPublic.server'
 
 import { artworkJsonLd } from '@/lib/seo'
 import { getPublicPrintArtworks } from '@/lib/publicPrintDiscovery.server'
-import { legacyArtworkPrintCountries, commercialArtworkPrintCountries } from '@/lib/artworkDetailPresentation'
+import { resolvePrintPageCatalog, legacyArtworkPrintCountries, commercialArtworkPrintCountries } from '@/lib/artworkDetailPresentation'
 import { isShareablePrint } from '@/lib/social/print'
 
 export const isVersionDraft = artwork => artwork?.version_kind === 'SUCCESSOR' && !artwork.version_published_at
@@ -136,19 +136,14 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
       return <PrintLoadError />
     }
     if (!listedArtwork || isVersionDraft(listedArtwork) || !listedArtwork.allows_prints) notFound()
-    let catalog, versions
+    let catalog
     try {
-      const result = await Promise.all([
-        getPrintCommercial(listedArtwork.id),
-        listedArtwork.is_historical_version ? getPrintVersions(listedArtwork.id) : [],
-      ])
-      catalog=result[0]
-      versions=result[1]
+      catalog = await resolvePrintPageCatalog(listedArtwork,getPrintCommercial,getPrintVersions)
     } catch (error) {
       console.error('[prints] Commercial detail failed:',error?.code || error?.message)
       return <PrintLoadError />
     }
-    if (listedArtwork.is_historical_version && !versions.some(row=>!row.is_historical_version)) notFound()
+    if (!catalog) notFound()
     const {variants:commercial,partial}=catalog
     if (commercial.length) {
       const roomScenes = await getPrintScenes(listedArtwork.id,commercial,listedArtwork.primary_image_url)
