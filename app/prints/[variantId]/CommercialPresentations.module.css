@@ -110,13 +110,19 @@
 
 /* The stage stays in place while the purchase controls open over the wall. */
 .wallDetail {
+  --wall-header:calc(3rem + var(--jbu-announcement-height,0px));
+  --wall-margin:clamp(.75rem,2vw,2rem);
+  --wall-bottom:calc(var(--wall-margin) + env(safe-area-inset-bottom,0px));
+  --cds-button-tertiary:var(--jbu-purple);
+  --cds-button-tertiary-hover:var(--jbu-action-hover);
+  --cds-button-tertiary-active:var(--jbu-action-active);
   position:relative;
   isolation:isolate;
   width:100%;
   max-width:none;
   min-height:max(28rem,calc(100dvh - 3rem - var(--jbu-announcement-height,0px)));
   margin:0;
-  padding:1rem 1rem 6rem;
+  padding:2rem var(--wall-margin) 6rem;
   grid-template-columns:minmax(0,1fr);
   place-items:center;
   background:
@@ -126,15 +132,59 @@
     ),transparent 58%),
     var(--cds-background);
 }
-.wallDetail .gallery { width:min(100%,max(28rem,calc((100dvh - 10rem) * 1.25))); }
-.wallDetail .expand .productStage img { filter:none; }
+.wallDetail .gallery { display:grid; width:100%; min-width:0; justify-items:center; gap:.75rem; }
+.wallArtwork {
+  --paper-scale:clamp(1.22px,.1vi,1.4px);
+  width:calc(var(--paper-width) * min(var(--paper-scale), (100vi - 6rem) / var(--largest-paper-width)));
+}
+.wallArtwork:not([style]) { width:min(36rem,calc(100% - 5rem)); }
+.wallArtwork .expand > img { max-height:none; }
+.wallMeasure { margin-top:.65rem; font-size:.75rem; text-align:center; color:var(--cds-text-secondary); }
+.wallRoom { width:min(calc(100% - 6rem),calc(max(14rem,100dvh - var(--wall-header) - 10rem) * var(--room-ratio))); }
+.wallDetail :is(.wallPrevious,.wallNext) {
+  position:fixed;
+  inset-block-start:calc((100dvh + var(--wall-header)) / 2);
+  translate:0 -50%;
+  background:var(--cds-layer-01);
+}
+.wallPrevious { inset-inline-start:var(--wall-margin); }
+.wallNext { inset-inline-end:var(--wall-margin); }
+.wallThumbnails { display:flex; gap:.35rem; max-width:100%; overflow:auto; padding:.25rem; }
+.wallThumbnails button {
+  flex:none;
+  width:3.5rem;
+  height:2.5rem;
+  padding:.125rem;
+  background:var(--cds-layer-01);
+  border:1px solid var(--cds-border-subtle);
+  cursor:pointer;
+}
+.wallThumbnails button[aria-pressed=true] { border-color:var(--jbu-purple); box-shadow:inset 0 0 0 1px var(--jbu-purple); }
+.wallThumbnails button:focus-visible { outline:2px solid var(--jbu-purple); }
+.wallThumbnails button > div,.wallThumbnails img { width:100%; height:100%; object-fit:contain; }
+.wallActions {
+  position:fixed;
+  z-index:1;
+  inset-inline:var(--wall-margin);
+  inset-block-end:var(--wall-bottom);
+  display:flex;
+  justify-content:space-between;
+  align-items:end;
+  gap:.5rem;
+  pointer-events:none;
+}
+.wallActions > * { pointer-events:auto; }
+.wallActions > a { background:var(--cds-layer-01); }
+.wallBuy { display:grid; justify-items:end; gap:.35rem; margin-inline-start:auto; text-align:end; font-size:.75rem; }
+.wallBuy > :not(button) { padding:.2rem .35rem; background:var(--cds-layer-01); }
+.wallBuy button { color:var(--jbu-on-action); }
 .wallDetail .expand:focus-visible,.wallToggle:focus-visible { outline:2px solid var(--cds-focus); outline-offset:2px; }
 .wallDock {
-  position:absolute;
+  position:fixed;
   z-index:2;
-  inset-inline-end:clamp(1rem,3vw,3rem);
-  inset-block-end:1rem;
-  width:min(24rem,calc(100% - 2rem));
+  inset-inline-start:var(--wall-margin);
+  inset-block-start:calc(var(--wall-header) + var(--wall-margin));
+  width:min(20rem,calc(100% - 2 * var(--wall-margin)));
 }
 .wallToggle {
   display:flex;
@@ -157,9 +207,9 @@
 .wallDetail .wallOptions {
   position:absolute;
   inset-inline:0;
-  inset-block-end:calc(100% + .4rem);
+  inset-block-start:calc(100% + .4rem);
   display:grid;
-  max-height:max(12rem,calc(100dvh - 9rem - var(--jbu-announcement-height,0px)));
+  max-height:calc(100dvh - var(--wall-header) - var(--wall-margin) - 9rem);
   overflow:auto;
   overscroll-behavior:contain;
   padding:.9rem;
@@ -175,9 +225,16 @@
 @media (max-width:47.99rem) {
   .wallDetail {
     min-height:max(22rem,calc(100dvh - 7rem - var(--jbu-announcement-height,0px) - env(safe-area-inset-bottom,0px)));
-    padding-inline:.8rem;
+    --wall-bottom:calc(4rem + var(--wall-margin) + env(safe-area-inset-bottom,0px));
+    padding:1rem var(--wall-margin) 10rem;
   }
-  .wallDetail .gallery { width:100%; }
-  .wallDock { inset-inline:1rem; width:auto; }
-  .wallDetail .wallOptions { max-height:max(12rem,calc(100dvh - 13rem - var(--jbu-announcement-height,0px))); }
+  .wallArtwork { --paper-scale:.9px; }
+  .wallRoom { width:100%; }
+  .wallDetail :is(.wallPrevious,.wallNext) { position:absolute; inset-block-start:45%; }
+  .wallDock { inset-inline:var(--wall-margin); inset-block-start:auto; inset-block-end:calc(var(--wall-bottom) + 4.75rem); width:auto; }
+  .wallDetail .wallOptions {
+    inset-block-start:auto;
+    inset-block-end:calc(100% + .4rem);
+    max-height:max(5rem,calc(100dvh - var(--wall-header) - var(--wall-bottom) - 10rem));
+  }
 }

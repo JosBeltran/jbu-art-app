@@ -23,7 +23,7 @@ export default function WallArtMockup(props) {
   return <Mockup key={JSON.stringify([props.image,props.fallbackImage])} {...props} />
 }
 
-function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, displayWidth, galleryBackground, backlight = false, loading = "eager", allowRetry = true, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
+function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, displayWidth, galleryBackground, backlight = false, fitStageToPrint = false, loading = "eager", allowRetry = true, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
   const [primaryFailed,setPrimaryFailed]=useState(false)
   const useFallback=(!image || primaryFailed) && Boolean(fallbackImage)
   const source=useFallback ? fallbackImage : image
@@ -35,7 +35,9 @@ function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, bor
   const shadow = glow ? [frameShadow,'var(--jbu-print-backlight)'].filter(Boolean).join(', ')
     : frameShadow ? frameShadow + ', 4px 6px 10px #23211b55' : undefined
   return <div className={scene === 'wall' ? styles.wall : styles.gallery}
-    style={scene === 'gallery' && galleryBackground ? {background:galleryBackground} : undefined}>
+    style={scene === 'gallery' ? {background:galleryBackground,
+      ...(fitStageToPrint ? {aspectRatio:ratio,padding:0,minHeight:0,overflow:'visible'} : {}),
+    } : undefined}>
     <div className={styles.print} style={{aspectRatio:ratio,width:`${displayWidth ?? previewWidth*Math.min(1,ratio)}%`,
       boxShadow:shadow}}>
       <div className={styles.printImage} style={{inset:`${insetY}% ${insetX}%`}}>
