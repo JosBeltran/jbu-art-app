@@ -159,6 +159,8 @@ export default function LandingClient({ heroSlides = [], artworks, sections = []
           <Link href="/profile">{t('Coleccionista', 'Collector')}</Link>
           <Link href="/admin">{t('Admin', 'Admin')}</Link>
           <Link href="/info/soporte">{t('Soporte', 'Support')}</Link>
+          <Link href="/collectors-gallery">{t('En su nuevo espacio', 'In Their New Home')}</Link>
+          <Link href="/about">{t('Acerca de', 'About')}</Link>
           <Link href="/info/tracking">{t('Rastrear envío', 'Track order')}</Link>
           <Link href="/terms">{t('Términos', 'Terms')}</Link>
           <Link href="/privacy">{t('Privacidad', 'Privacy')}</Link>

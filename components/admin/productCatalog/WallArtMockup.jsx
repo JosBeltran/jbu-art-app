@@ -23,14 +23,15 @@ export default function WallArtMockup(props) {
   return <Mockup key={JSON.stringify([props.image,props.fallbackImage])} {...props} />
 }
 
-function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
+function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, galleryBackground, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
   const [primaryFailed,setPrimaryFailed]=useState(false)
   const useFallback=(!image || primaryFailed) && Boolean(fallbackImage)
   const source=useFallback ? fallbackImage : image
   const appearance = mockupAppearance(variant,useFallback ? fallbackBorderMm ?? borderMm : borderMm,framed)
   if (!appearance) return <div className={styles.gallery}><span aria-hidden="true">—</span></div>
   const {ratio,frameColor,frameWidth,insetX,insetY} = appearance
-  return <div className={scene === 'wall' ? styles.wall : styles.gallery}>
+  return <div className={scene === 'wall' ? styles.wall : styles.gallery}
+    style={scene === 'gallery' && galleryBackground ? {background:galleryBackground} : undefined}>
     <div className={styles.print} style={{aspectRatio:ratio,width:`${previewWidth*Math.min(1,ratio)}%`,
       boxShadow:frameColor ? `0 0 0 ${frameWidth} ${frameColor}, 4px 6px 10px #23211b55` : undefined}}>
       <div className={styles.printImage} style={{inset:`${insetY}% ${insetX}%`}}>

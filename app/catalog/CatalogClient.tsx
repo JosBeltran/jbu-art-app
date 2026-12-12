@@ -168,7 +168,9 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     query.delete('page')
     if (value) query.set(key, value)
     else query.delete(key)
-    window.history.replaceState(null, '', catalogQueryHref(pathname, query.toString()))
+    const href = catalogQueryHref(pathname, query.toString())
+    if (key === 'kind') window.history.pushState(null, '', href)
+    else window.history.replaceState(null, '', href)
   }
 
   function changePage(next: number) {
@@ -193,6 +195,12 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
 
   return (
     <>
+      <div className={styles.disciplines} role="group" aria-label={t('Disciplina', 'Discipline')}>
+        {['ALL', ...ARTWORK_KINDS].map(value => <button type="button" key={value} aria-pressed={kindFilter === value}
+          onClick={() => { if (kindFilter !== value) updateLocalFilter('kind', value === 'ALL' ? undefined : value) }}>
+          {value === 'ALL' ? t('Todas', 'All') : artworkKindLabel(value, t)}
+        </button>)}
+      </div>
       <FilterToolbar label={t('Filtros', 'Filters')} count={activeFilterCount} primary={      <section className={styles.filterSection}>
         <span className={styles.filterLabel}>{t('Buscar', 'Search')}</span>
         <Search
@@ -229,14 +237,6 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
             updateCatalogQuery({ series: next })
           }}
         />
-      </section>
-
-      <section className={styles.filterSection}>
-        <Select id="catalog-artwork-kind" labelText={t('Disciplina', 'Discipline')} value={kindFilter}
-          onChange={event => updateLocalFilter('kind', event.target.value === 'ALL' ? undefined : event.target.value)}>
-          <SelectItem value="ALL" text={t('Todas', 'All')} />
-          {ARTWORK_KINDS.map(value => <SelectItem key={value} value={value} text={artworkKindLabel(value, t)} />)}
-        </Select>
       </section>
 
       {!printsOnly && <section className={styles.filterSection}>
@@ -310,7 +310,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
                 const printsHref = artworkPrintHref(artwork.sku || '', { country })
                 const originalHref = '/artwork/' + encodeURIComponent(artwork.sku || '') +
                   (country ? '?' + new URLSearchParams({ country }) : '')
-                return <EditorialCard key={artwork.id} heading="h3" title={title} sku={artwork.sku}
+                return <EditorialCard revealDetails key={artwork.id} heading="h3" title={title} sku={artwork.sku}
                   href={originalHref}
                   image={printsOnly ? printInfo?.general : originalArtworkImage(artwork)}
                   category={artworkKindLabel(artwork.artwork_kind, t)}

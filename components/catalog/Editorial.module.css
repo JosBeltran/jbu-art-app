@@ -32,3 +32,5 @@
 
 .detail :global(.cds--breadcrumb-item) { min-width: 0; }
 .detail :global(.cds--breadcrumb-item .cds--link) { overflow-wrap: anywhere; }
+
+.originalLink { justify-self:start; color:var(--cds-link-primary); text-underline-offset:.2em; }

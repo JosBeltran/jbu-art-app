@@ -123,6 +123,7 @@ export default function PrintDetail({ artwork, initialVariant, country, siteSett
       <div className={styles.identity}>
         <p className={styles.meta}>Fine Art Print{(selected || legacyProduct) && ' · ' + (limited ? t('Edición limitada', 'Limited Edition') : t('Edición abierta', 'Open Edition'))}</p>
         <h1 className={styles.title}>{title}</h1>
+        <Link className={styles.originalLink} href={originalHref}>{t('Ver obra original y su historia', 'See the original artwork and its story')}</Link>
         {(eligible.length > 1 || (legacySelection && eligible.length > 0 && !eligible.includes(legacySelection))) && <Select id="print-variant-select" labelText={t('Formato y acabado', 'Format and finish')}
           value={selected?.id || ''} onChange={event => changeVariant(event.target.value)}>
           {legacySelection && !eligible.includes(legacySelection) && <SelectItem value={legacySelection.id}

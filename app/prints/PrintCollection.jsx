@@ -12,6 +12,7 @@ import { useCurrency } from '@/components/CurrencyProvider'
 import { useI18n } from '@/components/I18nProvider'
 import EditorialCard from '@/components/catalog/EditorialCard'
 import FilterToolbar from '@/components/catalog/FilterToolbar'
+import { customerPrintLabel } from '@/lib/productCatalog/customerPrintConfiguration'
 import styles from '@/app/catalog/Catalog.module.css'
 
 const pageSize = 24
@@ -28,6 +29,8 @@ export default function PrintCollection({ options, countries = [], partial = fal
   const size = params.get('size') || ''
   const edition = params.get('edition') || ''
   const series = params.get('series') || ''
+  const framing = params.get('framing') || ''
+  const frameColor = framing === 'unframed' ? '' : params.get('frameColor') || ''
   const sort = params.get('sort') || ''
   const phrase = query.trim().toLocaleLowerCase(locale)
   const countryNames = new Intl.DisplayNames([locale], { type: 'region' })
@@ -41,24 +44,28 @@ export default function PrintCollection({ options, countries = [], partial = fal
       router.push(pathname + '?' + next, { scroll: false })
       return
     }
+    if (key === 'framing' && value !== 'framed') next.delete('frameColor')
+    if (key === 'frameColor' && value) next.set('framing', 'framed')
     if (key === 'page') {
       if (value > 1) next.set(key, value)
     } else if (key) {
       if (value) next.set(key, value)
       else next.delete(key)
     } else {
-      for (const key of ['q', 'size', 'edition', 'series', 'sort']) next.delete(key)
+      for (const key of ['q', 'size', 'edition', 'series', 'sort', 'framing', 'frameColor']) next.delete(key)
     }
     window.history.replaceState(null, '', pathname + (next.size ? '?' + next : ''))
   }
 
   const published=options.filter(row=>row.commercial===true)
   const sizes = [...new Set(published.map(row => row.size).filter(Boolean))].sort()
+  const frameColors = [...new Set(published.map(row => row.frameColor).filter(Boolean))].sort()
   const collections = [...new Set(published.map(row => row.series).filter(Boolean))].sort()
   const groups = new Map()
   for (const option of published) {
     const amount=country ? option.prices[country]?.[chargeCurrency] : null
     const row = { ...option, price:amount==null ? null : amount / 100 }
+    if ((framing && row.framing !== framing) || (frameColor && row.frameColor !== frameColor)) continue
     if ((size && row.size !== size) || (edition && row.edition !== edition) || (series && row.series !== series) ||
       ![row.title, row.titleEn, row.artworkTitle, row.artworkTitleEn, row.size].filter(Boolean).join(' ').toLocaleLowerCase(locale).includes(phrase)) continue
     if (!groups.has(row.artworkSku)) groups.set(row.artworkSku, [])
@@ -73,7 +80,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
   if (sort === 'price') records.sort((a, b) => (a.startingPrice ?? Infinity) - (b.startingPrice ?? Infinity))
   if (sort === 'title') records.sort((a, b) => t(a.artworkTitle, a.artworkTitleEn).localeCompare(t(b.artworkTitle, b.artworkTitleEn), locale))
   const page = Math.min(Math.max(1, Math.ceil(records.length / pageSize)), Math.max(1, Number.parseInt(params.get('page'), 10) || 1))
-  const count = [phrase, size, edition, series, sort].filter(Boolean).length
+  const count = [phrase, size, edition, series, sort, framing, frameColor].filter(Boolean).length
 
   return <>
     <FilterToolbar label={t('Filtros', 'Filters')} count={count} primary={<Search id="print-collection-search" labelText={t('Buscar prints', 'Search prints')} placeholder={t('Buscar por título o tamaño', 'Search by title or size')}
@@ -83,6 +90,17 @@ export default function PrintCollection({ options, countries = [], partial = fal
         {countries.map(code => <SelectItem key={code} value={code} text={countryNames.of(code) || code} />)}
       </Select>
     }>
+      <Select id="print-collection-framing" labelText={t('Marco', 'Framing')} value={framing} onChange={event => update('framing', event.target.value)}>
+        <SelectItem value="" text={t('Todos', 'All')} />
+        <SelectItem value="framed" text={t('Con marco', 'Framed')} />
+        <SelectItem value="unframed" text={t('Sin marco', 'Unframed')} />
+      </Select>
+      <Select id="print-collection-frame-color" labelText={t('Color del marco', 'Frame color')} value={frameColor}
+        disabled={framing === 'unframed' || (!frameColors.length && !frameColor)} onChange={event => update('frameColor', event.target.value)}>
+        <SelectItem value="" text={t('Todos los colores', 'All colors')} />
+        {[...new Set([...frameColors, ...(frameColor ? [frameColor] : [])])].map(color =>
+          <SelectItem key={color} value={color} text={customerPrintLabel('frame_part', color, t)} />)}
+      </Select>
       <Select id="print-collection-size" labelText={t('Tamaño', 'Size')} value={size} onChange={event => update('size', event.target.value)}>
         <SelectItem value="" text={t('Todos los tamaños', 'All sizes')} />
         {[...new Set([...(size ? [size] : []), ...sizes])].map(item => <SelectItem key={item} value={item} text={item} />)}
@@ -110,8 +128,8 @@ export default function PrintCollection({ options, countries = [], partial = fal
         const title = t(row.artworkTitle, row.artworkTitleEn)
         const editions = row.editions.map(value => value === 'OPEN' ? t('Edición abierta', 'Open Edition') : t('Edición limitada', 'Limited Edition'))
         const href=artworkPrintHref(row.artworkSku,{variant:row.id,country:params.get('country') || country})
-        return <EditorialCard key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category="Fine Art Print"
-          context={[size, ...editions].filter(Boolean).join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
+        return <EditorialCard revealDetails key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category="Fine Art Print"
+          context={[size, frameColor && customerPrintLabel('frame_part', frameColor, t), ...editions].filter(Boolean).join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
             : (row.multiplePrices ? t('Desde ', 'From ') : '') + catalogMoney(Math.round(row.startingPrice*100),chargeCurrency,locale)} />
       })}
     </div>

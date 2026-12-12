@@ -18,12 +18,12 @@ import WallSpaceLauncher from '@/components/prints/space/WallSpaceLauncher'
 import RoomScene from '@/components/prints/RoomScene'
 import {matchingRoomScenes,roomPrintPlacement,roomSceneScope} from '@/lib/productCatalog/roomScene'
 import OptimizedImg from '@/components/media/OptimizedImg'
-import { mockupAppearance } from '@/lib/productCatalog/configuration'
 import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import { customerPrintChoices, customerPrintLabel, customerPrintOptions, printChoiceOrder, resolveCustomerPrint } from '@/lib/productCatalog/customerPrintConfiguration'
 import { catalogMoney, fineArtLineType, marketVariant, printMarketOptions } from '@/lib/productCatalog/commerce'
 import styles from './CommercialPresentations.module.css'
 
+const formFields = ['size', 'paper', 'frame', 'border']
 const labels = {
   paper:['Papel o material','Paper or material'],
   frame:['Marco','Frame'],
@@ -120,8 +120,9 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   const renderPreview=(open,roomPreview=false)=>image && <button type="button" className={styles.expand}
     aria-label={canCurate ? t('Abrir curaduría','Open Curate') : t('Ampliar vista del print','Enlarge print preview')} onClick={open}>
     {roomPreview ? showRoom() : illustration
-      ? <WallArtMockup image={image.url} alt={artworkTitle} variant={appearance} fit={appearance.fit==='cover' ? 'cover' : 'contain'} scene={image.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'} />
-      : <OptimizedImg key={image.url} src={image.url} alt={t(image.altEs,image.altEn)} priority sizes="(max-width: 700px) 100vw, 50vw" />}
+      ? <WallArtMockup image={image.url} alt={artworkTitle} variant={appearance} fit={appearance.fit==='cover' ? 'cover' : 'contain'} scene={image.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'}
+        previewWidth={84} galleryBackground="transparent" imageSizes="(max-width: 700px) 85vw, 60vw" />
+      : <OptimizedImg key={image.url} src={image.url} alt={t(image.altEs,image.altEn)} priority sizes="(max-width: 700px) 100vw, 62vw" />}
   </button>
 
   return <section className={styles.shell} aria-label={t('Presentaciones de arte mural','Wall art presentations')}>
@@ -175,30 +176,26 @@ export default function CommercialPresentations({ variants, title, titleEn, init
       <header className={styles.heading}>
         <h1 className={editorial.title}>{artworkTitle}</h1>
         <p className={editorial.meta}>{[historical && t('Versión anterior','Previous version'),t('Edición abierta','Open edition')].filter(Boolean).join(' · ')}</p>
+        {!preview && shown.artworkSku && <Link className={styles.originalLink} href={'/artwork/' + encodeURIComponent(shown.artworkSku) +
+          (activeCountry ? '?country=' + encodeURIComponent(activeCountry) : '')}>
+          {t('Ver obra original y su historia', 'See the original artwork and its story')}
+        </Link>}
       </header>
       <div className={styles.choices}>
-        {selected && printChoiceOrder.map(field=>{
-          const values=customerPrintOptions(available,selected,field)
+        {selected && formFields.map(field => {
+          const values = customerPrintOptions(available, selected, field)
           if (!values.length) return null
           const fieldLabel = t(...labels[field])
-          if (values.length===1) return <div key={field} className={styles.fixedChoice}>
+          if (values.length === 1) return <div key={field} className={styles.fixedChoice}>
             <span>{fieldLabel}</span>
-            <span>{customerPrintLabel(field,values[0].value,t)}</span>
+            <span>{customerPrintLabel(field, values[0].value, t)}</span>
           </div>
-          return <fieldset key={field} className={styles.field}>
-            <legend>{fieldLabel}</legend>
-            <div className={styles.tiles}>{values.map(({value,compatible})=>{
-              const label = customerPrintLabel(field,value,t)
-              const color = field==='frame' && value!=='unframed' ? JSON.parse(value)[0] : null
-              const swatch = color && mockupAppearance({widthMm:1,heightMm:1,attributes:{frame_color:color}},0,true)?.frameColor
-              const adjustment = compatible ? null : t('Ajusta otras opciones','Adjusts other options')
-              return <label key={value} className={`${styles.tile} ${compatible ? '' : styles.adjusts}`} title={adjustment || undefined}>
-                <input type="radio" name={`${controlId}-${field}`} value={value} checked={choices[field]===value}
-                  aria-label={adjustment ? `${label}. ${adjustment}` : undefined} onChange={()=>select(field,value)} />
-                <span>{swatch && <i aria-hidden="true" style={{backgroundColor:swatch}} />}{label}</span>
-              </label>
-            })}</div>
-          </fieldset>
+          return <Select key={field} id={`${controlId}-${field}`} size="sm" labelText={fieldLabel} value={choices[field]}
+            onChange={event => select(field, event.target.value)}>
+            {!choices[field] && <SelectItem value="" disabled text={t('Seleccionar', 'Select')} />}
+            {values.map(({ value, compatible }) => <SelectItem key={value} value={value}
+              text={customerPrintLabel(field, value, t) + (compatible ? '' : t(' · Ajusta otras opciones', ' · Adjusts other options'))} />)}
+          </Select>
         })}
       </div>
       <div className={styles.summary}>
@@ -221,7 +218,6 @@ export default function CommercialPresentations({ variants, title, titleEn, init
       {feedback==='added' && <p role="status">{t('Agregado al carrito','Added to cart')}</p>}
       {feedback==='failed' && <p role="alert">{t('No se pudo agregar el print. Revisa el país y la moneda.','Could not add the print. Check the country and currency.')}</p>}
       {!preview && shown.artworkSku && <div className={styles.secondary}>
-        <Link href={'/artwork/' + encodeURIComponent(shown.artworkSku)}>{t('Conocer la obra','Explore the artwork')}</Link>
         <PrintShare key={shown.id} variantId={shown.id} artworkSku={shown.artworkSku}
           presentation={{title:artworkTitle,description:summary,language:locale.startsWith('en') ? 'en' : 'es'}} />
       </div>}

@@ -216,7 +216,7 @@ export default function Navbar({ storefront = false } = {}) {
    * =========================================================
    */
 
-  const publicNavigation = publicCollectionNavigation(t, { catalogOnly: catalogHeader })
+  const publicNavigation = publicCollectionNavigation(t, { catalogOnly: true })
   const publicIcons = { catalog: Grid, prints: Printer, collectors: ImageIcon, about: Information }
 
   /*
