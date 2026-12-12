@@ -18,7 +18,7 @@ import CompositionSummary from './CompositionSummary'
 import {Button,Checkbox,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Tile,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
-import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,CenterToFit,Close,Copy,Cube,Grid,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,ShoppingCart,TrashCan,Undo,Upload,WarningAlt,ZoomFit,ZoomReset} from '@carbon/icons-react'
+import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,CenterToFit,Close,Copy,Cube,Grid,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,ShoppingCart,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
@@ -28,7 +28,7 @@ import {roomPrintMatrix,roomPrintPlacement,roomSceneScope,visualFrameWidth,wallC
 import {alignWallRow,arrangeWallDrop,bundleWallPrints,calibratedWall,compositionRoomScenes,compositionRoomWall,estimatePhotoWallWidth,estimatedPhotoPlacement,maxWallItems,photoRectanglePlacement,placeWallItem,proportionalPhotoLength,retainWallItemCenters,wallInsertionPosition,wallItemDimensions} from '@/lib/productCatalog/wallSpace'
 import {resolveWallPrintSpecification,sameWallSeries,wallPrintAffinity,wallPrintFields,wallPrintMatches,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
 import styles from './WallSpace.module.css'
-import {CurationCanvasTools,CurationHeader,CurationLayout,CurationPiecePanel} from './CurationLayout'
+import {CurationCanvasTools,CurationHeader,CurationLayout,CurationPiecePanel,CurationSummaryTile} from './CurationLayout'
 
 const Camera=dynamic(()=>import('./WallCamera'),{ssr:false})
 const fields={paper:['Papel','Paper'],frame:['Marco','Frame'],size:['Tamaño','Size'],border:['Borde blanco','White margin'],series:['Serie','Series'],orientation:['Orientación','Orientation']}
@@ -868,8 +868,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     {!expandedWall && mode==='photo' && wall && !calibrating &&
       <Button kind="ghost" size="sm" hasIconOnly renderIcon={Ruler}
         iconDescription={t('Calibrar muro','Calibrate wall')} onClick={()=>setCalibrating(true)} />}
-    {!calibrating && <Button kind={crampedWall ? 'tertiary' : 'ghost'} size="sm" hasIconOnly
-      renderIcon={fullPage ? (expandedWall ? ZoomReset : ZoomFit) : (expandedWall ? Minimize : Maximize)} aria-expanded={expandedWall}
+    {!fullPage && !calibrating && <Button kind={crampedWall ? 'tertiary' : 'ghost'} size="sm" hasIconOnly
+      renderIcon={expandedWall ? Minimize : Maximize} aria-expanded={expandedWall}
       iconDescription={expandedWall ? t('Volver a controles','Back to controls')
         : t('Ampliar muro','Expand wall')} onClick={()=>setExpandedWall(!expandedWall)} />}
     {(showPiecePanel || fullPage) && wall && wallItems.length>1 &&
@@ -912,6 +912,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const Shell = fullPage ? CurationLayout : ComposedModal
   const Body = fullPage ? 'div' : ModalBody
   const Footer = fullPage ? 'footer' : ModalFooter
+  const SummarySurface=fullPage ? CurationSummaryTile : 'div'
   const shellProps = fullPage
     ? {labelledBy:control+'-page-title'}
     : {open:true,size:'lg',className:styles.modal,onClose:requestClose,preventCloseOnClickOutside:true}
@@ -1132,7 +1133,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         </div>
       </form>}
       <div className={styles.workspace} hidden={closeOpen} data-panel={!fullPage && showPiecePanel ? panel : ''} data-expanded={expandedWall}
-        data-piece={showConfiguration} data-catalog={catalogOpen}>
+        data-piece={showConfiguration} data-catalog={catalogOpen} data-summary={selectionOpen}>
       <div className={styles.workArea}>
       <div className={styles.sceneTabs}>
       <Tabs selectedIndex={selectionOpen ? 1 : 0}
@@ -1207,7 +1208,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
             </div>}
           </TabPanel>
           <TabPanel className={styles.viewPanel}>
-            {selectionOpen && <div className={styles.ticketSection}>
+            {selectionOpen && <SummarySurface className={styles.ticketSection}>
               {shoppingTemplate && <div className={styles.summaryActions}>
                 <Button kind="ghost" size="sm" renderIcon={ArrowLeft} onClick={()=>setSelectionOpen(false)}>
                   {t('Volver al espacio','Back to the room')}
@@ -1222,20 +1223,24 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
               {partial && <Checkbox id={control+'-partial'} checked={partialConfirmed}
                 labelText={t('Comprar solo los prints disponibles','Buy only the available prints')+' · '+catalogMoney(availableTotal,chargeCurrency,locale)}
                 onChange={(_, {checked})=>setConfirmedPartial(checked ? partialKey : null)} />}
-            </div>}
+            </SummarySurface>}
           </TabPanel>
         </TabPanels>
         </div>
       </Tabs>
       </div>
-      {fullPage && hasScene && !selectionOpen && !camera && <CurationCanvasTools label={t('Controles del lienzo','Canvas controls')}>
-        {candidate ? placementControls : <>
-          {wallControls}
-          {wall && wallItems.length>1 && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Grid}
-            iconDescription={t('Guías de alineación','Alignment guides')} aria-pressed={showGuides}
-            onClick={()=>setShowGuides(value=>!value)} />}
-        </>}
-      </CurationCanvasTools>}
+      {fullPage && hasScene && !selectionOpen && !camera &&
+        <CurationCanvasTools label={t('Controles del lienzo','Canvas controls')}
+          view={!candidate && !calibrating ? {
+            expanded:expandedWall,zoomLabel:t('Ampliar muro','Expand wall'),
+            resetLabel:t('Restablecer vista del muro','Reset wall view'),onExpandedChange:setExpandedWall,
+          } : undefined}
+          guides={!candidate && wall ? {
+            label:t('Guías de alineación','Alignment guides'),enabled:showGuides,disabled:wallItems.length<2,
+            onToggle:()=>setShowGuides(value=>!value),
+          } : undefined}>
+          {candidate ? placementControls : wallControls}
+        </CurationCanvasTools>}
       {!candidate && !selectionOpen && !camera && estimatedRoom &&
         <p className={styles.scaleNote}>{t('Escala estimada del ambiente','Estimated room scale')}</p>}
       {!candidate && !selectionOpen && !camera && preparingPhoto && photo &&
@@ -1285,9 +1290,9 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     </Body>
     {!closeOpen && <Footer className={styles.footer} data-shopping={shoppingTemplate}>
       {fullPage && <div className={styles.spaceFooter}>
-        {mode==='room' ? <Button kind="tertiary" size="md" renderIcon={Home} disabled={Boolean(candidate)}
+        {mode==='room' ? <Button className={styles.uploadWallButton} kind="tertiary" size="md" renderIcon={Upload} disabled={Boolean(candidate)}
           onClick={()=>{setSelectionOpen(false);changeSpace('photo')}}>{t('Subir mi pared','Upload my wall')}</Button>
-          : photo ? <><Button kind="tertiary" size="md" renderIcon={Upload} disabled={photoBusy || Boolean(candidate)}
+          : photo ? <><Button className={styles.uploadWallButton} kind="tertiary" size="md" renderIcon={Upload} disabled={photoBusy || Boolean(candidate)}
             onClick={()=>{setSelectionOpen(false);photoInput.current?.click()}}>{t('Cambiar espacio','Change space')}</Button>
             <span className={styles.extraPhotoActions}>{photoControls}{arControl}</span></> : <>{photoControls}{arControl}</>}
       </div>}

@@ -1,8 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Accordion, AccordionItem, Button, Theme } from '@carbon/react'
-import { ArrowLeft, Close, Save } from '@carbon/icons-react'
+import { Accordion, AccordionItem, Button, Theme, Tile } from '@carbon/react'
+import { ArrowLeft, Close, Grid, Save, ZoomFit, ZoomReset } from '@carbon/icons-react'
 import styles from './WallSpace.module.css'
 import atmosphere from '../PrintWall.module.css'
 
@@ -31,7 +31,7 @@ export function CurationHeader({ titleId, title, backLabel, closeLabel, saveLabe
   saveDisabled, exitDisabled, scene, catalog }: HeaderProps) {
   return <header className={styles.pageHeader}>
     <div className={styles.pageActions}>
-      <Button kind="ghost" size="sm" renderIcon={ArrowLeft} disabled={exitDisabled} onClick={onExit}>
+      <Button className={styles.backButton} kind="ghost" size="sm" renderIcon={ArrowLeft} disabled={exitDisabled} onClick={onExit}>
         {backLabel}
       </Button>
       <h1 id={titleId} className="cds--visually-hidden">{title}</h1>
@@ -55,6 +55,39 @@ export function CurationPiecePanel({ label, children }: { label: string; childre
   </aside>
 }
 
-export function CurationCanvasTools({ label, children }: { label: string; children: ReactNode }) {
-  return <div className={styles.canvasTools} role="group" aria-label={label}>{children}</div>
+type CanvasToolsProps = {
+  label: string
+  children: ReactNode
+  view?: {
+    expanded: boolean
+    zoomLabel: string
+    resetLabel: string
+    onExpandedChange: (expanded: boolean) => void
+  }
+  guides?: {
+    label: string
+    enabled: boolean
+    disabled: boolean
+    onToggle: () => void
+  }
+}
+
+export function CurationCanvasTools({ label, children, view, guides }: CanvasToolsProps) {
+  return <Tile className={styles.canvasTools}>
+    <div className={styles.canvasToolGroup} role="group" aria-label={label}>
+      {children}
+      {view && <>
+        <Button kind="ghost" size="sm" hasIconOnly renderIcon={ZoomFit}
+          iconDescription={view.zoomLabel} disabled={view.expanded} onClick={() => view.onExpandedChange(true)} />
+        <Button kind="ghost" size="sm" hasIconOnly renderIcon={ZoomReset}
+          iconDescription={view.resetLabel} disabled={!view.expanded} onClick={() => view.onExpandedChange(false)} />
+      </>}
+      {guides && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Grid}
+        iconDescription={guides.label} aria-pressed={guides.enabled} disabled={guides.disabled} onClick={guides.onToggle} />}
+    </div>
+  </Tile>
+}
+
+export function CurationSummaryTile({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <Tile className={`${styles.summaryTile} ${className}`}>{children}</Tile>
 }
