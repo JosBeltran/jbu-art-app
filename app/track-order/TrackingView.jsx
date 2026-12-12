@@ -40,6 +40,8 @@ export function TrackingDetails({order,confirmation=false}) {
       {shipment.url && <> · <a href={shipment.url} target="_blank" rel="noreferrer">{t('Rastrear paquete','Track shipment')}</a></>}
       {shipment.estimate && <p>{t('Entrega estimada','Estimated delivery')} {shipment.estimate}</p>}
     </li>)}</ul> : <p>{t('Sin guía de envío confirmada.','Tracking information has not been confirmed yet.')}</p>}
+    {order.discount>0 && <><p>Subtotal {money(order.subtotal)}</p>
+      <p>{t('Descuento','Discount')} {order.code} −{money(order.discount)}</p></>}
     {order.shippingMinor!=null && <p>{t('Envío','Shipping')} {money(order.shippingMinor/100)}</p>}
     <strong>{t('Total pagado','Total paid')} {money(order.total)}</strong>
   </Tile>

@@ -9,7 +9,7 @@ import { authHeaders } from '@/lib/authHeaders'
 import OrderDeliverySummary from '@/components/delivery/OrderDeliverySummary'
 import PhysicalEditionClaimButton from '@/components/certificates/PhysicalEditionClaimButton'
 import ArtworkImage from '@/components/ArtworkImage'
-import { useI18n, useLocalized } from '@/components/I18nProvider'
+import { useI18n } from '@/components/I18nProvider'
 import { Button, InlineLoading, InlineNotification, ProgressIndicator, ProgressStep, Tag, Tile } from '@carbon/react'
 import { ArrowLeft, ArrowUpRight, Certificate, Checkmark, DeliveryTruck, Package } from '@carbon/icons-react'
 import styles from './OrderDetail.module.css'
@@ -29,7 +29,6 @@ const progressIndex = (status) => ({ PAYMENT_RECEIVED: 0, PROCESSING: 1, SHIPPED
 
 export default function OrderTrackingPage({ params }) {
   const { t, locale } = useI18n()
-  const L = useLocalized()
   const { id } = use(params)
   const router = useRouter()
   const [order, setOrder] = useState(null)
@@ -73,6 +72,7 @@ export default function OrderTrackingPage({ params }) {
   const current = progressIndex(order.status)
   const status = statusMap(t)[order.status] || { label: order.status, type: 'gray' }
   const address = order.shipping_address || {}
+  const charged = value => new Intl.NumberFormat(locale,{style:'currency',currency:order.charged_currency || 'MXN',currencyDisplay:'code'}).format(value)
   const subtotal = items.reduce((sum, item) => sum + Number(item.unit_price_mxn || 0) * Number(item.quantity || 1), 0)
 
   return <main className={styles.page}><div className={styles.shell}>
@@ -88,7 +88,11 @@ export default function OrderTrackingPage({ params }) {
           : money(item.unit_price_mxn)}</p></div>{certificateEligible(item) && <div className={styles.itemAction}>{item.physical_edition_unit_id ? <PhysicalEditionClaimButton orderItemId={item.id} isDelivered={order.status === 'DELIVERED' && order.payment_status === 'PAID'}/> : order.payment_method === 'payment_on_delivery' && order.payment_status !== 'PAID' ? <p>{t('Disponible tras entrega y pago','Available after delivery and payment')}</p> : claimed ? <Button as={Link} href="/collection" kind="tertiary" size="sm" renderIcon={Checkmark}>{t('Ver certificado', 'View certificate')}</Button> : <Button as={Link} href={claimUrl} kind="primary" size="sm" renderIcon={Certificate}>{t('Reclamar certificado', 'Claim certificate')}</Button>}</div>}</article>})}</div></section>
         {tracking && <TrackingDetails order={tracking} />}
       </div>
-      <aside className={styles.aside}><div className={styles.summary}><section className={styles.section}><h2 className={styles.sectionTitle}>{t('Resumen', 'Summary')}</h2><div className={styles.summaryRow}><span>{t('Obras', 'Artworks')}</span><strong>{items.length}</strong></div><div className={styles.summaryRow}><span>{t('Subtotal', 'Subtotal')}</span><strong>{money(subtotal)}</strong></div><div className={`${styles.summaryRow} ${styles.total}`}><span>{t('Total', 'Total')}</span><strong>{money(order.total_amount_mxn || subtotal)}</strong></div></section><section className={styles.section}><h2 className={styles.sectionTitle}>{t('Dirección de entrega', 'Delivery address')}</h2><address className={styles.address}>{address.line1}{address.line2 && <><br/>{address.line2}</>}<br/>{address.city}, {address.state} {address.postal_code}<br/>{address.country}</address></section></div></aside>
+      <aside className={styles.aside}><div className={styles.summary}><section className={styles.section}><h2 className={styles.sectionTitle}>{t('Resumen', 'Summary')}</h2><div className={styles.summaryRow}><span>{t('Obras', 'Artworks')}</span><strong>{items.length}</strong></div><div className={styles.summaryRow}><span>{t('Subtotal', 'Subtotal')}</span><strong>{order.stripe_discount>0 ? charged(order.stripe_subtotal) : money(subtotal)}</strong></div>
+      {order.stripe_discount>0 && <>
+        <div className={styles.summaryRow}><span>{t('Descuento','Discount')} {order.stripe_promotion_code}</span><strong>−{charged(order.stripe_discount)}</strong></div>
+        {order.shipping_amount>0 && <div className={styles.summaryRow}><span>{t('Envío','Shipping')}</span><strong>{charged(order.shipping_amount)}</strong></div>}
+      </>}<div className={`${styles.summaryRow} ${styles.total}`}><span>{t('Total', 'Total')}</span><strong>{order.stripe_discount>0 ? charged(order.charged_amount) : money(order.total_amount_mxn ?? subtotal)}</strong></div></section><section className={styles.section}><h2 className={styles.sectionTitle}>{t('Dirección de entrega', 'Delivery address')}</h2><address className={styles.address}>{address.line1}{address.line2 && <><br/>{address.line2}</>}<br/>{address.city}, {address.state} {address.postal_code}<br/>{address.country}</address></section></div></aside>
     </div>
   </div></main>
 }

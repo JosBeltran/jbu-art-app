@@ -243,7 +243,7 @@ export async function POST(req) {
     const session = await stripe.checkout.sessions.create({
       line_items,
       mode: 'payment',
-      ...(discounts ? { discounts } : {}),
+      ...(discounts ? { discounts } : { allow_promotion_codes: true }),
       success_url: `${siteUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}${printItems.length === cartItems.length ? '&print_cart=1' : ''}`,
       cancel_url: `${siteUrl}/catalog?canceled=true`,
       ...shipping,

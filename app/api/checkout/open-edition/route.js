@@ -79,7 +79,7 @@ export async function POST(request) {
     let session
     try {
       session = await stripe.checkout.sessions.create({
-      mode: 'payment',
+      mode: 'payment', allow_promotion_codes: true,
       ...(buyer?.email ? { customer_email: buyer.email } : {}),
       billing_address_collection: 'required',
       phone_number_collection: { enabled: true },
