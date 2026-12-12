@@ -97,7 +97,7 @@ function ArrangementGuide({corners,guide:[axis,value]}) {
   </svg>
 }
 
-export default function WallSpace({initial,variants,roomScenes,country:preferredCountry,onClose,savedSpace=null,currency=null,requestedCountry=null,detectedCountry=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null}) {
+export default function WallSpace({initial,variants,roomScenes,country:preferredCountry,onClose,savedSpace=null,currency=null,requestedCountry=null,detectedCountry=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null,fullPage=false}) {
   const {t,locale}=useI18n()
   const preference=useCurrency()
   const {globalCountries}=useShipping()
@@ -870,9 +870,18 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     {(widthCm!=='' || heightCm!=='') && !photoPlacement && <InlineNotification kind="warning" lowContrast hideCloseButton
       title={t('Revisa las medidas del área marcada.','Check the dimensions of the marked area.')} />}
   </div>
-  return <ComposedModal open size="lg" className={styles.modal} onClose={requestClose} preventCloseOnClickOutside data-mobile-curation-open="true">
-    <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />
-    <ModalBody className={styles.body}>
+  const Shell = fullPage ? 'section' : ComposedModal
+  const Body = fullPage ? 'div' : ModalBody
+  const Footer = fullPage ? 'footer' : ModalFooter
+  const shellProps = fullPage
+    ? { className:styles.fullPage, 'aria-labelledby':control+'-page-title' }
+    : { open:true, size:'lg', className:styles.modal, onClose:requestClose, preventCloseOnClickOutside:true }
+  return <Shell {...shellProps} data-mobile-curation-open="true">
+    {fullPage ? <header className={styles.pageHeader}>
+      <h1 id={control+'-page-title'}>{t('Curaduría','Curate')}</h1>
+      <Button kind="ghost" size="sm" onClick={requestClose}>{t('Cerrar curaduría','Close curation')}</Button>
+    </header> : <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />}
+    <Body className={styles.body}>
       {!closeOpen && <div className={styles.marketBar}><details className={styles.marketDetails}>
         <summary>{marketName} · {chargeCurrency}</summary>
         <div className={styles.saveMarketControls}>
@@ -1183,8 +1192,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         subtitle={t('Revisa la disponibilidad, el destino y la moneda del carrito.','Check availability, delivery country and cart currency.')} />}
       </div>}
       </div>
-    </ModalBody>
-    {!closeOpen && <ModalFooter className={styles.footer} data-shopping={shoppingTemplate}>
+    </Body>
+    {!closeOpen && <Footer className={styles.footer} data-shopping={shoppingTemplate}>
       <div className={styles.footerInfo} aria-live="polite" aria-atomic="true">
         {shoppingTemplate && <span className={styles.footerCaption}>
           {selectionOpen
@@ -1205,6 +1214,6 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       </Button> : <Button disabled={priceLoading || priceError || !partialConfirmed || (!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
         {purchasable.length || !requests.length ? (shoppingTemplate ? t('Comprar esta selección','Buy this selection') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
       </Button>}
-    </ModalFooter>}
-  </ComposedModal>
+    </Footer>}
+  </Shell>
 }

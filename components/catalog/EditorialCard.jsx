@@ -4,14 +4,14 @@ import ArtworkImage from '@/components/ArtworkImage'
 import styles from '@/app/catalog/Catalog.module.css'
 
 /** @param {{href: string, image?: string | null, sku?: string, title: string, status?: string | null,
- * category?: string | null, details?: string | null, context?: string | null, price?: string | null, secondary?: import('react').ReactNode, heading?: 'h2' | 'h3', revealDetails?: boolean}} props */
-export default function EditorialCard({ href, image, sku, title, status = null, context = null, price = null, secondary = null, heading = 'h2', category = null, details = null, revealDetails = false }) {
+ * category?: string | null, details?: string | null, context?: string | null, price?: string | null, secondary?: import('react').ReactNode, heading?: 'h2' | 'h3', revealDetails?: boolean, preview?: import('react').ReactNode}} props */
+export default function EditorialCard({ href, image, sku, title, status = null, context = null, price = null, secondary = null, heading = 'h2', category = null, details = null, revealDetails = false, preview = null }) {
   const Heading = heading
   return <article className={revealDetails ? styles.imageFirstCard : styles.card}>
     <Link href={href} className={styles.cardLink}>
       <div className={styles.imageLink}>
-        <ArtworkImage key={image || sku} title={title} primaryUrl={image} sku={sku} className={styles.image}
-          sizes="(max-width: 600px) 94vw, (max-width: 1055px) 46vw, 30vw" />
+        {preview || <ArtworkImage key={image || sku} title={title} primaryUrl={image} sku={sku} className={styles.image}
+          sizes="(max-width: 600px) 94vw, (max-width: 1055px) 46vw, 30vw" />}
       </div>
       {!revealDetails && category && <p className={styles.cardCategory}>{category}</p>}
       <div className={styles.caption}>

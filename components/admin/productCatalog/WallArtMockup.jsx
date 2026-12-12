@@ -6,15 +6,15 @@ import {useI18n} from '@/components/I18nProvider'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import styles from './WallArtStudio.module.css'
 
-function MockupImage({image,alt,fit,sizes,onFailure}) {
+function MockupImage({image,alt,fit,sizes,onFailure,loading,allowRetry}) {
   const {t}=useI18n()
   const [failed,setFailed]=useState(false)
   const [attempt,setAttempt]=useState(0)
   if(!image || failed)return <div role="status" style={{fontSize:'.75rem',padding:'.25rem',overflowWrap:'anywhere',color:'#161616',background:'#fff',position:'absolute',inset:0,overflow:'auto'}}>
     {t('No se pudo mostrar la vista previa.','Preview could not be displayed.')}
-    {image && <button type="button" onClick={()=>{setFailed(false);setAttempt(value=>value+1)}}>{t('Reintentar imagen','Retry image')}</button>}
+    {image && allowRetry && <button type="button" onClick={()=>{setFailed(false);setAttempt(value=>value+1)}}>{t('Reintentar imagen','Retry image')}</button>}
   </div>
-  return <img key={attempt} src={image} alt={alt} sizes={sizes} loading="eager" decoding="async"
+  return <img key={attempt} src={image} alt={alt} sizes={sizes} loading={loading} decoding="async"
     style={{position:'absolute',inset:0,width:'100%',height:'100%',display:'block',objectFit:fit || 'contain'}}
     onError={()=>{if(onFailure)onFailure();else setFailed(true)}} />
 }
@@ -23,7 +23,7 @@ export default function WallArtMockup(props) {
   return <Mockup key={JSON.stringify([props.image,props.fallbackImage])} {...props} />
 }
 
-function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, galleryBackground, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
+function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, displayWidth, galleryBackground, loading = "eager", allowRetry = true, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
   const [primaryFailed,setPrimaryFailed]=useState(false)
   const useFallback=(!image || primaryFailed) && Boolean(fallbackImage)
   const source=useFallback ? fallbackImage : image
@@ -32,10 +32,10 @@ function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, bor
   const {ratio,frameColor,frameWidth,insetX,insetY} = appearance
   return <div className={scene === 'wall' ? styles.wall : styles.gallery}
     style={scene === 'gallery' && galleryBackground ? {background:galleryBackground} : undefined}>
-    <div className={styles.print} style={{aspectRatio:ratio,width:`${previewWidth*Math.min(1,ratio)}%`,
+    <div className={styles.print} style={{aspectRatio:ratio,width:`${displayWidth ?? previewWidth*Math.min(1,ratio)}%`,
       boxShadow:frameColor ? `0 0 0 ${frameWidth} ${frameColor}, 4px 6px 10px #23211b55` : undefined}}>
       <div className={styles.printImage} style={{inset:`${insetY}% ${insetX}%`}}>
-        <MockupImage key={source || "missing"} image={source} alt={alt} sizes={imageSizes} fit={fit}
+        <MockupImage key={source || "missing"} image={source} alt={alt} sizes={imageSizes} fit={fit} loading={loading} allowRetry={allowRetry}
           onFailure={!useFallback && fallbackImage && fallbackImage!==image ? ()=>setPrimaryFailed(true) : null} />
       </div>
     </div>

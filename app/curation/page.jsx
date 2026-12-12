@@ -1,3 +1,4 @@
+import { getPrintArtwork, getPrintCommercial, getPrintScenes } from '@/lib/publicPrintDetail.server'
 import CurationEntry from './CurationEntry'
 
 export const metadata = {
@@ -9,5 +10,14 @@ export const metadata = {
 
 export default async function CurationPage({searchParams}) {
   const query=await searchParams
-  return <CurationEntry initialCountry={query?.country || null} initialLanguage={query?.lang || null} />
+  let seed = null
+  if (typeof query?.sku === 'string' && query.sku) {
+    const artwork = await getPrintArtwork(query.sku)
+    if (artwork?.allows_prints) {
+      const { variants } = await getPrintCommercial(artwork.id)
+      const selected = variants.find(row => row.id === query.variant) || variants[0]
+      if (selected) seed = { variant:selected, variants, roomScenes:await getPrintScenes(artwork.id,variants,artwork.primary_image_url) }
+    }
+  }
+  return <CurationEntry seed={seed} initialCountry={query?.country || null} initialLanguage={query?.lang || null} />
 }

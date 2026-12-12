@@ -14,13 +14,13 @@ import { useCurrency } from '@/components/CurrencyProvider'
 import ShippingBenefit from '@/components/shipping/ShippingBenefit'
 import { useShipping } from '@/components/shipping/ShippingProvider'
 import { useCart } from '@/context/CartContext'
-import WallSpaceLauncher from '@/components/prints/space/WallSpaceLauncher'
 import RoomScene from '@/components/prints/RoomScene'
 import {matchingRoomScenes,roomPrintPlacement,roomSceneScope} from '@/lib/productCatalog/roomScene'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import { customerPrintChoices, customerPrintLabel, customerPrintOptions, printChoiceOrder, resolveCustomerPrint } from '@/lib/productCatalog/customerPrintConfiguration'
 import { catalogMoney, fineArtLineType, marketVariant, printMarketOptions } from '@/lib/productCatalog/commerce'
+import {printDisplayWidth} from '@/lib/productCatalog/printDisplayScale'
 import styles from './CommercialPresentations.module.css'
 
 const formFields = ['size', 'paper', 'frame', 'border']
@@ -117,12 +117,18 @@ export default function CommercialPresentations({ variants, title, titleEn, init
     .map(field=>customerPrintLabel(field,choices[field],t)).join(' · ')
 
   const canCurate=!preview && appearance.widthMm>0 && appearance.heightMm>0
-  const renderPreview=(open,roomPreview=false)=>image && <button type="button" className={styles.expand}
-    aria-label={canCurate ? t('Abrir curaduría','Open Curate') : t('Ampliar vista del print','Enlarge print preview')} onClick={open}>
-    {roomPreview ? showRoom() : illustration
+  const displayWidth = printDisplayWidth(appearance,available)
+  const curationHref = '/curation?' + new URLSearchParams({
+    sku:shown.artworkSku, variant:shown.id, ...(activeCountry ? {country:activeCountry} : {}),
+  })
+  const productPreview = image && <button type="button" className={styles.expand}
+    aria-label={t('Ampliar vista del print','Enlarge print preview')} onClick={()=>dialog.current?.showModal()}>
+    {!canCurate && useRoom ? showRoom() : illustration
       ? <WallArtMockup image={image.url} alt={artworkTitle} variant={appearance} fit={appearance.fit==='cover' ? 'cover' : 'contain'} scene={image.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'}
-        previewWidth={84} galleryBackground="transparent" imageSizes="(max-width: 700px) 85vw, 60vw" />
-      : <OptimizedImg key={image.url} src={image.url} alt={t(image.altEs,image.altEn)} priority sizes="(max-width: 700px) 100vw, 62vw" />}
+        previewWidth={84} displayWidth={image.scene === 'gallery' ? displayWidth : undefined} galleryBackground="transparent" imageSizes="(max-width: 700px) 85vw, 60vw" />
+      : <span className={styles.productStage}><OptimizedImg key={image.url} src={image.url}
+          alt={t(image.altEs,image.altEn)} priority sizes="(max-width: 700px) 100vw, 65vw"
+          style={displayWidth ? {width:displayWidth+'%',aspectRatio:appearance.widthMm/appearance.heightMm} : undefined} /></span>}
   </button>
 
   return <section className={styles.shell} aria-label={t('Presentaciones de arte mural','Wall art presentations')}>
@@ -137,9 +143,11 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         <Button kind="ghost" size="sm" aria-pressed={Boolean(useRoom)} disabled={!room?.fits || failedPreview===roomKey}
           onClick={()=>setRoomView(true)}>{t('Vista en ambiente','Room view')}</Button>
       </div>}
-      {canCurate ? <WallSpaceLauncher curate renderPreview={renderPreview}
-        initial={{variant:shown}} variants={variants} roomScenes={roomScenes} country={activeCountry} />
-        : renderPreview(()=>dialog.current?.showModal(),useRoom)}
+      {productPreview}
+      {canCurate && <div className={styles.galleryActions}>
+        <Button as={Link} href={curationHref}>{t('Abrir curaduría','Open curation')}</Button>
+        {dimensions && <span>{dimensions} · {t('Escala relativa','Relative scale')}</span>}
+      </div>}
       {!canCurate && scene && scenes.length>1 && <Select id={`${controlId}-scene`} labelText={t('Ambiente','Room')} value={scene.id}
         onChange={event=>{setSceneChoice({scope:sceneScope,id:event.target.value});setRoomView(true)}}>
         {scenes.map(entry=><SelectItem key={entry.id} value={entry.id} text={entry.name} />)}
@@ -165,9 +173,9 @@ export default function CommercialPresentations({ variants, title, titleEn, init
                 scene={entry.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'} />
             : <OptimizedImg src={entry.url} alt="" sizes="80px" />}
         </button>)}</div>}
-      {!canCurate && image && <dialog ref={dialog} className={styles.dialog} aria-label={t('Vista ampliada','Enlarged preview')}>
+      {image && <dialog ref={dialog} className={styles.dialog} aria-label={t('Vista ampliada','Enlarged preview')}>
         <form method="dialog"><Button type="submit" kind="ghost" size="sm">{t('Cerrar','Close')}</Button></form>
-        {useRoom ? showRoom() : illustration
+        {!canCurate && useRoom ? showRoom() : illustration
           ? <WallArtMockup image={image.url} alt={artworkTitle} variant={appearance} fit={appearance.fit==='cover' ? 'cover' : 'contain'} scene={image.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'} />
           : <OptimizedImg src={image.url} alt={t(image.altEs,image.altEn)} sizes="85vw" />}
       </dialog>}

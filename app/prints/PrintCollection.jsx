@@ -10,6 +10,7 @@ import { artworkPrintHref } from '@/lib/printRoutes'
 import { catalogMoney } from '@/lib/productCatalog/commerce'
 import { useCurrency } from '@/components/CurrencyProvider'
 import { useI18n } from '@/components/I18nProvider'
+import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import EditorialCard from '@/components/catalog/EditorialCard'
 import FilterToolbar from '@/components/catalog/FilterToolbar'
 import { customerPrintLabel } from '@/lib/productCatalog/customerPrintConfiguration'
@@ -72,7 +73,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
     groups.get(row.artworkSku).push(row)
   }
   const records = [...groups.values()].map(rows => ({
-    ...rows[0],
+    ...(framing || frameColor ? rows.find(row => !row.illustration) || rows[0] : rows[0]),
     startingPrice: rows.filter(row=>row.price!=null).reduce((min,row)=>Math.min(min ?? Infinity,row.price),null),
     editions: [...new Set(rows.map(row => row.edition))],
     multiplePrices: rows.some(row => row.price !== rows[0].price),
@@ -128,8 +129,16 @@ export default function PrintCollection({ options, countries = [], partial = fal
         const title = t(row.artworkTitle, row.artworkTitleEn)
         const editions = row.editions.map(value => value === 'OPEN' ? t('Edición abierta', 'Open Edition') : t('Edición limitada', 'Limited Edition'))
         const href=artworkPrintHref(row.artworkSku,{variant:row.id,country:params.get('country') || country})
-        return <EditorialCard revealDetails key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category="Fine Art Print"
-          context={[size, frameColor && customerPrintLabel('frame_part', frameColor, t), ...editions].filter(Boolean).join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
+        const filteredFrame = framing || frameColor
+        const frameLabel = row.frame ? customerPrintLabel('frame',row.frame,t) : customerPrintLabel('framing',row.framing,t)
+        const geometry = row.previewGeometry
+        const preview = filteredFrame && row.illustration && geometry?.widthMm > 0 && geometry?.heightMm > 0
+          ? <WallArtMockup image={row.image} alt={title} variant={{...geometry,attributes:{frame_color:row.frameColor}}}
+              fit={geometry.fit} borderMm={geometry.borderMm} framed={row.framing === 'framed'}
+              galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
+          : null
+        return <EditorialCard revealDetails preview={preview} status={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category="Fine Art Print"
+          context={[size, ...editions].filter(Boolean).join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
             : (row.multiplePrices ? t('Desde ', 'From ') : '') + catalogMoney(Math.round(row.startingPrice*100),chargeCurrency,locale)} />
       })}
     </div>

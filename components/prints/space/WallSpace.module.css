@@ -464,3 +464,10 @@
     font-size:inherit;
   }
 }
+
+.fullPage { display:flex; flex-direction:column; height:100dvh; min-width:0; background:var(--cds-background); }
+.pageHeader { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.65rem 1rem; border-bottom:1px solid var(--cds-border-subtle); }
+.pageHeader h1 { font-size:1.3rem; }
+.fullPage .body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; }
+.fullPage .workspace { min-height:min(25rem,60dvh); }
+.fullPage .footer { flex:none; padding-bottom:env(safe-area-inset-bottom, 0px); }

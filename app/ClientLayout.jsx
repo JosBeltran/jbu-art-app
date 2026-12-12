@@ -27,8 +27,9 @@ function ThemedShell({ children }) {
   // El espacio del coleccionista tiene su propia cabecera y barra inferior.
   const isAccountPage = pathname === '/auctions' ||
     ['/profile', '/collection', '/offers', '/notifications', '/studio'].some(path => pathname === path || pathname.startsWith(`${path}/`));
-  const showPublicHeader = !isAuthPage && !isAdminPage && !isVerifyPage && !isAccountPage;
-  const showPublicBottomNav = !isAdminPage && !isVerifyPage && !isAccountPage;
+  const isCurationPage = pathname === '/curation' || pathname.startsWith('/curation/');
+  const showPublicHeader = !isCurationPage && !isAuthPage && !isAdminPage && !isVerifyPage && !isAccountPage;
+  const showPublicBottomNav = !isCurationPage && !isAdminPage && !isVerifyPage && !isAccountPage;
 
   return (
     // El tema cambia entre 'g10' (claro) y 'g100' (oscuro) según la preferencia del usuario.
