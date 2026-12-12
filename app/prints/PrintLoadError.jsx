@@ -8,7 +8,7 @@ import styles from '@/app/catalog/Catalog.module.css'
 
 export function PrintLoading() {
   const {t}=useI18n()
-  return <p className={styles.empty} role="status">{t('Cargando prints…','Loading prints…')}</p>
+  return <p className={styles.empty} role="status">{t('Cargando l\u00e1minas…','Loading prints…')}</p>
 }
 
 export default function PrintLoadError({ partial = false } = {}) {
@@ -17,10 +17,10 @@ export default function PrintLoadError({ partial = false } = {}) {
   const { t } = useI18n()
   return <div className={styles.empty} aria-busy={retrying}>
     <p role="status">{retrying
-      ? t('Cargando prints…','Loading prints…')
+      ? t('Cargando l\u00e1minas…','Loading prints…')
       : partial
-        ? t('Algunas opciones de print no se pudieron cargar.','Some print options could not be loaded.')
-        : t('No pudimos cargar los prints en este momento.','We could not load the prints right now.')}</p>
+        ? t('Algunas opciones de l\u00e1mina no se pudieron cargar.','Some print options could not be loaded.')
+        : t('No pudimos cargar las l\u00e1minas en este momento.','We could not load the prints right now.')}</p>
     <Button kind="tertiary" size="sm" disabled={retrying} onClick={()=>startRetry(()=>router.refresh())}>
       {t('Reintentar','Retry')}
     </Button>

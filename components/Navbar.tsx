@@ -3,6 +3,8 @@
 import NotificationBell from '@/components/notifications/NotificationBell'
 import LogoJBU from '@/components/jbu/LogoJBU'
 import { Suspense, useState, useEffect, useCallback } from 'react'
+import type { ComponentProps, ComponentType } from 'react'
+import type { User } from '@supabase/supabase-js'
 import { usePathname } from 'next/navigation'
 import CatalogHeaderSearch from '@/components/nav/CatalogHeaderSearch'
 import CollectionNavLink from '@/components/nav/CollectionNavLink'
@@ -22,12 +24,14 @@ import { publicCollectionNavigation, usesCatalogHeader } from '@/lib/publicNavig
 
 
 import {
+  Button,
   Header,
   HeaderName,
   HeaderNavigation,
   HeaderGlobalBar,
   HeaderGlobalAction,
   HeaderMenuButton,
+  Modal,
   SideNav,
   SideNavItems,
   SideNavLink,
@@ -46,24 +50,32 @@ import {
   Sun,
 } from '@carbon/icons-react'
 
-const HGA: any = HeaderGlobalAction
+// Carbon forwards these props to its polymorphic Button.
+const HGA = HeaderGlobalAction as ComponentType<ComponentProps<typeof HeaderGlobalAction> & {
+  as?: 'a'
+  href?: string
+  disabled?: boolean
+  title?: string
+}>
 
 export default function Navbar({ storefront = false } = {}) {
-  const [user, setUser] = useState<any>(null)
-  const [profile, setProfile] = useState<any>(null)
+  const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<{ xp?: number; user_xp?: number } | null>(null)
+  const [preferencesOpen, setPreferencesOpen] = useState(false)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
 
   const { cart } = useCart()
   const { dark, toggleTheme } = useAppTheme()
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const pathname = usePathname()
+  const printDetail = pathname.startsWith('/prints/')
   const access = useAccountAccess(user?.id)
   const catalogHeader = usesCatalogHeader(pathname)
 
   const itemCount = cart.reduce(
-    (acc: number, item: any) => acc + (item.quantity || 1),
+    (acc: number, item: { quantity?: number }) => acc + (item.quantity || 1),
     0
   )
 
@@ -206,8 +218,7 @@ export default function Navbar({ storefront = false } = {}) {
     getUserLevelInfo(userXp)
 
   const levelTitle =
-    currentLevel?.name ||
-    (currentLevel as any)?.title ||
+    (lang === 'en' ? currentLevel?.name_en : currentLevel?.name) ||
     t('Coleccionista', 'Collector')
 
   /*
@@ -395,6 +406,10 @@ export default function Navbar({ storefront = false } = {}) {
                 </>
               )}
 
+              {printDetail ? <HGA aria-label={t('Preferencias','Preferences')}
+                tooltipAlignment="end" onClick={() => setPreferencesOpen(true)}>
+                <Settings size={20} />
+              </HGA> : <>
               {isAdmin && <><LanguageToggle /><CurrencyToggle /></>}
 
               <HGA
@@ -406,6 +421,7 @@ export default function Navbar({ storefront = false } = {}) {
               >
                 {dark ? <Sun size={20} /> : <Moon size={20} />}
               </HGA>
+              </>}
             </div>
           </HeaderGlobalBar>
         </Header>
@@ -427,7 +443,7 @@ export default function Navbar({ storefront = false } = {}) {
           >
             <SideNavItems>
               <div className="px-4 py-2">
-                {isAdmin && <><LanguageToggle /><CurrencyToggle /></>}
+                {(isAdmin || printDetail) && <><LanguageToggle /><CurrencyToggle /></>}
               </div>
 
               {/* Public pages */}
@@ -507,6 +523,17 @@ export default function Navbar({ storefront = false } = {}) {
           CART DRAWER
           ===================================================== */}
 
+      {printDetail && <Modal open={preferencesOpen} passiveModal size="xs"
+        modalHeading={t('Preferencias','Preferences')} closeButtonLabel={t('Cerrar','Close')}
+        onRequestClose={() => setPreferencesOpen(false)}>
+        <div className={styles.preferences}>
+          <LanguageToggle />
+          <CurrencyToggle />
+          <Button kind="tertiary" size="sm" onClick={toggleTheme}>
+            {dark ? t('Modo claro','Light mode') : t('Modo oscuro','Dark mode')}
+          </Button>
+        </div>
+      </Modal>}
       <CartDrawer
         isOpen={isDrawerOpen}
         onClose={() =>

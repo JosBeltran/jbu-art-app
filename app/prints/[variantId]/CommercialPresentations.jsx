@@ -5,10 +5,10 @@ import PrintLoadError from '../PrintLoadError'
 import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Image, ShoppingCart } from '@carbon/icons-react'
+import { ChevronLeft, ChevronRight, Image, ShoppingCart } from '@carbon/icons-react'
 import PrintShare from '@/components/share/PrintShare'
 import editorial from '@/components/catalog/Editorial.module.css'
-import { Button, Select, SelectItem } from '@carbon/react'
+import { Button, Link as CarbonLink, Select, SelectItem } from '@carbon/react'
 import { useI18n } from '@/components/I18nProvider'
 import { useMarket } from '@/components/market/MarketProvider'
 import { useCurrency } from '@/components/CurrencyProvider'
@@ -24,6 +24,7 @@ import { customerPrintChoices, customerPrintLabel, customerPrintOptions, printCh
 import { catalogMoney, fineArtLineType, marketVariant, printMarketOptions } from '@/lib/productCatalog/commerce'
 import {printDisplayWidth} from '@/lib/productCatalog/printDisplayScale'
 import styles from './CommercialPresentations.module.css'
+import { PrintCartToast, PrintConfiguration, PrintOptionField } from './PrintConfiguration'
 
 const formFields = ['size', 'paper', 'frame', 'border']
 const publicFields = ['size', 'frame', 'border']
@@ -53,8 +54,6 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   const controlId = useId()
   const dialog = useRef(null)
   const [galleryOpen,setGalleryOpen]=useState(false)
-  const [optionsOpen,setOptionsOpen]=useState(false)
-  const optionsToggle=useRef(null)
   const { options:available, alternateCurrency } = printMarketOptions(variants,activeCountry,chargeCurrency,preview)
   const preferred = variants.find(row=>row.id===id)
   const selected = available.find(row=>row.id===id) || available[0]
@@ -71,7 +70,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   const artworkTitle = t(title,titleEn || title)
   const selectionKey = JSON.stringify([shown.id,activeCountry,chargeCurrency])
   const feedback = status?.key===selectionKey ? status.state : null
-  const priceText = displayPrice ? catalogMoney(displayPrice.amountMinor,displayPrice.currency,locale)
+  const priceText = displayPrice ? catalogMoney(displayPrice.amountMinor,displayPrice.currency,locale,{ compactMxn: !preview })
     : activeCountry ? partial
         ? t('No se pudo confirmar la disponibilidad para este destino','Availability could not be confirmed for this destination')
         : t('Sin precio disponible para este mercado','Unavailable in this market')
@@ -127,13 +126,20 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   const summary = printChoiceOrder.filter(field=>field!=='size' && choices[field])
     .map(field=>customerPrintLabel(field,choices[field],t)).join(' · ')
 
+  const frameColor = choices.frame_color || choices.frame_material
+  const configurationSummary = [
+    choices.size && customerPrintLabel('size',choices.size,t),
+    choices.frame && (frameColor ? customerPrintLabel('frame_part',frameColor,t) : customerPrintLabel('frame',choices.frame,t)),
+    choices.border && customerPrintLabel('border',choices.border,t),
+  ].filter(Boolean).join(' � ')
+
   const canCurate=!preview && appearance.widthMm>0 && appearance.heightMm>0
   const displayWidth = printDisplayWidth(appearance,available)
   const curationHref = '/curation?' + new URLSearchParams({
     sku:shown.artworkSku, variant:shown.id, ...(activeCountry ? {country:activeCountry} : {}),
   })
   const studioPreview = image && <button type="button" className={styles.expand}
-    aria-label={t('Ampliar vista del print','Enlarge print preview')} onClick={()=>setGalleryOpen(true)}>
+    aria-label={t('Ampliar vista de la l\u00e1mina','Enlarge print preview')} onClick={()=>setGalleryOpen(true)}>
     {!canCurate && useRoom ? showRoom() : illustration
       ? <WallArtMockup image={image.url} alt={artworkTitle} variant={appearance} fit={appearance.fit==='cover' ? 'cover' : 'contain'} scene={image.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'}
         previewWidth={84} displayWidth={image.scene === 'gallery' ? displayWidth : undefined} backlight={preview && image.scene === 'gallery'} galleryBackground="transparent" imageSizes="(max-width: 700px) 85vw, 60vw" />
@@ -142,10 +148,59 @@ export default function CommercialPresentations({ variants, title, titleEn, init
           style={displayWidth ? {width:displayWidth+'%',aspectRatio:appearance.widthMm/appearance.heightMm} : undefined} /></span>}
   </button>
 
+  const configuration = <div className={`${editorial.identity} ${styles.options}`}>
+      <header className={styles.heading}>
+        {preview && <h1 className={editorial.title}>{artworkTitle}</h1>}
+        <p className={editorial.meta}>{[historical && t('Versión anterior','Previous version'),t('Edición abierta','Open edition')].filter(Boolean).join(' · ')}</p>
+        {!preview && shown.artworkSku && <CarbonLink className={styles.originalLink} href={'/artwork/' + encodeURIComponent(shown.artworkSku) +
+          (activeCountry ? '?country=' + encodeURIComponent(activeCountry) : '')}>
+          {t('Ver obra original y su historia', 'See the original artwork and its story')}
+        </CarbonLink>}
+      </header>
+      <div className={styles.choices}>
+        {selected && (preview ? formFields : publicFields).map(field => {
+          const values = customerPrintOptions(available, selected, field)
+          if (!values.length) return null
+          return <PrintOptionField key={field} id={`${controlId}-${field}`}
+            label={t(...labels[field])} value={choices[field]} placeholder={t('Seleccionar','Select')}
+            onChange={value=>select(field,value)}
+            options={values.map(({value,compatible})=>({
+              value,
+              label:customerPrintLabel(field,value,t) + (values.length===1 || compatible ? '' : t(' � Ajusta opciones',' � Adjusts options')),
+            }))} />
+        })}
+      </div>
+      <div className={styles.summary}>
+        <p>{[t('Impresi\u00f3n art\u00edstica','Fine Art Print'),choices.paper && customerPrintLabel('paper',choices.paper,t)].filter(Boolean).join(' · ')}</p>
+      </div>
+      {preview && <Select id={`${controlId}-country`} labelText={t('País de entrega','Delivery country')} value={activeCountry || ''} disabled>
+        <SelectItem value="" text={t('Seleccionar','Select')} />
+        {(globalCountries || []).map(code=><SelectItem key={code} value={code} text={countryNames.of(code)} />)}
+      </Select>}
+      <details className={styles.specifications}>
+        <summary>{t('Acerca de esta l\u00e1mina','About this print')}</summary>
+        {dimensions && <p>{dimensions} · {t('Vista ilustrativa a escala relativa','Illustrative view at relative scale')}</p>}
+        {t(shown.description,shown.descriptionEn) && <p>{t(shown.description,shown.descriptionEn)}</p>}
+      </details>
+      {!preview && shown.artworkSku && <div className={styles.secondary}>
+        <PrintShare key={shown.id} variantId={shown.id} artworkSku={shown.artworkSku}
+          presentation={{title:artworkTitle,description:summary,language:locale.startsWith('en') ? 'en' : 'es'}} />
+      </div>}
+      {partial && <PrintLoadError partial />}
+      {alternateCurrency && currency===alternateCurrency && <p className={styles.caption} role="status">
+        {t('La moneda de pago aún no está disponible.','The payment currency is not yet available.')}
+      </p>}
+      {alternateCurrency && currency!==alternateCurrency && <Button kind="tertiary" size="sm"
+        onClick={()=>setCurrency(alternateCurrency)}>{t('Cambiar moneda a','Switch currency to')} {alternateCurrency}</Button>}
+      {preview && <div className={styles.purchase}>
+        <p className={displayPrice ? editorial.price : styles.caption}>{priceText}</p>
+      </div>}
+      </div>
+
   return <section className={`${styles.shell} ${preview ? '' : styles.wallDetail}`} aria-label={t('Presentaciones de arte mural','Wall art presentations')}>
     {!preview && <h1 className="cds--visually-hidden">{artworkTitle}</h1>}
     <div className={styles.gallery}>
-      {preview && scene && <div className={styles.previewModes} role="group" aria-label={t('Vista del print','Print view')}>
+      {preview && scene && <div className={styles.previewModes} role="group" aria-label={t('Vista de la l\u00e1mina','Print view')}>
         <Button kind="ghost" size="sm" aria-pressed={!useRoom} onClick={()=>setRoomView(false)}>{t('Vista del producto','Product view')}</Button>
         <Button kind="ghost" size="sm" aria-pressed={Boolean(useRoom)} disabled={!room?.fits || failedPreview===roomKey}
           onClick={()=>setRoomView(true)}>{t('Vista en ambiente','Room view')}</Button>
@@ -154,7 +209,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         <div className={wallRoom ? styles.wallRoom : styles.wallArtwork}
           style={wallRoom ? {'--room-ratio':wallRoom.width/wallRoom.height} : wallSize}>
           <button type="button" className={styles.expand}
-            aria-label={t('Ampliar vista del print','Enlarge print preview')} onClick={()=>setGalleryOpen(true)}>
+            aria-label={t('Ampliar vista de la l\u00e1mina','Enlarge print preview')} onClick={()=>setGalleryOpen(true)}>
             {wallRoom ? <RoomScene scene={wallRoom} print={print} source={source} alt={artworkTitle}
               onImageError={()=>{setFailedPreview(JSON.stringify([wallRoom.id,shown.id]));setWallSceneId(null)}} />
               : (source || shown.gallery[0]?.illustration) && dimensions
@@ -164,13 +219,24 @@ export default function CommercialPresentations({ variants, title, titleEn, init
                     imageSizes="(max-width: 700px) 90vw, 70vw" />
                 : neutralImage && <OptimizedImg src={neutralImage} alt={artworkTitle} priority sizes="(max-width: 700px) 90vw, 70vw" />}
           </button>
-          {!wallRoom && dimensions && <p className={styles.wallMeasure}>{dimensions}</p>}
+          {!wallRoom && dimensions && <p className={styles.wallMeasure}>
+            {dimensions}
+            {choices.border && choices.border!=='0' && ` � ${t('Borde','Margin')} ${customerPrintLabel('border',choices.border,t)}`}
+          </p>}
         </div>
         {wallRoom && <Button className={styles.wallPrevious} kind="tertiary" hasIconOnly renderIcon={ChevronLeft}
           iconDescription={t('Vista anterior','Previous view')} onClick={()=>setWallSceneId(wallRooms[wallRoomIndex-1]?.id || null)} />}
         {nextWallRoom && <Button className={styles.wallNext} kind="tertiary" hasIconOnly renderIcon={ChevronRight}
           iconDescription={t('Vista siguiente','Next view')} onClick={()=>setWallSceneId(nextWallRoom.id)} />}
-        {wallRoom && <div className={styles.wallThumbnails} role="group" aria-label={t('Vistas del print','Print views')}>
+        {wallRooms.length>0 && <div className={styles.wallPagination} role="group" aria-label={t('Vistas de la l\u00e1mina','Print views')}>
+          {[{id:null,name:neutralLabel},...wallRooms].map((room,index)=>
+            <Button key={room.id || 'neutral'} kind="ghost" size="sm" className={styles.viewIndicator}
+              aria-label={`${index+1} / ${wallRooms.length+1} � ${room.name}`}
+              aria-pressed={room.id===(wallRoom?.id || null)} onClick={()=>setWallSceneId(room.id)}>
+              <span aria-hidden="true" />
+            </Button>)}
+        </div>}
+        {wallRoom && <div className={styles.wallThumbnails} role="group" aria-label={t('Vistas de la l\u00e1mina','Print views')}>
           {[{id:null,name:neutralLabel,url:neutralImage},...wallRooms].map(room=>
             <button type="button" key={room.id || 'neutral'} title={room.name} aria-label={room.name}
               aria-pressed={room.id===wallRoom.id} onClick={()=>setWallSceneId(room.id)}>
@@ -195,7 +261,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
       {preview && images.length > 1 && <div className={styles.thumbnails}>{images.map((entry,index) =>
         <button type="button" key={entry.key} aria-pressed={image?.key===entry.key}
           aria-label={entry.illustration
-            ? entry.scene==='wall' ? t('Vista en pared','Wall view') : t('Vista del print','Print view')
+            ? entry.scene==='wall' ? t('Vista en pared','Wall view') : t('Vista de la l\u00e1mina','Print view')
             : t(`Foto ${index+1}`,`Photo ${index+1}`)}
           onClick={()=>{setPhoto({id:shown.id,key:entry.key});setRoomView(false)}}>
           {entry.illustration && appearance.widthMm && appearance.heightMm
@@ -212,74 +278,14 @@ export default function CommercialPresentations({ variants, title, titleEn, init
           : <span className={styles.productStage}><OptimizedImg src={neutralImage} alt={artworkTitle} sizes="85vw"
             style={displayWidth ? {width:displayWidth+'%',aspectRatio:appearance.widthMm/appearance.heightMm} : undefined} /></span>} />}
     </div>
-    <div className={preview ? undefined : styles.wallDock} onKeyDown={event=>{
-      if (preview || !optionsOpen || event.key!=='Escape' || event.defaultPrevented) return
-      setOptionsOpen(false)
-      optionsToggle.current?.focus()
-    }}>
-      {!preview && <button type="button" ref={optionsToggle} className={styles.wallToggle}
-        aria-expanded={optionsOpen} aria-controls={controlId+'-options'} onClick={()=>setOptionsOpen(open=>!open)}>
-        <span className={styles.wallToggleText}>
-          <span>{artworkTitle}</span><strong aria-live="polite">{priceText}</strong>
-        </span>
-        <span className={styles.wallToggleIcon} aria-hidden="true">{optionsOpen ? <ChevronUp /> : <ChevronDown />}</span>
-      </button>}
-      <div id={controlId+'-options'} hidden={!preview && !optionsOpen}
-        className={`${editorial.identity} ${styles.options} ${preview ? '' : styles.wallOptions}`}>
-      <header className={styles.heading}>
-        {preview && <h1 className={editorial.title}>{artworkTitle}</h1>}
-        <p className={editorial.meta}>{[historical && t('Versión anterior','Previous version'),t('Edición abierta','Open edition')].filter(Boolean).join(' · ')}</p>
-        {!preview && shown.artworkSku && <Link className={styles.originalLink} href={'/artwork/' + encodeURIComponent(shown.artworkSku) +
-          (activeCountry ? '?country=' + encodeURIComponent(activeCountry) : '')}>
-          {t('Ver obra original y su historia', 'See the original artwork and its story')}
-        </Link>}
-      </header>
-      <div className={styles.choices}>
-        {selected && (preview ? formFields : publicFields).map(field => {
-          const values = customerPrintOptions(available, selected, field)
-          if (!values.length) return null
-          const fieldLabel = t(...labels[field])
-          if (values.length === 1) return <div key={field} className={styles.fixedChoice}>
-            <span>{fieldLabel}</span>
-            <span>{customerPrintLabel(field, values[0].value, t)}</span>
-          </div>
-          return <Select key={field} id={`${controlId}-${field}`} size="sm" labelText={fieldLabel} value={choices[field]}
-            onChange={event => select(field, event.target.value)}>
-            {!choices[field] && <SelectItem value="" disabled text={t('Seleccionar', 'Select')} />}
-            {values.map(({ value, compatible }) => <SelectItem key={value} value={value}
-              text={customerPrintLabel(field, value, t) + (compatible ? '' : t(' · Ajusta otras opciones', ' · Adjusts other options'))} />)}
-          </Select>
-        })}
-      </div>
-      <div className={styles.summary}>
-        <p>{['Fine Art Print',choices.paper && customerPrintLabel('paper',choices.paper,t)].filter(Boolean).join(' · ')}</p>
-      </div>
-      {preview && <Select id={`${controlId}-country`} labelText={t('País de entrega','Delivery country')} value={activeCountry || ''} disabled>
-        <SelectItem value="" text={t('Seleccionar','Select')} />
-        {(globalCountries || []).map(code=><SelectItem key={code} value={code} text={countryNames.of(code)} />)}
-      </Select>}
-      <details className={styles.specifications}>
-        <summary>{t('Acerca de este print','About this print')}</summary>
-        {dimensions && <p>{dimensions} · {t('Vista ilustrativa a escala relativa','Illustrative view at relative scale')}</p>}
-        {t(shown.description,shown.descriptionEn) && <p>{t(shown.description,shown.descriptionEn)}</p>}
-      </details>
-      {!preview && shown.artworkSku && <div className={styles.secondary}>
-        <PrintShare key={shown.id} variantId={shown.id} artworkSku={shown.artworkSku}
-          presentation={{title:artworkTitle,description:summary,language:locale.startsWith('en') ? 'en' : 'es'}} />
-      </div>}
-      {partial && <PrintLoadError partial />}
-      {alternateCurrency && currency===alternateCurrency && <p className={styles.caption} role="status">
-        {t('La moneda de pago aún no está disponible.','The payment currency is not yet available.')}
-      </p>}
-      {alternateCurrency && currency!==alternateCurrency && <Button kind="tertiary" size="sm"
-        onClick={()=>setCurrency(alternateCurrency)}>{t('Cambiar moneda a','Switch currency to')} {alternateCurrency}</Button>}
-      {preview && <div className={styles.purchase}>
-        <p className={displayPrice ? editorial.price : styles.caption}>{priceText}</p>
-      </div>}
-      </div>
-    </div>
+    {preview ? configuration : <PrintConfiguration name={artworkTitle} price={priceText}
+      summary={configurationSummary}>{configuration}</PrintConfiguration>}
+    {!preview && (feedback==='added' || feedback==='failed') && <PrintCartToast
+      kind={feedback==='added' ? 'success' : 'error'}
+      title={feedback==='added' ? t('Agregado al carrito','Added to cart') : t('No se pudo agregar la l\u00e1mina.','Could not add the print.')}
+      closeLabel={t('Cerrar notificaci\u00f3n','Close notification')} onClose={()=>setStatus(null)} />}
     {!preview && <div className={styles.wallActions}>
-      {canCurate && <Button kind="tertiary" size="sm" renderIcon={Image} as={Link} href={curationHref}>
+      {canCurate && <Button kind="tertiary" size="md" renderIcon={Image} as={Link} href={curationHref}>
         {t('Ver en tu espacio','View in your space')}
       </Button>}
       <div className={styles.wallBuy}>
@@ -287,9 +293,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
           item={{id:selected.id,type:fineArtLineType,allowed_shipping_countries:[activeCountry],
             artwork:{allowed_shipping_countries:selected.countries,shipping_policy_ids:selected.shippingPolicyIds}}}
           destination={activeCountry} artwork={{id:selected.artworkId,sku:selected.artworkSku,title:artworkTitle}} />}
-        {feedback==='added' && <span role="status">{t('Agregado al carrito','Added to cart')}</span>}
-        {feedback==='failed' && <span role="alert">{t('No se pudo agregar el print.','Could not add the print.')}</span>}
-        <Button size="sm" renderIcon={ShoppingCart} disabled={!price || feedback==='adding'} onClick={add}>
+        <Button kind="primary" size="md" renderIcon={ShoppingCart} disabled={!price || feedback==='adding'} onClick={add}>
           {feedback==='adding' ? t('Agregando…','Adding…') : t('Agregar al carrito','Add to Cart')}
         </Button>
       </div>

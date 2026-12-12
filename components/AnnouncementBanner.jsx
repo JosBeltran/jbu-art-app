@@ -12,13 +12,15 @@ import styles from './AnnouncementBanner.module.css'
  * de Admin > Home. Recibe HTML limitado (o texto plano) y SIEMPRE lo sanitiza
  * antes de renderizarlo. Sin contenido no renderiza nada.
  */
-export function AnnouncementBannerView({ html, as = 'status', trackHeaderOffset = false }) {
+export function AnnouncementBannerView({ html, as = 'status', trackHeaderOffset = false, localizeSpanish = false }) {
   const bannerRef = useRef(null)
   // DOMParser solo existe en el navegador; se sanitiza tras montar para evitar
   // diferencias de hidratación.
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
-  const clean = useMemo(() => (mounted ? sanitizeAnnouncementHtml(html) : ''), [html, mounted])
+  const clean = useMemo(() => mounted ? sanitizeAnnouncementHtml(html, undefined,
+    localizeSpanish ? text => text.replace(/\bprints\b/gi, 'l\u00e1minas').replace(/\bprint\b/gi, 'l\u00e1mina') : undefined
+  ) : '', [html, mounted, localizeSpanish])
   // Only the public banner owns this offset; Admin previews never affect it.
   useEffect(() => {
     if (!trackHeaderOffset || !clean || !bannerRef.current) return
@@ -72,5 +74,5 @@ export default function AnnouncementBanner() {
   const text = getAnnouncementText(settings, lang)
   if (!text) return null
 
-  return <AnnouncementBannerView html={text} trackHeaderOffset />
+  return <AnnouncementBannerView html={text} trackHeaderOffset localizeSpanish={lang === 'es'} />
 }

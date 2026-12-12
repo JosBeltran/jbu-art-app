@@ -109,7 +109,7 @@ export default function PrintDetail({ artwork, initialVariant, country, siteSett
   return <main className={styles.detail}>
     <Breadcrumb noTrailingSlash>
       <BreadcrumbItem href="/">{t('Inicio', 'Home')}</BreadcrumbItem>
-      <BreadcrumbItem href={'/prints' + (params.has('country') ? '?' + new URLSearchParams({ country: params.get('country') }) : '')}>Prints</BreadcrumbItem>
+      <BreadcrumbItem href={'/prints' + (params.has('country') ? '?' + new URLSearchParams({ country: params.get('country') }) : '')}>{t('L\u00e1minas','Prints')}</BreadcrumbItem>
       <BreadcrumbItem isCurrentPage aria-current="page">{title}</BreadcrumbItem>
     </Breadcrumb>
     <section id="prints" className={styles.intro}>
@@ -142,12 +142,12 @@ export default function PrintDetail({ artwork, initialVariant, country, siteSett
             <p className={styles.price}>{pricing.text}</p>
             {pricing.approximate && <ExchangeNote />}
             <Button className={styles.purchaseButton} kind="primary" renderIcon={ShoppingCart} disabled={pending || inCart} onClick={buy}>
-              {pending ? t('Agregando…', 'Adding…') : inCart ? t('En el carrito', 'In cart') : t('Agregar print al carrito', 'Add print to cart')}
+              {pending ? t('Agregando…', 'Adding…') : inCart ? t('En el carrito', 'In cart') : t('Agregar al carrito', 'Add print to cart')}
             </Button>
-            {failedVariant === variantKey && <p role="alert">{t('No pudimos agregar este print. Comprueba que sigue disponible.', 'We could not add this print. Check that it is still available.')}</p>}
+            {failedVariant === variantKey && <p role="alert">{t('No pudimos agregar esta l\u00e1mina. Comprueba que sigue disponible.', 'We could not add this print. Check that it is still available.')}</p>}
           </> : <p role="status">{selected && limited && sold >= editionSize
             ? t('Edición agotada', 'Sold out edition')
-            : t('No hay prints disponibles para este destino.', 'No prints are available for this destination.')}</p>}
+            : t('No hay l\u00e1minas disponibles para este destino.', 'No prints are available for this destination.')}</p>}
         </div>
         {selected && canBuy && <ShippingBenefit item={{ ...selected, type: 'PRINT', artwork }} destination={destination} artwork={artwork} settings={siteSettings} />}
         {presentation && <PrintShare key={variantKey} variantId={selected.id} artworkSku={artwork.sku} presentation={presentation} />}
