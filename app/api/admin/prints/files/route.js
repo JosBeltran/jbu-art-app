@@ -44,19 +44,37 @@ export function GET(request) {
       if(error || !data?.signedUrl)throw new HttpError(503,'storage_failed')
       return {url:data.signedUrl}
     }
-    return {print,hasMaster:Boolean(current?.production_file_path),hasPreview:Boolean(print.image_url),
+    return {print,hasMaster:Boolean(current?.production_file_path),masterApproved:Boolean(current?.master_approved_at),hasPreview:Boolean(print.image_url),
       revisionId:current?.revision_id || null,uploadPolicy:await printUploadPolicy(db)}
   })
 }
 export function POST(request) {
   return execute(request,async(db,admin)=>{
     const input=await request.json().catch(()=>null)
+    const approving=input?.action==='approve_master'
     const fromPrimary = ['inspect_primary','generate'].includes(input?.action)
-    if(!input || (!fromPrimary && (!['inspect','save'].includes(input.action) ||
+    if(!input || (!fromPrimary && !approving && (!['inspect','save'].includes(input.action) ||
       (!input.previewUploadId && !input.masterUploadId) ||
       [input.previewUploadId,input.masterUploadId].some(id=>id!=null && !isPrintId(id)))))
       throw new HttpError(400,'invalid_upload')
     const {print,current}=await context(db,input.printId)
+    if(approving) {
+      if(input.confirm!==true || !isPrintId(input.revisionId))throw new HttpError(400,'approval_required')
+      if(current?.revision_id!==input.revisionId)throw new HttpError(409,'layout_changed')
+      if(current.production_status!=='MASTER_READY' || !current.production_file_path)
+        throw new HttpError(409,'master_not_found')
+      if(current.master_approved_at)return {saved:true}
+      const file=await db.storage.from(PRINT_MASTER_BUCKET).info(current.production_file_path)
+      if(file.error || !file.data)throw new HttpError(409,'master_not_found')
+      const result=await db.from('print_asset_generations').update({master_approved_at:new Date().toISOString()})
+        .eq('revision_id',current.revision_id).eq('print_id',print.id).eq('is_current',true)
+        .eq('production_status','MASTER_READY').eq('production_file_path',current.production_file_path)
+        .select('revision_id').maybeSingle()
+      if(result.error)throw result.error
+      if(!result.data)throw new HttpError(409,'layout_changed')
+      invalidatePrintDetail()
+      return {saved:true}
+    }
     if(current?.production_file_path) {
       if(input.action==='save' && current.master_source_ref?.uploadId===input.masterUploadId)return {saved:true}
       throw new HttpError(409,'master_already_exists')

@@ -51,6 +51,7 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     layout_changed:t('El Artwork Print cambió. Cierra y vuelve a abrir su edición.','The Artwork Print changed. Close and reopen its editor.'),
     upload_incomplete:t('La carga no terminó correctamente. Vuelve a intentar.','The upload did not complete correctly. Try again.'),
     master_already_exists:t('Este Artwork Print ya tiene maestro. Actualiza la ficha.','This Artwork Print already has a master. Refresh its details.'),
+    master_not_found:t('No se pudo verificar el archivo en el almacenamiento privado.','The file could not be verified in private storage.'),
     master_busy:t('Hay otra preparación en curso. Vuelve a intentar después.','Another preparation is in progress. Try again later.'),
   }
   async function run(attach=false) {
@@ -100,6 +101,18 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     } catch(err) {setError(err.message)}
     finally {setBusy(false);locked.current=false}
   }
+  async function approve() {
+    if(locked.current || !confirmed || !data?.hasMaster || data.masterApproved)return
+    locked.current=true;setBusy(true);setError('')
+    try {
+      await requestMaster(printId,{action:'approve_master',revisionId:data.revisionId,confirm:true})
+      setData(await requestMaster(printId))
+      setConfirmed(false)
+      onChange?.()
+    } catch(err) {setError(err.message)}
+    finally {setBusy(false);locked.current=false}
+  }
+
   async function download() {
     try {
       const response=await fetch('/api/admin/prints/files?id='+encodeURIComponent(printId)+'&download',{headers:await authHeaders()})
@@ -114,8 +127,19 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     {error && <InlineNotification kind="error" lowContrast title={messages[error] || t('No se pudo completar la operación. Vuelve a intentar.','The operation could not be completed. Try again.')} onClose={()=>setError('')} />}
     {!data && !error && <InlineLoading />}
     {data?.hasMaster ? <>
-      <p>{t('Maestro disponible.','Master available.')}</p>
+      <p>{data.masterApproved ? t('Maestro aprobado para producción.','Master approved for production.')
+        : t('Maestro disponible. Pendiente de aprobación para producción.','Master available. Production approval is pending.')}</p>
       <Button kind="secondary" size="sm" onClick={download}>{t('Descargar maestro','Download master')}</Button>
+      {!data.masterApproved && <>
+        <Checkbox id={'approve-master-'+printId} checked={confirmed} disabled={busy}
+          labelText={t('Revisé el archivo maestro y confirmo que es el correcto para esta presentación.',
+            'I reviewed the master file and confirm it is correct for this presentation.')}
+          onChange={(_,value)=>setConfirmed(value.checked)} />
+        <Button size="sm" disabled={busy || !confirmed} onClick={approve}>
+          {t('Aprobar maestro para producción','Approve master for production')}
+        </Button>
+      </>}
+
     </> : data && <>
       {!data.print.size_code && <p>{messages.invalid_print_size}</p>}
       <p>{t('Genera el maestro con la imagen principal de la obra y el tamaño, la orientación y el borde guardados. Revisa el resultado antes de guardarlo.','Generate the master from the artwork’s primary image and its saved size, orientation, and border. Review the result before saving.')}</p>
