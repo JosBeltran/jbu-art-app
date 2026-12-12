@@ -18,9 +18,3 @@ export default function CatalogHero() {
     )}
   />
 }
-
-export function PrintsHero() {
-  const { t } = useI18n()
-
-  return <JBUPageHeader label="JBU · FINE ART PRINTS" title={t('Impresiones artísticas', 'Fine Art Prints')} />
-}

@@ -73,6 +73,7 @@ export default function Navbar({ storefront = false } = {}) {
   const printDetail = pathname.startsWith('/prints/')
   const access = useAccountAccess(user?.id)
   const catalogHeader = usesCatalogHeader(pathname)
+  const inlinePrintSearch = pathname === '/prints'
 
   const itemCount = cart.reduce(
     (acc: number, item: { quantity?: number }) => acc + (item.quantity || 1),
@@ -260,7 +261,7 @@ export default function Navbar({ storefront = false } = {}) {
             PRIMARY CARBON HEADER
             =================================================== */}
 
-        <Header aria-label="JBU Art" className={catalogHeader ? styles.catalogHeader : undefined}>
+        <Header aria-label="JBU Art" className={catalogHeader ? [styles.catalogHeader, inlinePrintSearch && styles.noSearch].filter(Boolean).join(' ') : undefined}>
 
           {/* Mobile menu button */}
           <div className="lg:hidden">
@@ -296,7 +297,7 @@ export default function Navbar({ storefront = false } = {}) {
               DESKTOP NAVIGATION
               ================================================= */}
 
-          {storefront ? <div className={styles.searchSlot}>
+          {storefront ? !inlinePrintSearch && <div className={styles.searchSlot}>
             <Suspense><CatalogHeaderSearch revealOnInteraction={catalogHeader} /></Suspense>
           </div> : <HeaderNavigation
             aria-label={t('Navegación principal', 'Main navigation')}

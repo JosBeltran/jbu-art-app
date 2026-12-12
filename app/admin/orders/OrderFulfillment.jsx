@@ -12,7 +12,7 @@ async function request(operation,input) {
     body:JSON.stringify({operation,input}),
   })
   const result=await response.json()
-  if (!response.ok) throw new Error(result.error)
+  if (!response.ok) throw Object.assign(new Error(result.error), { reason: result.reason })
   return result
 }
 
@@ -76,7 +76,7 @@ function FulfillmentLine({line,data,reload}) {
         setConfirmed(false)
         await reload()
       }
-    } catch (err) {setError(err.message)}
+    } catch (err) {setError(err.reason || err.message)}
     finally {setBusy(false)}
   }
   const confirmedJob={jobId:job?.id,confirm:true}
@@ -157,8 +157,19 @@ function FulfillmentLine({line,data,reload}) {
       </p>)}
     </>}
     {busy && <InlineLoading description={t('Procesando…','Working…')}/>}
-    {error && <InlineNotification lowContrast kind="error" title={t('Acción pendiente','Action incomplete')} subtitle={
-      error==='fulfillment_master_pending' ? t('Carga y valida un maestro compatible con el tamaño, orientación, resolución y borde vendidos.','Upload and validate a master matching the purchased size, orientation, resolution and border.') : error
+    {error && <InlineNotification lowContrast kind="error" title={t('Acción pendiente','Action incomplete')} subtitle={{
+      fulfillment_master_pending:t('No se pudo validar un maestro para la configuración comprada.','A master could not be validated for the purchased configuration.'),
+      missing:t('No se encontró un maestro para el Artwork Print de esta compra.','No master was found for the Artwork Print on this order.'),
+      needs_validation:t('El maestro de este Artwork Print todavía no está validado.','The master for this Artwork Print has not been validated yet.'),
+      dimensions:t('El tamaño del maestro no coincide con el papel comprado.','The master dimensions do not match the purchased paper.'),
+      orientation:t('La orientación del maestro no coincide con la compra.','The master orientation does not match the purchase.'),
+      canvas_aspect:t('La proporción en píxeles del maestro no coincide con el papel.','The master pixel aspect ratio does not match the paper.'),
+      resolution:t('La resolución del maestro es inferior a la requerida por Gelato.','The master resolution is below Gelato’s requirement.'),
+      supplier_areas:t('Esta configuración de Gelato requiere varias áreas de impresión.','This Gelato configuration requires multiple print areas.'),
+      supplier_area_geometry:t('El maestro no coincide con el área de impresión de Gelato.','The master does not match Gelato’s print area.'),
+      derived_border:t('El borde incorporado al maestro no coincide con la configuración comprada.','The master’s embedded border does not match the purchased configuration.'),
+      derived_fit:t('El encuadre del maestro no coincide con la configuración comprada.','The master fit does not match the purchased configuration.'),
+    }[error] || error
     }/>}
   </Stack></Tile>
 }

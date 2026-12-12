@@ -118,3 +118,5 @@
 }
 
 .preferences { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; }
+
+.catalogHeader.noSearch :global(.cds--header__global) { margin-inline-start:auto; }

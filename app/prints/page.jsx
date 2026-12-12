@@ -4,7 +4,7 @@ import PrintLoadError from './PrintLoadError'
 import { getPublicPrintCollection } from '@/lib/publicPrintDiscovery.server'
 import { promotionalPageMetadata } from '@/lib/social/promotional.server'
 import PrintCollection from './PrintCollection'
-import { PrintsHero } from '@/app/catalog/CatalogHero'
+import PrintsHero from './PrintsHero'
 import styles from '@/app/catalog/Catalog.module.css'
 
 export const dynamic = 'force-dynamic'

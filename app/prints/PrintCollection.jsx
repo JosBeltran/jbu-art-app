@@ -2,8 +2,7 @@
 
 import PrintLoadError from './PrintLoadError'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Button, Search, Select, SelectItem } from '@carbon/react'
-import { Reset } from '@carbon/icons-react'
+import { Search, Select, SelectItem } from '@carbon/react'
 import { useMarket } from '@/components/market/MarketProvider'
 import { browsingCountry } from '@/lib/market'
 import { artworkPrintHref } from '@/lib/printRoutes'
@@ -14,7 +13,7 @@ import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import EditorialCard from '@/components/catalog/EditorialCard'
 import CatalogReveal from '@/components/catalog/CatalogReveal'
 import {useCatalogReveal} from '@/components/catalog/useCatalogReveal'
-import FilterToolbar from '@/components/catalog/FilterToolbar'
+import PrintCatalogControls from './PrintCatalogControls'
 import { customerPrintLabel } from '@/lib/productCatalog/customerPrintConfiguration'
 import styles from '@/app/catalog/Catalog.module.css'
 
@@ -86,22 +85,32 @@ export default function PrintCollection({ options, countries = [], partial = fal
   if (sort === 'price') records.sort((a, b) => (a.startingPrice ?? Infinity) - (b.startingPrice ?? Infinity))
   if (sort === 'title') records.sort((a, b) => t(a.artworkTitle, a.artworkTitleEn).localeCompare(t(b.artworkTitle, b.artworkTitleEn), locale))
   const reveal = useCatalogReveal(records.length,params.toString())
-  const count = [phrase, ...Object.values(filters), sort].filter(Boolean).length
+  const count = [phrase, ...Object.values(filters)].filter(Boolean).length
+
+  const resultCount = new Intl.NumberFormat(locale).format(records.length)
+  const resultLabel = records.length === 1 ? t('lámina', 'print') : t('láminas', 'prints')
 
   return <>
-    <FilterToolbar label={t('Filtros', 'Filters')} count={count} primary={<Search id="print-collection-search" labelText={t('Buscar prints', 'Search prints')} placeholder={t('Buscar por título o tamaño', 'Search by title or size')}
+    <PrintCatalogControls results={resultCount + ' ' + resultLabel}
+      clearLabel={t('Limpiar filtros', 'Clear filters')} onClear={() => update()} label={t('Filtros', 'Filters')} count={count} canClear={count > 0 || Boolean(sort)} search={<Search size="sm" id="print-collection-search" labelText={t('Buscar láminas', 'Search prints')} placeholder={t('Buscar por título o tamaño', 'Search by title or size')}
         value={query} onChange={event => update('q', event.target.value)} onClear={() => update('q')} />} destination={
-      <Select id="print-collection-country" labelText={t('País de entrega', 'Delivery country')} value={country || ''} onChange={event => update('country', event.target.value)}>
+      <Select size="sm" id="print-collection-country" labelText={t('País de entrega', 'Delivery country')} value={country || ''} onChange={event => update('country', event.target.value)}>
         <SelectItem value="" text={t('Todos los países', 'All Countries')} />
         {countries.map(code => <SelectItem key={code} value={code} text={countryNames.of(code) || code} />)}
       </Select>
+    } sort={
+      <Select size="sm" id="print-collection-sort" labelText={t('Ordenar', 'Sort')} value={sort} onChange={event => update('sort', event.target.value)}>
+        <SelectItem value="" text={t('Selección del estudio', 'Studio selection')} />
+        <SelectItem value="price" text={t('Precio: menor a mayor', 'Price: low to high')} />
+        <SelectItem value="title" text={t('Título A–Z', 'Title A–Z')} />
+      </Select>
     }>
-      <Select id="print-collection-framing" labelText={t('Marco', 'Framing')} value={framing} onChange={event => update('framing', event.target.value)}>
+      <Select size="sm" id="print-collection-framing" labelText={t('Marco', 'Framing')} value={framing} onChange={event => update('framing', event.target.value)}>
         <SelectItem value="" text={t('Todos', 'All')} />
         <SelectItem value="framed" text={t('Con marco', 'Framed')} />
         <SelectItem value="unframed" text={t('Sin marco', 'Unframed')} />
       </Select>
-      <Select id="print-collection-frame-color" labelText={t('Color del marco', 'Frame color')} value={frameColor}
+      <Select size="sm" id="print-collection-frame-color" labelText={t('Color del marco', 'Frame color')} value={frameColor}
         disabled={framing === 'unframed' || (!frameColors.length && !frameColor)} onChange={event => update('frameColor', event.target.value)}>
         <SelectItem value="" text={t('Todos los colores', 'All colors')} />
         {[...new Set([...frameColors, ...(frameColor ? [frameColor] : [])])].map(color =>
@@ -109,35 +118,29 @@ export default function PrintCollection({ options, countries = [], partial = fal
       </Select>
       {['paper','border'].map(field=>{
         const label = field==='paper' ? t('Papel','Paper') : t('Borde','Border')
-        return <Select key={field} id={'print-collection-'+field} labelText={label}
+        return <Select size="sm" key={field} id={'print-collection-'+field} labelText={label}
           value={filters[field]} onChange={event=>update(field,event.target.value)}>
           <SelectItem value="" text={t('Todos','All')} />
           {[...new Set([...valuesFor(field), ...(filters[field] ? [filters[field]] : [])])].map(value=>
             <SelectItem key={value} value={value} text={customerPrintLabel(field,value,t)} />)}
         </Select>
       })}
-      <Select id="print-collection-size" labelText={t('Tamaño', 'Size')} value={size} onChange={event => update('size', event.target.value)}>
+      <Select size="sm" id="print-collection-size" labelText={t('Tamaño', 'Size')} value={size} onChange={event => update('size', event.target.value)}>
         <SelectItem value="" text={t('Todos los tamaños', 'All sizes')} />
         {[...new Set([...(size ? [size] : []), ...sizes])].map(item => <SelectItem key={item} value={item} text={item} />)}
       </Select>
-      <Select id="print-collection-series" labelText={t('Serie', 'Series')} value={series} onChange={event => update('series', event.target.value)}>
+      <Select size="sm" id="print-collection-series" labelText={t('Serie', 'Series')} value={series} onChange={event => update('series', event.target.value)}>
         <SelectItem value="" text={t('Todas las series', 'All series')} />
         {[...new Set([...(series ? [series] : []), ...collections])].map(item => <SelectItem key={item} value={item} text={item} />)}
       </Select>
-      <Select id="print-collection-edition" labelText={t('Edición', 'Edition')} value={edition} onChange={event => update('edition', event.target.value)}>
+      <Select size="sm" id="print-collection-edition" labelText={t('Edición', 'Edition')} value={edition} onChange={event => update('edition', event.target.value)}>
         <SelectItem value="" text={t('Todas las ediciones', 'All editions')} />
         <SelectItem value="OPEN" text={t('Edición abierta', 'Open Edition')} />
         <SelectItem value="LIMITED" text={t('Edición limitada', 'Limited Edition')} />
       </Select>
-      <Select id="print-collection-sort" labelText={t('Ordenar', 'Sort')} value={sort} onChange={event => update('sort', event.target.value)}>
-        <SelectItem value="" text={t('Selección del estudio', 'Studio selection')} />
-        <SelectItem value="price" text={t('Precio: menor a mayor', 'Price: low to high')} />
-        <SelectItem value="title" text={t('Título A–Z', 'Title A–Z')} />
-      </Select>
-      {count > 0 && <Button kind="ghost" size="sm" renderIcon={Reset} onClick={() => update()}>{t('Limpiar filtros', 'Clear filters')}</Button>}
-    </FilterToolbar>
+    </PrintCatalogControls>
     {partial && <PrintLoadError partial />}
-    {!partial && !records.length && <p className={styles.empty}>{t('No hay prints disponibles para esta selección.', 'No prints are available for this selection.')}</p>}
+    {!partial && !records.length && <p className={styles.empty}>{t('No hay láminas disponibles para esta selección.', 'No prints are available for this selection.')}</p>}
     <div className={styles.grid}>
       {records.slice(0,reveal.shown).map(row => {
         const title = t(row.artworkTitle, row.artworkTitleEn)
@@ -151,7 +154,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
               fit={geometry.fit} borderMm={geometry.borderMm} framed={row.framing === 'framed'}
               galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
           : null
-        return <EditorialCard revealDetails preview={preview} status={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category="Fine Art Print"
+        return <EditorialCard revealDetails preview={preview} previewNote={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category={t('Impresión artística','Fine Art Print')}
           context={[size, border && customerPrintLabel('border',border,t), ...editions].filter(Boolean).join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
             : (row.multiplePrices ? t('Desde ', 'From ') : '') + catalogMoney(Math.round(row.startingPrice*100),chargeCurrency,locale)} />
       })}
