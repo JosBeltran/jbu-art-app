@@ -232,6 +232,38 @@
 }
 .previewPhoto { display:block; width:100%; max-height:100cqh; object-fit:contain; }
 .previewViewport[data-zoom='true'] .previewPhoto { max-height:none; }
+@media (min-width:48rem) {
+  .wallDetail {
+    --wall-dock-width:340px;
+    --wall-art-height:max(1px,calc(100dvh - var(--wall-header) - 12rem - env(safe-area-inset-bottom,0px)));
+    min-height:calc(100dvh - var(--wall-header));
+    padding-block:1.5rem 4.5rem;
+  }
+  .wallDetail .wallDock {
+    position:absolute;
+    inset-block-start:16px;
+    inset-inline-start:16px;
+    z-index:20;
+    width:var(--wall-dock-width);
+    max-width:calc(100vw - 32px);
+  }
+  .wallDetail .gallery {
+    box-sizing:border-box;
+    padding-inline-start:calc(var(--wall-dock-width) + 32px - var(--wall-margin));
+    padding-inline-end:clamp(3rem,calc(50vw - 23rem),calc(var(--wall-dock-width) + 32px - var(--wall-margin)));
+  }
+  .wallArtwork[style] {
+    max-width:min(100%,calc(var(--wall-art-height) * var(--paper-width) / var(--paper-height)));
+  }
+  .wallArtwork .expand > img {
+    max-height:var(--wall-art-height);
+    object-fit:contain;
+  }
+  .wallRoom {
+    max-width:calc(max(1px,var(--wall-art-height) - 3rem) * var(--room-ratio));
+  }
+  .wallDetail .cartToast { z-index:21; }
+}
 @media (max-width:47.99rem) {
   .wallDetail {
     min-height:max(22rem,calc(100dvh - 7rem - var(--jbu-announcement-height,0px) - env(safe-area-inset-bottom,0px)));

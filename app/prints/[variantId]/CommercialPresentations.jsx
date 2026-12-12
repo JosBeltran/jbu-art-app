@@ -95,7 +95,11 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   const nextWallRoom=wallRooms[wallRoomIndex+1]
   const neutralLabel=t('Vista individual','Print view')
   const maxPaperWidth=variants.reduce((max,row)=>Math.max(max,row.previewGeometry?.widthMm || 0),1)
-  const wallSize=dimensions ? {'--paper-width':appearance.widthMm,'--largest-paper-width':maxPaperWidth} : undefined
+  const wallSize=dimensions ? {
+    '--paper-width':appearance.widthMm,
+    '--paper-height':appearance.heightMm,
+    '--largest-paper-width':maxPaperWidth,
+  } : undefined
   const sceneScope=roomSceneScope(shown)
   const scenes=source ? matchingRoomScenes(roomScenes.scenes,shown,sceneChoice?.scope===sceneScope ? sceneChoice.id : null) : []
   const scene=scenes[0]
