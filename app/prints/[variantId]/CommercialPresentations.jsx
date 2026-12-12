@@ -131,7 +131,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
     choices.size && customerPrintLabel('size',choices.size,t),
     choices.frame && (frameColor ? customerPrintLabel('frame_part',frameColor,t) : customerPrintLabel('frame',choices.frame,t)),
     choices.border && customerPrintLabel('border',choices.border,t),
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join(' Â· ')
 
   const canCurate=!preview && appearance.widthMm>0 && appearance.heightMm>0
   const displayWidth = printDisplayWidth(appearance,available)
@@ -166,7 +166,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
             onChange={value=>select(field,value)}
             options={values.map(({value,compatible})=>({
               value,
-              label:customerPrintLabel(field,value,t) + (values.length===1 || compatible ? '' : t(' · Ajusta opciones',' · Adjusts options')),
+              label:customerPrintLabel(field,value,t) + (values.length===1 || compatible ? '' : t(' Â· Ajusta opciones',' Â· Adjusts options')),
             }))} />
         })}
       </div>
@@ -221,7 +221,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
           </button>
           {!wallRoom && dimensions && <p className={styles.wallMeasure}>
             {dimensions}
-            {choices.border && choices.border!=='0' && ` · ${t('Borde','Margin')} ${customerPrintLabel('border',choices.border,t)}`}
+            {choices.border && choices.border!=='0' && ` Â· ${t('Borde','Margin')} ${customerPrintLabel('border',choices.border,t)}`}
           </p>}
         </div>
         {wallRoom && <Button className={styles.wallPrevious} kind="tertiary" hasIconOnly renderIcon={ChevronLeft}
@@ -231,7 +231,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         {wallRooms.length>0 && <div className={styles.wallPagination} role="group" aria-label={t('Vistas de la l\u00e1mina','Print views')}>
           {[{id:null,name:neutralLabel},...wallRooms].map((room,index)=>
             <Button key={room.id || 'neutral'} kind="ghost" size="sm" className={styles.viewIndicator}
-              aria-label={`${index+1} / ${wallRooms.length+1} · ${room.name}`}
+              aria-label={`${index+1} / ${wallRooms.length+1} Â· ${room.name}`}
               aria-pressed={room.id===(wallRoom?.id || null)} onClick={()=>setWallSceneId(room.id)}>
               <span aria-hidden="true" />
             </Button>)}
