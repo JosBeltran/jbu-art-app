@@ -46,12 +46,26 @@
 .originalLink { justify-self:start; color:var(--cds-link-primary); text-underline-offset:.2em; }
 
 .productStage { display:grid; place-items:center; aspect-ratio:5 / 4; }
-.productStage img { display:block; width:100%; max-height:100%; object-fit:contain; }
+.productStage img {
+  display:block; width:100%; max-height:100%; object-fit:contain;
+  filter:drop-shadow(0 0 .45rem var(--jbu-print-glow-near))
+    drop-shadow(0 0 1rem var(--jbu-print-glow-far));
+}
 .galleryActions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem 1rem; margin-top:.5rem; }
 .galleryActions span { color:var(--cds-text-secondary); font-size:.875rem; }
 
 /* Scope brand tokens to the commercial detail and its native preview dialog. */
 .shell {
+  --jbu-print-glow-near:light-dark(
+    color-mix(in srgb,var(--jbu-accent) 34%,transparent),
+    color-mix(in srgb,var(--jbu-accent) 47%,transparent)
+  );
+  --jbu-print-glow-far:light-dark(
+    color-mix(in srgb,var(--jbu-accent) 21%,transparent),
+    color-mix(in srgb,var(--jbu-accent) 35%,transparent)
+  );
+  --jbu-print-backlight:0 0 .55rem .12rem var(--jbu-print-glow-near),
+    0 0 1.6rem .35rem var(--jbu-print-glow-far);
   --cds-button-primary:var(--jbu-action);
   --cds-button-primary-hover:var(--jbu-action-hover);
   --cds-button-primary-active:var(--jbu-action-active);

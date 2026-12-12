@@ -23,17 +23,21 @@ export default function WallArtMockup(props) {
   return <Mockup key={JSON.stringify([props.image,props.fallbackImage])} {...props} />
 }
 
-function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, displayWidth, galleryBackground, loading = "eager", allowRetry = true, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
+function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, displayWidth, galleryBackground, backlight = false, loading = "eager", allowRetry = true, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
   const [primaryFailed,setPrimaryFailed]=useState(false)
   const useFallback=(!image || primaryFailed) && Boolean(fallbackImage)
   const source=useFallback ? fallbackImage : image
   const appearance = mockupAppearance(variant,useFallback ? fallbackBorderMm ?? borderMm : borderMm,framed)
   if (!appearance) return <div className={styles.gallery}><span aria-hidden="true">—</span></div>
   const {ratio,frameColor,frameWidth,insetX,insetY} = appearance
+  const frameShadow = frameColor ? `0 0 0 ${frameWidth} ${frameColor}` : null
+  const glow = scene==='gallery' && backlight
+  const shadow = glow ? [frameShadow,'var(--jbu-print-backlight)'].filter(Boolean).join(', ')
+    : frameShadow ? frameShadow + ', 4px 6px 10px #23211b55' : undefined
   return <div className={scene === 'wall' ? styles.wall : styles.gallery}
     style={scene === 'gallery' && galleryBackground ? {background:galleryBackground} : undefined}>
     <div className={styles.print} style={{aspectRatio:ratio,width:`${displayWidth ?? previewWidth*Math.min(1,ratio)}%`,
-      boxShadow:frameColor ? `0 0 0 ${frameWidth} ${frameColor}, 4px 6px 10px #23211b55` : undefined}}>
+      boxShadow:shadow}}>
       <div className={styles.printImage} style={{inset:`${insetY}% ${insetX}%`}}>
         <MockupImage key={source || "missing"} image={source} alt={alt} sizes={imageSizes} fit={fit} loading={loading} allowRetry={allowRetry}
           onFailure={!useFallback && fallbackImage && fallbackImage!==image ? ()=>setPrimaryFailed(true) : null} />

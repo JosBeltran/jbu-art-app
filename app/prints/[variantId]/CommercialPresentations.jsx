@@ -132,7 +132,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
     aria-label={t('Ampliar vista del print','Enlarge print preview')} onClick={()=>setGalleryOpen(true)}>
     {!canCurate && useRoom ? showRoom() : illustration
       ? <WallArtMockup image={image.url} alt={artworkTitle} variant={appearance} fit={appearance.fit==='cover' ? 'cover' : 'contain'} scene={image.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'}
-        previewWidth={84} displayWidth={image.scene === 'gallery' ? displayWidth : undefined} galleryBackground="transparent" imageSizes="(max-width: 700px) 85vw, 60vw" />
+        previewWidth={84} displayWidth={image.scene === 'gallery' ? displayWidth : undefined} backlight={image.scene === 'gallery'} galleryBackground="transparent" imageSizes="(max-width: 700px) 85vw, 60vw" />
       : <span className={styles.productStage}><OptimizedImg key={image.url} src={image.url}
           alt={t(image.altEs,image.altEn)} priority sizes="(max-width: 700px) 100vw, 65vw"
           style={displayWidth ? {width:displayWidth+'%',aspectRatio:appearance.widthMm/appearance.heightMm} : undefined} /></span>}
@@ -184,7 +184,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         rooms={previewRooms} source={source} print={print} neutralUrl={neutralImage} title={artworkTitle} t={t}
         neutral={(source || shown.gallery[0]?.illustration) && dimensions ? <WallArtMockup image={neutralImage} alt={artworkTitle} variant={appearance}
           fit={appearance.fit==='cover' ? 'cover' : 'contain'} borderMm={appearance.borderMm} framed={print.framed}
-          displayWidth={displayWidth} galleryBackground="transparent" imageSizes="85vw" />
+          displayWidth={displayWidth} backlight galleryBackground="transparent" imageSizes="85vw" />
           : <span className={styles.productStage}><OptimizedImg src={neutralImage} alt={artworkTitle} sizes="85vw"
             style={displayWidth ? {width:displayWidth+'%',aspectRatio:appearance.widthMm/appearance.heightMm} : undefined} /></span>} />}
     </div>

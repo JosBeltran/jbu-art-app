@@ -18,7 +18,7 @@ import CompositionSummary from './CompositionSummary'
 import {Button,Checkbox,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
-import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
+import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,Save,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
@@ -97,8 +97,8 @@ function ArrangementGuide({corners,guide:[axis,value]}) {
   </svg>
 }
 
-export default function WallSpace({initial,variants,roomScenes,country:preferredCountry,onClose,savedSpace=null,currency=null,requestedCountry=null,detectedCountry=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null,fullPage=false}) {
-  const {t,locale}=useI18n()
+export default function WallSpace({initial,variants,roomScenes,country:preferredCountry,onClose,savedSpace=null,currency=null,requestedCountry=null,detectedCountry=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null,fullPage=false,onExit=onClose}) {
+  const {authenticated,t,locale}=useI18n()
   const preference=useCurrency()
   const {globalCountries}=useShipping()
   const [market,setMarket]=useState(null)
@@ -165,7 +165,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const [confirmedPartial,setConfirmedPartial]=useState(null)
   const [activeInstanceId,setActiveInstanceId]=useState('piece-'+(restored?.activeIndex || 0))
   const [saveName,setSaveName]=useState(savedSpace?.saved.name || '')
-  const [closeOpen,setCloseOpen]=useState(false)
+  const [closeRequested,setCloseOpen]=useState(false)
+  const closeOpen=closeRequested && (!fullPage || authenticated)
   const closeHeadingRef=useRef(null)
   const [saveStatus,setSaveStatus]=useState('')
   const [templateError,setTemplateError]=useState('')
@@ -727,6 +728,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       }
       const {data:{user}}=await supabase.auth.getUser()
       if(!user) {
+        if(fullPage) {continueEditing();return}
         localStorage.setItem('jbu_curate_copy:'+(savedSpace?.templateId || 'standalone'),JSON.stringify({...draft,variantOptions:[...new Map(wallItems.flatMap(row=>row.options || []).map(row=>[row.id,row])).values()]}))
         initialPricing.current={creationMarket,originalPricingSnapshot}
         savedSnapshot.current=compositionSnapshot
@@ -879,7 +881,13 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   return <Shell {...shellProps} data-mobile-curation-open="true">
     {fullPage ? <header className={styles.pageHeader}>
       <h1 id={control+'-page-title'}>{t('Curaduría','Curate')}</h1>
-      <Button kind="ghost" size="sm" onClick={requestClose}>{t('Cerrar curaduría','Close curation')}</Button>
+      <div className={styles.pageActions}>
+        {authenticated && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Save} tooltipPosition="bottom"
+          iconDescription={t('Guardar curaduría','Save curation')} disabled={!wallItems.length || closeOpen}
+          onClick={()=>setCloseOpen(true)} />}
+        <Button kind="ghost" size="sm" hasIconOnly renderIcon={Close} tooltipPosition="bottom"
+          iconDescription={t('Cerrar curaduría','Close curation')} disabled={saveStatus==='saving'} onClick={onExit} />
+      </div>
     </header> : <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />}
     <Body className={styles.body}>
       {!closeOpen && <div className={styles.marketBar}><details className={styles.marketDetails}>
@@ -949,7 +957,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||priceLoading||priceError||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>
             {saveStatus==='saving' ? t('Guardando…','Saving…') : publishTemplate ? t('Guardar y publicar plantilla','Save and publish template') : t('Guardar y cerrar','Save and close')}
           </Button>}
-          <Button type="button" size="sm" kind="secondary" disabled={saveStatus==='saving'} onClick={onClose}>
+          <Button type="button" size="sm" kind="secondary" disabled={saveStatus==='saving'} onClick={fullPage ? onExit : onClose}>
             {saveStatus==='local-saved' ? t('Cerrar','Close') : t('Cerrar sin guardar','Close without saving')}
           </Button>
           <Button type="button" size="sm" kind="ghost" disabled={saveStatus==='saving'} onClick={continueEditing}>

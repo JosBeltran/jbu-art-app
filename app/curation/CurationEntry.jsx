@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import Link from 'next/link'
+import {useRouter} from 'next/navigation'
 import dynamic from 'next/dynamic'
 import {Button,InlineLoading,Select,SelectItem} from '@carbon/react'
 import {I18nLanguageOverride,useI18n} from '@/components/I18nProvider'
@@ -11,6 +12,7 @@ import {templatePath,shareLanguage} from '@/lib/curation/template'
 import styles from './CurationEntry.module.css'
 const WallSpace=dynamic(()=>import('@/components/prints/space/WallSpace'),{ssr:false,loading:()=> <InlineLoading />})
 export default function CurationEntry({template=null,seed=null,contextVariantId=null,initialCountry=null,initialLanguage=null,detectedCountry=null}) {
+  const router=useRouter()
   const {lang}=useI18n(),{country}=useMarket()
   const [selectedLanguage,setSelectedLanguage]=useState(shareLanguage(initialLanguage))
   const language=selectedLanguage || lang
@@ -41,12 +43,21 @@ export default function CurationEntry({template=null,seed=null,contextVariantId=
     setGuestCopy(null)
     setView(nextView)
   }
+  function exitEditor() {
+    if (window.navigation?.canGoBack ?? window.history.length>1) {
+      router.back()
+      return
+    }
+    router.replace(seed ? artworkPrintHref(seed.variant.artworkSku,{
+      variant:seed.variant.id,country:initialCountry,lang:language,
+    }) : '/prints')
+  }
   if (open) return <I18nLanguageOverride language={language}><WallSpace key={view} fullPage
     initial={(guestCopy || template) ? {artworkId:(guestCopy || template).saved.composition.sourceArtworkId} : seed ? {variant:seed.variant} : null}
     variants={guestCopy?.variants || template?.variants || seed?.variants || []} roomScenes={template?.roomScenes || seed?.roomScenes || null}
     savedSpace={guestCopy || template} country={country} requestedCountry={initialCountry} detectedCountry={detectedCountry}
     shoppingTemplate={view==='shopping'} canManageTemplate={shared ? admin : null} saveMarketControls={saveMarketControls}
-    onClose={()=>setView(null)} /></I18nLanguageOverride>
+    onExit={exitEditor} onClose={()=>setView(null)} /></I18nLanguageOverride>
   return <main className={styles.page}>
     <div className={styles.intro}><span className={styles.eyebrow}>{t('CURADURÍA · JBU','CURATE · JBU')}</span>
       <h1>{name}</h1><p>{template ? t('Compra los prints tal como aparecen aquí o ajusta la selección antes de pagar.','Shop the prints as shown or adjust the selection before checkout.') : t('Combina prints, elige un ambiente y encuentra la composición para tu espacio.','Combine prints, choose a room and find the arrangement for your space.')}</p>
