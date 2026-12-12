@@ -14,7 +14,6 @@ import {
   Button,
   DismissibleTag,
   Dropdown,
-  Pagination,
   Search,
   Select,
   SelectItem,
@@ -23,6 +22,8 @@ import { editionAvailability, editionDesignation, isPhysicalEdition } from '@/li
 import { Reset } from '@carbon/icons-react'
 import { artworkPrintHref } from '@/lib/printRoutes'
 import { originalArtworkImage } from '@/lib/artworkMedia'
+import CatalogReveal from '@/components/catalog/CatalogReveal'
+import {useCatalogReveal} from '@/components/catalog/useCatalogReveal'
 import EditorialCard from '@/components/catalog/EditorialCard'
 import FilterToolbar from '@/components/catalog/FilterToolbar'
 import styles from './Catalog.module.css'
@@ -103,8 +104,6 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     { id: 'UNIQUE', text: t('Originales únicos', 'Unique Originals') },
     { id: 'LIMITED_EDITION', text: t('Ediciones físicas limitadas', 'Physical Limited Editions') },
   ]
-  const requestedPage = Number(searchParams.get('page'))
-  const pageSize = 24
   const selectedCountryValue = selectedCountryCode || 'ALL'
   const countryChoices = useMemo(() => {
     const display = new Intl.DisplayNames([lang === 'en' ? 'en' : 'es'], { type: 'region' })
@@ -160,8 +159,8 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     })
   }, [initialArtworks, searchQuery, selectedSeries, statusFilter, sortOrder, printsOnly, hasPrints, L, locale, seriesNames, lang, selectedCountryCode, printImageMap, kindFilter, seriesLabel])
 
-  const page = Math.min(Math.max(1, Math.ceil(filteredArtworks.length / pageSize)), Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1)
-  const displayedArtworks = filteredArtworks.slice((page - 1) * pageSize, page * pageSize)
+  const reveal = useCatalogReveal(filteredArtworks.length,searchParams.toString())
+  const displayedArtworks = filteredArtworks.slice(0,reveal.shown)
 
   function updateLocalFilter(key: string, value?: string) {
     const query = new URLSearchParams(window.location.search)
@@ -171,13 +170,6 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     const href = catalogQueryHref(pathname, query.toString())
     if (key === 'kind') window.history.pushState(null, '', href)
     else window.history.replaceState(null, '', href)
-  }
-
-  function changePage(next: number) {
-    const query = new URLSearchParams(searchParams)
-    if (next > 1) query.set('page', String(next))
-    else query.delete('page')
-    router.push(catalogQueryHref(pathname, query.toString()), { scroll: false })
   }
 
   const hasActiveFilters = Boolean(searchQuery.trim() || selectedSeries !== 'ALL' || statusFilter !== 'ALL' || printsOnly || selectedCountryCode || artworkType !== 'ALL' || kindFilter !== 'ALL' || sortOrder !== 'RECENT')
@@ -325,11 +317,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
               })}
             </div>
           )}
-          {filteredArtworks.length > pageSize && <Pagination page={page} pageSize={pageSize} pageSizes={[pageSize]}
-            totalItems={filteredArtworks.length} pageSizeInputDisabled
-            itemsPerPageText={t('Obras por página', 'Artworks per page')}
-            backwardText={t('Página anterior', 'Previous page')} forwardText={t('Página siguiente', 'Next page')}
-            onChange={({ page: next }) => changePage(next)} />}
+          <CatalogReveal {...reveal} total={filteredArtworks.length} />
         </section>
     </>
   )

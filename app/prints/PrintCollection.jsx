@@ -2,7 +2,7 @@
 
 import PrintLoadError from './PrintLoadError'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Button, Pagination, Search, Select, SelectItem } from '@carbon/react'
+import { Button, Search, Select, SelectItem } from '@carbon/react'
 import { Reset } from '@carbon/icons-react'
 import { useMarket } from '@/components/market/MarketProvider'
 import { browsingCountry } from '@/lib/market'
@@ -12,11 +12,11 @@ import { useCurrency } from '@/components/CurrencyProvider'
 import { useI18n } from '@/components/I18nProvider'
 import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import EditorialCard from '@/components/catalog/EditorialCard'
+import CatalogReveal from '@/components/catalog/CatalogReveal'
+import {useCatalogReveal} from '@/components/catalog/useCatalogReveal'
 import FilterToolbar from '@/components/catalog/FilterToolbar'
 import { customerPrintLabel } from '@/lib/productCatalog/customerPrintConfiguration'
 import styles from '@/app/catalog/Catalog.module.css'
-
-const pageSize = 24
 
 export default function PrintCollection({ options, countries = [], partial = false }) {
   const router = useRouter()
@@ -49,9 +49,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
     }
     if (key === 'framing' && value !== 'framed') next.delete('frameColor')
     if (key === 'frameColor' && value) next.set('framing', 'framed')
-    if (key === 'page') {
-      if (value > 1) next.set(key, value)
-    } else if (key) {
+    if (key) {
       if (value) next.set(key, value)
       else next.delete(key)
     } else {
@@ -87,7 +85,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
   }))
   if (sort === 'price') records.sort((a, b) => (a.startingPrice ?? Infinity) - (b.startingPrice ?? Infinity))
   if (sort === 'title') records.sort((a, b) => t(a.artworkTitle, a.artworkTitleEn).localeCompare(t(b.artworkTitle, b.artworkTitleEn), locale))
-  const page = Math.min(Math.max(1, Math.ceil(records.length / pageSize)), Math.max(1, Number.parseInt(params.get('page'), 10) || 1))
+  const reveal = useCatalogReveal(records.length,params.toString())
   const count = [phrase, ...Object.values(filters), sort].filter(Boolean).length
 
   return <>
@@ -141,7 +139,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
     {partial && <PrintLoadError partial />}
     {!partial && !records.length && <p className={styles.empty}>{t('No hay prints disponibles para esta selección.', 'No prints are available for this selection.')}</p>}
     <div className={styles.grid}>
-      {records.slice((page - 1) * pageSize, page * pageSize).map(row => {
+      {records.slice(0,reveal.shown).map(row => {
         const title = t(row.artworkTitle, row.artworkTitleEn)
         const editions = row.editions.map(value => value === 'OPEN' ? t('Edición abierta', 'Open Edition') : t('Edición limitada', 'Limited Edition'))
         const href=artworkPrintHref(row.artworkSku,{variant:row.id,country:params.get('country') || country})
@@ -158,10 +156,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
             : (row.multiplePrices ? t('Desde ', 'From ') : '') + catalogMoney(Math.round(row.startingPrice*100),chargeCurrency,locale)} />
       })}
     </div>
-    {records.length > pageSize && <Pagination page={page} pageSize={pageSize} pageSizes={[pageSize]} totalItems={records.length}
-      pageSizeInputDisabled itemsPerPageText={t('Obras por página', 'Artworks per page')}
-      backwardText={t('Página anterior', 'Previous page')} forwardText={t('Página siguiente', 'Next page')}
-      onChange={({ page: next }) => update('page', next)} />}
+    <CatalogReveal {...reveal} total={records.length} />
   </>
 }
 

@@ -115,3 +115,6 @@
   .imageFirstCard:hover .cardContext,
   .imageFirstCard:focus-within .cardContext { opacity: 1; pointer-events: auto; }
 }
+
+.catalogReveal { display:grid; justify-items:center; margin-block-start:1.25rem; }
+.catalogReveal:has(> p:only-child) { margin-block-start:0; }

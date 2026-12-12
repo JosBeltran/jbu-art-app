@@ -49,7 +49,8 @@
 
 .links {
   display:flex;
-  justify-content:center;
+  justify-content:flex-start;
+  padding-inline-start:clamp(.5rem, 5vw, 4.25rem);
   border-block-end:1px solid var(--cds-border-subtle);
 }
 
@@ -90,7 +91,7 @@
 @media (max-width:47.99rem) {
   .storefront { position:relative; top:auto; border-block-end:1px solid var(--cds-border-subtle); }
   .catalogLogo { inline-size:3.5rem; }
-  .links { justify-content:flex-start; overflow-x:auto; scrollbar-width:none; }
+  .links { overflow-x:auto; scrollbar-width:none; }
   .links a { flex:none; min-height:3rem; white-space:nowrap; }
 }
 
