@@ -3,14 +3,15 @@ import {useEffect,useState} from 'react'
 import Link from 'next/link'
 import {useRouter} from 'next/navigation'
 import dynamic from 'next/dynamic'
-import {Button,InlineLoading,Select,SelectItem} from '@carbon/react'
+import {Button,Select,SelectItem} from '@carbon/react'
 import {I18nLanguageOverride,useI18n} from '@/components/I18nProvider'
 import {useMarket} from '@/components/market/MarketProvider'
 import {supabase} from '@/lib/supabaseClient'
 import {artworkPrintHref} from '@/lib/printRoutes'
 import {templatePath,shareLanguage} from '@/lib/curation/template'
+import JbuBrandLoader from '@/components/jbu/JbuBrandLoader'
 import styles from './CurationEntry.module.css'
-const WallSpace=dynamic(()=>import('@/components/prints/space/WallSpace'),{ssr:false,loading:()=> <InlineLoading />})
+const WallSpace=dynamic(()=>import('@/components/prints/space/WallSpace'),{ssr:false,loading:()=> <JbuBrandLoader viewport />})
 export default function CurationEntry({template=null,seed=null,contextVariantId=null,initialCountry=null,initialLanguage=null,detectedCountry=null}) {
   const router=useRouter()
   const {lang}=useI18n(),{country}=useMarket()

@@ -1,0 +1,53 @@
+.loader {
+  --loader-ring-size:clamp(7.5rem,11vw,8.5rem);
+  --loader-logo:url('/images/watermarks/jbu-logo-instagram-morado.png');
+  --loader-light:var(--jbu-accent,#8a3ffc);
+  flex:1;
+  display:grid;
+  place-items:center;
+  min-block-size:var(--loader-ring-size);
+  background:
+    radial-gradient(ellipse at 15% 100%,color-mix(in srgb,var(--loader-light) 12%,transparent),transparent 65%),
+    var(--cds-background,#fff);
+  animation:loader-enter 180ms ease-out 160ms both;
+}
+:global(.jbu-dark) .loader {
+  --loader-logo:url('/images/watermarks/jbu-logo-instagram-blanco.png');
+  background:
+    radial-gradient(ellipse at 15% 100%,color-mix(in srgb,var(--loader-light) 15%,transparent),transparent 65%),
+    var(--cds-background,#161616);
+}
+:global(.min-h-screen):has(> main > .loader) { min-block-size:100dvh; }
+.viewport { min-block-size:100dvh; }
+.mark,.ring,.logo { grid-area:1 / 1; }
+.mark {
+  display:grid;
+  place-items:center;
+  inline-size:var(--loader-ring-size);
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,var(--loader-light) 25%,transparent);
+  border-radius:50%;
+  box-shadow:0 0 .85rem color-mix(in srgb,var(--loader-light) 12%,transparent);
+}
+.ring {
+  inline-size:100%;
+  block-size:100%;
+  border-radius:50%;
+  background:conic-gradient(from 30deg,transparent 40%,var(--loader-light) 91%,transparent 100%);
+  mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+  animation:loader-turn 1.75s linear infinite;
+}
+.logo {
+  inline-size:70%;
+  aspect-ratio:1;
+  background:var(--loader-logo) center / contain no-repeat;
+}
+@keyframes loader-enter { from { opacity:0; } to { opacity:1; } }
+@keyframes loader-turn { to { transform:rotate(1turn); } }
+@media (max-width:47.99rem) {
+  .loader { --loader-ring-size:6rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .loader { animation-duration:0s; }
+  .ring { animation:none; }
+}

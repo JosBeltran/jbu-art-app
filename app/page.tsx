@@ -1,3 +1,5 @@
+import { Suspense } from 'react'
+import JbuBrandLoader from '@/components/jbu/JbuBrandLoader'
 import { getPrintMediaMap } from '@/lib/printMedia.server'
 import { originalArtworkImage } from '@/lib/artworkMedia'
 import { getArtworks } from '@/lib/artworks'
@@ -57,7 +59,11 @@ const STRUCTURED_DATA = [
   },
 ]
 
-export default async function HomePage() {
+export default function HomePage() {
+  return <Suspense fallback={<JbuBrandLoader />}><HomeContent /></Suspense>
+}
+
+async function HomeContent() {
   const artworks = ((await getArtworks()) || []) as HomepageArtwork[]
 
   // Series primero: su estado decide si sus obras pueden aparecer en la portada

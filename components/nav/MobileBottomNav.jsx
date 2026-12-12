@@ -28,7 +28,7 @@ export default function MobileBottomNav({ ariaLabel, items }) {
           return (
             <NavLink key={key} href={href} className={styles.item} aria-current={active ? 'page' : undefined} aria-label={itemLabel || (showPending ? label : undefined)}>
               {content}
-              {showPending && <CatalogNavigationProgress mobile />}
+              {showPending && <CatalogNavigationProgress />}
             </NavLink>
           )
         }
