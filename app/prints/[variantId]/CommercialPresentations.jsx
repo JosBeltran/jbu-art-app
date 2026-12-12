@@ -1,5 +1,6 @@
 'use client'
 
+import PrintPreviewGallery from './PrintPreviewGallery'
 import PrintLoadError from '../PrintLoadError'
 import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -48,6 +49,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   const [failedPreview,setFailedPreview]=useState(null)
   const controlId = useId()
   const dialog = useRef(null)
+  const [galleryOpen,setGalleryOpen]=useState(false)
   const { options:available, alternateCurrency } = printMarketOptions(variants,activeCountry,chargeCurrency,preview)
   const preferred = variants.find(row=>row.id===id)
   const selected = available.find(row=>row.id===id) || available[0]
@@ -78,6 +80,11 @@ export default function CommercialPresentations({ variants, title, titleEn, init
 
   const source=roomScenes?.sources[shown.id]
   const print={...appearance,framed:choices.framing==='framed'}
+  const previewRooms=source ? (roomScenes?.previewScenes || []).filter(scene=>{
+    const placement=roomPrintPlacement(scene,print)
+    return placement?.fits && placement.calibrated
+  }) : []
+  const neutralImage=source || shown.gallery[0]?.url
   const sceneScope=roomSceneScope(shown)
   const scenes=source ? matchingRoomScenes(roomScenes.scenes,shown,sceneChoice?.scope===sceneScope ? sceneChoice.id : null) : []
   const scene=scenes[0]
@@ -122,7 +129,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
     sku:shown.artworkSku, variant:shown.id, ...(activeCountry ? {country:activeCountry} : {}),
   })
   const productPreview = image && <button type="button" className={styles.expand}
-    aria-label={t('Ampliar vista del print','Enlarge print preview')} onClick={()=>dialog.current?.showModal()}>
+    aria-label={t('Ampliar vista del print','Enlarge print preview')} onClick={()=>setGalleryOpen(true)}>
     {!canCurate && useRoom ? showRoom() : illustration
       ? <WallArtMockup image={image.url} alt={artworkTitle} variant={appearance} fit={appearance.fit==='cover' ? 'cover' : 'contain'} scene={image.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'}
         previewWidth={84} displayWidth={image.scene === 'gallery' ? displayWidth : undefined} galleryBackground="transparent" imageSizes="(max-width: 700px) 85vw, 60vw" />
@@ -146,7 +153,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
       {productPreview}
       {canCurate && <div className={styles.galleryActions}>
         <Button as={Link} href={curationHref}>{t('Abrir curaduría','Open curation')}</Button>
-        {dimensions && <span>{dimensions} · {t('Escala relativa','Relative scale')}</span>}
+        {dimensions && <span>{dimensions} · {t('Escala relativa entre tamaños','Relative scale across sizes')}</span>}
       </div>}
       {!canCurate && scene && scenes.length>1 && <Select id={`${controlId}-scene`} labelText={t('Ambiente','Room')} value={scene.id}
         onChange={event=>{setSceneChoice({scope:sceneScope,id:event.target.value});setRoomView(true)}}>
@@ -173,12 +180,13 @@ export default function CommercialPresentations({ variants, title, titleEn, init
                 scene={entry.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'} />
             : <OptimizedImg src={entry.url} alt="" sizes="80px" />}
         </button>)}</div>}
-      {image && <dialog ref={dialog} className={styles.dialog} aria-label={t('Vista ampliada','Enlarged preview')}>
-        <form method="dialog"><Button type="submit" kind="ghost" size="sm">{t('Cerrar','Close')}</Button></form>
-        {!canCurate && useRoom ? showRoom() : illustration
-          ? <WallArtMockup image={image.url} alt={artworkTitle} variant={appearance} fit={appearance.fit==='cover' ? 'cover' : 'contain'} scene={image.scene} borderMm={appearance.borderMm} framed={choices.framing==='framed'} />
-          : <OptimizedImg src={image.url} alt={t(image.altEs,image.altEn)} sizes="85vw" />}
-      </dialog>}
+      {image && <PrintPreviewGallery dialogRef={dialog} open={galleryOpen} onClose={()=>setGalleryOpen(false)}
+        rooms={previewRooms} source={source} print={print} neutralUrl={neutralImage} title={artworkTitle} t={t}
+        neutral={(source || shown.gallery[0]?.illustration) && dimensions ? <WallArtMockup image={neutralImage} alt={artworkTitle} variant={appearance}
+          fit={appearance.fit==='cover' ? 'cover' : 'contain'} borderMm={appearance.borderMm} framed={print.framed}
+          displayWidth={displayWidth} galleryBackground="transparent" imageSizes="85vw" />
+          : <span className={styles.productStage}><OptimizedImg src={neutralImage} alt={artworkTitle} sizes="85vw"
+            style={displayWidth ? {width:displayWidth+'%',aspectRatio:appearance.widthMm/appearance.heightMm} : undefined} /></span>} />}
     </div>
     <div className={`${editorial.identity} ${styles.options}`}>
       <header className={styles.heading}>

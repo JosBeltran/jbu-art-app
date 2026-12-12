@@ -6,7 +6,7 @@ import {useI18n} from '@/components/I18nProvider'
 import {authHeaders} from '@/lib/authHeaders'
 import RoomScene from '@/components/prints/RoomScene'
 import OptimizedImg from '@/components/media/OptimizedImg'
-import {fullImageRoomPlacement,roomPlacement,roomPrintPlacement,wallCoordinates,wallPoint,wallTransform} from '@/lib/productCatalog/roomScene'
+import {fullImageRoomPlacement,roomPlacement,roomPrintPlacement,wallCoordinates,wallPoint,wallTransform,roomWallScale} from '@/lib/productCatalog/roomScene'
 import styles from './PrintScenes.module.css'
 
 const endpoint='/api/admin/print-scenes'
@@ -210,6 +210,15 @@ export default function PrintScenes() {
           <SelectItem value="" text={t('Cualquier familia','Any family')} />
           {library.families.map(f=><SelectItem key={f.code} value={f.code} text={t(f.label_es,f.label_en)} />)}
         </Select>
+        <Checkbox id="scene-preview-gallery" checked={Boolean(draft.include_in_preview_gallery)}
+          labelText={t('Incluir en galería de vista previa','Include in Preview Gallery')}
+          onChange={(_,data)=>update({include_in_preview_gallery:data.checked})} />
+        {draft.include_in_preview_gallery && <TextInput id="scene-gallery-order" type="number" min={0} max={10000}
+          labelText={t('Orden en la galería (menor primero)','Gallery order (lowest first)')}
+          value={draft.preview_gallery_order ?? 0} onChange={event=>update({preview_gallery_order:Number(event.target.value)})} />}
+        {draft.include_in_preview_gallery && (!valid || !roomWallScale(draft,valid).calibrated) && <p>
+          {t('Para aparecer en la galería, activa la escena y guarda las medidas del muro.','To appear in the gallery, activate the room and save the wall measurements.')}
+        </p>}
         <Checkbox id="scene-active" checked={draft.active} labelText={t('Disponible en el configurador público','Available in public configurator')} onChange={(_,data)=>update({active:data.checked})} />
         <Button type="submit" disabled={busy || !valid}>{t('Guardar calibración','Save calibration')}</Button>
       </form>

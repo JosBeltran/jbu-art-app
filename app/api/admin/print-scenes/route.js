@@ -83,11 +83,17 @@ export function PATCH(request) {
       return {removed:true}
     }
     const placement=roomPlacement(body.placement),name=text(body.name,120),license=text(body.license,500)
+    const {include_in_preview_gallery,preview_gallery_order}=body
+    if ((include_in_preview_gallery!==undefined && typeof include_in_preview_gallery!=='boolean') ||
+      (preview_gallery_order!==undefined && (!Number.isInteger(preview_gallery_order) || preview_gallery_order<0 || preview_gallery_order>10000))) throw invalid()
     if (action!=='save' || !name || !license || !placement || !Number.isSafeInteger(body.revision) || body.revision<1 ||
       typeof body.active!=='boolean' || (body.family!==null && !/^[a-z][a-z0-9_]{1,49}$/.test(body.family))) throw invalid()
     const row=await checked(db.from('print_room_scenes').update({
       name,license,placement,description:text(body.description,1000),category:text(body.category,80),family:body.family,
-      active:body.active,revision:body.revision+1,updated_at:new Date().toISOString(),
+      active:body.active,
+      ...(include_in_preview_gallery!==undefined ? {include_in_preview_gallery} : {}),
+      ...(preview_gallery_order!==undefined ? {preview_gallery_order} : {}),
+      revision:body.revision+1,updated_at:new Date().toISOString(),
     }).eq('id',id).eq('revision',body.revision).select(sceneColumns).maybeSingle())
     if (!row) throw new HttpError(409,'scene_revision_changed')
     return {scene:{...row,url:sceneUrl(db,row.object_path)}}
