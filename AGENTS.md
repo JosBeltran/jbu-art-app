@@ -50,7 +50,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Artist onboarding, visibility and ownership are SQL-owned: applications and approvals live in artist_applications, editorial identity in artist_profiles, money terms in artist_commerce, roles only in user_roles; public exposure is decided by artist_is_visible (approved and paid month in force) so an expired month hides the artist without deleting work, and artist field guards keep sale and ownership state writable only by Admin or server paths.
 
-- Admin Product Studio uses studioPrints format-only matching for normalized draft sizes, including inactive prints, and searches artworks independently of print setup; storefront eligibility and activation flags remain separate so draft preparation cannot enable sales.
+- Admin Product Studio uses studioPrints to match only active normalized Artwork Print specifications, even without a production master, and searches artworks independently of print setup; storefront eligibility and activation flags remain separate so draft preparation cannot enable sales.
 - Personal account navigation has one shared destination per activity; purchase/favorite links select existing CollectionView panels, while profile keeps identity, preferences and XP without a second order history.
 - Artist workspaces use separate authenticated server endpoints with explicit actor-owned artwork/product/session checks and a deny-by-default catalog operation allowlist; never relax global Admin endpoints to make a menu usable.
 - Artist product drafts are saved through the service-only atomic ownership wrapper; draft-size preparation creates inactive, unavailable prints and never grants publication, fulfillment, global price-book or payment privileges.
