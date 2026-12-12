@@ -1,0 +1,60 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import { Accordion, AccordionItem, Button, Theme } from '@carbon/react'
+import { ArrowLeft, Close, Save } from '@carbon/icons-react'
+import styles from './WallSpace.module.css'
+import atmosphere from '../PrintWall.module.css'
+
+export function CurationLayout({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
+  return <Theme theme="g100" className={`jbu-dark ${atmosphere.wall} ${styles.fullPage}`}
+    aria-labelledby={labelledBy} data-mobile-curation-open="true">
+    {children}
+  </Theme>
+}
+
+type HeaderProps = {
+  titleId: string
+  title: string
+  backLabel: string
+  closeLabel: string
+  saveLabel: string
+  onExit: () => void
+  onSave?: () => void
+  saveDisabled: boolean
+  exitDisabled: boolean
+  scene: ReactNode
+  catalog: ReactNode
+}
+
+export function CurationHeader({ titleId, title, backLabel, closeLabel, saveLabel, onExit, onSave,
+  saveDisabled, exitDisabled, scene, catalog }: HeaderProps) {
+  return <header className={styles.pageHeader}>
+    <div className={styles.pageActions}>
+      <Button kind="ghost" size="sm" renderIcon={ArrowLeft} disabled={exitDisabled} onClick={onExit}>
+        {backLabel}
+      </Button>
+      <h1 id={titleId} className="cds--visually-hidden">{title}</h1>
+    </div>
+    <div className={styles.sceneSelector}>{scene}</div>
+    <div className={styles.pageActions}>
+      {catalog}
+      {onSave && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Save}
+        iconDescription={saveLabel} disabled={saveDisabled} onClick={onSave} />}
+      <Button kind="ghost" size="sm" hasIconOnly renderIcon={Close}
+        iconDescription={closeLabel} disabled={exitDisabled} onClick={onExit} />
+    </div>
+  </header>
+}
+
+export function CurationPiecePanel({ label, children }: { label: string; children: ReactNode }) {
+  return <aside className={styles.pieceDock} aria-label={label}>
+    <Accordion>
+      <AccordionItem title={label} open>{children}</AccordionItem>
+    </Accordion>
+  </aside>
+}
+
+export function CurationCanvasTools({ label, children }: { label: string; children: ReactNode }) {
+  return <div className={styles.canvasTools} role="group" aria-label={label}>{children}</div>
+}

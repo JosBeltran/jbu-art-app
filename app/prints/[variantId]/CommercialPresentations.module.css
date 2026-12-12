@@ -125,12 +125,6 @@
   padding:2rem var(--wall-margin) 6rem;
   grid-template-columns:minmax(0,1fr);
   place-items:center;
-  background:
-    radial-gradient(ellipse at 0% 106%,light-dark(
-      color-mix(in srgb,var(--jbu-accent) 30%,transparent),
-      color-mix(in srgb,var(--jbu-action) 45%,transparent)
-    ),transparent 58%),
-    var(--cds-background);
 }
 .wallDetail .gallery { display:grid; width:100%; min-width:0; justify-items:center; gap:.75rem; }
 .wallArtwork {

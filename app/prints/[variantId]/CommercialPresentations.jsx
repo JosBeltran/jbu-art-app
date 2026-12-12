@@ -24,6 +24,7 @@ import { customerPrintChoices, customerPrintLabel, customerPrintOptions, printCh
 import { catalogMoney, fineArtLineType, marketVariant, printMarketOptions } from '@/lib/productCatalog/commerce'
 import {printDisplayWidth} from '@/lib/productCatalog/printDisplayScale'
 import styles from './CommercialPresentations.module.css'
+import atmosphere from '@/components/prints/PrintWall.module.css'
 import { PrintCartToast, PrintConfiguration, PrintOptionField } from './PrintConfiguration'
 
 const formFields = ['size', 'paper', 'frame', 'border']
@@ -201,7 +202,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
       </div>}
       </div>
 
-  return <section className={`${styles.shell} ${preview ? '' : styles.wallDetail}`} aria-label={t('Presentaciones de arte mural','Wall art presentations')}>
+  return <section className={`${styles.shell} ${preview ? '' : styles.wallDetail+' '+atmosphere.wall}`} aria-label={t('Presentaciones de arte mural','Wall art presentations')}>
     {!preview && <h1 className="cds--visually-hidden">{artworkTitle}</h1>}
     <div className={styles.gallery}>
       {preview && scene && <div className={styles.previewModes} role="group" aria-label={t('Vista de la l\u00e1mina','Print view')}>

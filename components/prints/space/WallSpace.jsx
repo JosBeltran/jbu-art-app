@@ -15,21 +15,24 @@ import {renderScenePreview} from '@/lib/curation/scenePreview'
 import {roomPhotoData,saveSpace} from './savedSpace'
 import PhotoCalibration from './PhotoCalibration'
 import CompositionSummary from './CompositionSummary'
-import {Button,Checkbox,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Toggle} from '@carbon/react'
+import {Button,Checkbox,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Tile,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
-import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,Close,Copy,Cube,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,Save,SettingsAdjust,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
+import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,CenterToFit,Close,Copy,Cube,Grid,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,ShoppingCart,TrashCan,Undo,Upload,WarningAlt,ZoomFit,ZoomReset} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
-import {catalogMoney} from '@/lib/productCatalog/commerce'
+import {resolveCartShipping} from '@/lib/shippingPolicies'
+import {catalogMoney,fineArtLineType} from '@/lib/productCatalog/commerce'
 import {roomPrintMatrix,roomPrintPlacement,roomSceneScope,visualFrameWidth,wallCoordinates,wallPoint,wallTransform} from '@/lib/productCatalog/roomScene'
 import {alignWallRow,arrangeWallDrop,bundleWallPrints,calibratedWall,compositionRoomScenes,compositionRoomWall,estimatePhotoWallWidth,estimatedPhotoPlacement,maxWallItems,photoRectanglePlacement,placeWallItem,proportionalPhotoLength,retainWallItemCenters,wallInsertionPosition,wallItemDimensions} from '@/lib/productCatalog/wallSpace'
 import {resolveWallPrintSpecification,sameWallSeries,wallPrintAffinity,wallPrintFields,wallPrintMatches,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
 import styles from './WallSpace.module.css'
+import {CurationCanvasTools,CurationHeader,CurationLayout,CurationPiecePanel} from './CurationLayout'
 
 const Camera=dynamic(()=>import('./WallCamera'),{ssr:false})
-const fields={paper:['Papel','Paper'],frame:['Marco','Frame'],size:['Tamaño','Size'],border:['Borde','Margin'],series:['Serie','Series'],orientation:['Orientación','Orientation']}
+const fields={paper:['Papel','Paper'],frame:['Marco','Frame'],size:['Tamaño','Size'],border:['Borde blanco','White margin'],series:['Serie','Series'],orientation:['Orientación','Orientation']}
+const pieceFields=['size','frame','border','paper']
 const emptySources={}
 const blankWall={id:'blank-wall',width:1200,height:800,
   placement:{corners:[[0,0],[1,0],[1,1],[0,1]],center:[.5,.5],widthCm:300,heightCm:200}}
@@ -100,7 +103,8 @@ function ArrangementGuide({corners,guide:[axis,value]}) {
 export default function WallSpace({initial,variants,roomScenes,country:preferredCountry,onClose,savedSpace=null,currency=null,requestedCountry=null,detectedCountry=null,saveMarketControls=null,shoppingTemplate=false,canManageTemplate=null,fullPage=false,onExit=onClose}) {
   const {authenticated,t,locale}=useI18n()
   const preference=useCurrency()
-  const {globalCountries}=useShipping()
+  const shipping=useShipping()
+  const {globalCountries}=shipping
   const [market,setMarket]=useState(null)
   const [marketCurrencyChoice,setMarketCurrencyChoice]=useState(null)
   const control=useId()
@@ -194,6 +198,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const [rectangle,setRectangle]=useState(restored?.rectangle || defaultRectangle)
   const [measurement,setMeasurement]=useState(null)
   const [panel,setPanel]=useState(initial ? 'piece' : 'prints')
+  const [showGuides,setShowGuides]=useState(true)
   const [revealedPrint,setRevealedPrint]=useState(null)
   const [candidate,setCandidate]=useState(null)
   const cancelPlacementRef=useRef(null)
@@ -320,7 +325,11 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const stage=useStageSize(stageRef,mode+'|'+(sceneUrl || scene?.id || '')+'|'+selectionOpen+'|'+camera)
   const hasVisiblePiece=visibleResult.some(item=>item.projection?.corners && item.row.image)
   const canBrowseEmptyWall=wall && !wallItems.length
-  const showPiecePanel=(hasVisiblePiece || (canBrowseEmptyWall && panel==='prints')) && !selectionOpen && !camera && !candidate && !expandedWall && !preparingPhoto
+  const canOpenPanels=!selectionOpen && !camera && !candidate && !expandedWall && !preparingPhoto
+  const showPiecePanel=(hasVisiblePiece || (canBrowseEmptyWall && panel==='prints')) && canOpenPanels
+  const showConfiguration=fullPage && Boolean(active) && canOpenPanels
+  const showCatalog=fullPage && canOpenPanels && (Boolean(wall) || hasVisiblePiece)
+  const catalogOpen=showCatalog && panel==='prints'
   const candidateCenter=candidate && (candidate.center || insertionPosition(candidate.row.geometry))
   const candidateProjection=wall && candidate && placeWallItem(scene,candidate.row.geometry,candidateCenter).projection
   const crampedWall=hasScene && stage?.[1]<120 && !expandedWall
@@ -340,7 +349,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const searchKey=query.toString()
   const offset=page?.key===searchKey && space?.key===searchKey ? page.offset : 0
   const currentSearch=space?.key===searchKey ? space : null
-  const browse=panel==='prints' && showPiecePanel
+  const browse=fullPage ? catalogOpen : panel==='prints' && showPiecePanel
   const needsCatalog=browse && (!currentSearch || currentSearch.offset!==offset)
   const loading=Boolean(country && chargeCurrency && (!currentSearch || currentSearch.offset!==offset) && relatedError!==searchKey+'|'+offset)
   useEffect(()=>{
@@ -427,7 +436,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
 
   // Technical formats are only needed when a placed piece has no purchasable
   // variant matching the specification to apply.
-  const formatIds=target && panel==='piece' && showPiecePanel && country && chargeCurrency
+  const formatIds=target && (showConfiguration || (panel==='piece' && showPiecePanel)) && country && chargeCurrency
     ? [...new Set(wallItems.flatMap(row=>{
       if(!row.variant || row.instanceId===active.instanceId || row.artworkId in formats)return []
       const result=resolveWallPrintSpecification(row.options.filter(option=>option.previewGeometry),
@@ -489,6 +498,22 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const availableTotal=ready.reduce((sum,item)=>sum+item.price.amountMinor,0)
   const partialKey=partial ? JSON.stringify([country,chargeCurrency,purchasable,expectedAmounts,selection.filter(item=>!item.offer).map(item=>item.id)]) : null
   const partialConfirmed=!partial || confirmedPartial===partialKey
+  let shippingIncluded=false
+  if(fullPage && shipping.loaded && !shipping.error && !priceLoading && !priceError &&
+    ready.length && (total!==null || (selectionOpen && partial && partialConfirmed))) {
+    try {
+      const {options}=resolveCartShipping({
+        ...shipping, destination:country, locale, charge:{currency:chargeCurrency,usdPerMxn:preference.usdPerMxn},
+        items:ready.map(({offer:{variant}})=>({
+          id:variant.id,type:fineArtLineType,allowed_shipping_countries:[country],
+          artwork:{allowed_shipping_countries:variant.countries,shipping_policy_ids:variant.shippingPolicyIds},
+        })),
+      })
+      shippingIncluded=options.length>0 && options.every(option=>option.method==='INCLUDED')
+    } catch {
+      // Checkout owns shipping eligibility; omit the label when it cannot be confirmed.
+    }
+  }
   const shoppingTotal=partial && partialConfirmed ? availableTotal : total
   const marketName=new Intl.DisplayNames([locale],{type:'region'}).of(country)
   const requests=selection.filter(item=>item.pending).map(({pending})=>({
@@ -594,7 +619,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     if(displayPlacement)setWallItems(previous=>retainWallItemCenters(previous,displayPlacement.center))
   }
 
-  function previewPrint(row) {
+  function previewPrint(row,replacing=null) {
     const nextRoom=!wall && mode==='room' ? availableScenes.find(room=>calibratedWall(compositionRoomWall(room))) : null
     const nextScene=wall ? scene : compositionRoomWall(nextRoom)
     if(!nextScene) {
@@ -603,7 +628,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       setArrangeMessage(t('Calibra tu muro antes de probar el print.','Calibrate your wall before previewing the print.'))
       return
     }
-    const center=wallInsertionPosition(nextScene,wallItems,activeInstanceId)(row.geometry)
+    const center=replacing ? centerFor(replacing) : wallInsertionPosition(nextScene,wallItems,activeInstanceId)(row.geometry)
     if(!placeWallItem(nextScene,row.geometry,center).projection) {
       setArrangeMessage(t('El print no cabe en el muro con esta configuración.','The print does not fit on the wall with this configuration.'))
       return
@@ -616,7 +641,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     setArrangeMessage('')
     setDrag(null)
     setCamera(false)
-    setCandidate({row,center})
+    setCandidate({row,center,replaceId:replacing?.instanceId})
   }
   function selectPiece(id) {
     if(mode==='room')setPinnedScene(chosen)
@@ -791,7 +816,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     <Button kind="ghost" size="sm" hasIconOnly renderIcon={CameraIcon} tooltipPosition="bottom"
       iconDescription={t('Tomar foto','Take photo')} disabled={photoBusy} onClick={()=>{setPhotoError(false);setCamera(true)}} />
   </> : <>
-    <FileUploaderButton accept={['image/jpeg','image/png','image/webp']} buttonKind="tertiary" size="sm"
+    <FileUploaderButton accept={['image/jpeg','image/png','image/webp']} buttonKind="tertiary" size={fullPage ? "md" : "sm"}
       labelText={t('Subir foto','Upload photo')} onChange={upload} disabled={photoBusy} />
     <Button kind="ghost" size="sm" disabled={photoBusy} onClick={()=>{setPhotoError(false);setCamera(true)}}>
       {t('Tomar foto','Take photo')}
@@ -812,11 +837,23 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       {selectableScenes.map(row=><SelectItem key={row.id} value={row.id} text={row.name} />)}
     </Select>}
   </> : <>{backToRoom}{photoControls}{arControl}</>
+  const sceneSelector=fullPage && <Select id={control+'-header-scene'} size="sm" hideLabel
+    labelText={t('Ambiente','Room')} value={mode==='photo' ? 'photo' : chosen?.id || ''}
+    disabled={closeOpen || Boolean(candidate)} onChange={event=>{setSelectionOpen(false);changeSpace(event.target.value)}}>
+    {!chosen && <SelectItem value="" text={t('Elegir ambiente','Choose room')} disabled />}
+    {selectableScenes.map(row=><SelectItem key={row.id} value={row.id} text={row.name} />)}
+    <SelectItem value="photo" text={t('Mi espacio','My space')} />
+  </Select>
   const placementControls=candidate && <>
     <Button ref={cancelPlacementRef} kind="ghost" size="sm" hasIconOnly renderIcon={Close}
       iconDescription={t('Cancelar','Cancel')} onClick={cancelPreview} />
-    <Button size="sm" disabled={!candidateProjection || wallItems.length>=maxWallItems}
-      onClick={()=>{insert(candidate.row,candidateCenter);setCandidate(null);setPanel('piece')}}>
+    <Button size="sm" disabled={!candidateProjection || (!candidate.replaceId && wallItems.length>=maxWallItems)}
+      onClick={()=>{
+        if(candidate.replaceId)updateActive({...candidate.row,instanceId:candidate.replaceId,center:candidateCenter})
+        else insert(candidate.row,candidateCenter)
+        setCandidate(null)
+        setPanel('piece')
+      }}>
       {t('Listo','Done')}
     </Button>
   </>
@@ -825,20 +862,20 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     {outsideArea && <Button kind="ghost" size="sm" hasIconOnly renderIcon={WarningAlt}
       iconDescription={t('Hay piezas fuera del área. Ver opciones','Pieces are outside the area. See options')}
       onClick={()=>{setExpandedWall(false);setActiveInstanceId(outsideArea.row.instanceId);setPanel('piece')}} />}
-    {canBrowseEmptyWall && !showPiecePanel && !calibrating && !expandedWall &&
+    {!fullPage && canBrowseEmptyWall && !showPiecePanel && !calibrating && !expandedWall &&
       <Button kind="tertiary" size="sm" hasIconOnly renderIcon={Add}
         iconDescription={t('Añadir un print','Add a print')} onClick={()=>setPanel('prints')} />}
     {!expandedWall && mode==='photo' && wall && !calibrating &&
       <Button kind="ghost" size="sm" hasIconOnly renderIcon={Ruler}
         iconDescription={t('Calibrar muro','Calibrate wall')} onClick={()=>setCalibrating(true)} />}
     {!calibrating && <Button kind={crampedWall ? 'tertiary' : 'ghost'} size="sm" hasIconOnly
-      renderIcon={expandedWall ? Minimize : Maximize} aria-expanded={expandedWall}
+      renderIcon={fullPage ? (expandedWall ? ZoomReset : ZoomFit) : (expandedWall ? Minimize : Maximize)} aria-expanded={expandedWall}
       iconDescription={expandedWall ? t('Volver a controles','Back to controls')
         : t('Ampliar muro','Expand wall')} onClick={()=>setExpandedWall(!expandedWall)} />}
-    {showPiecePanel && wall && wallItems.length>1 &&
+    {(showPiecePanel || fullPage) && wall && wallItems.length>1 &&
       <Button kind="ghost" size="sm" hasIconOnly renderIcon={AlignHorizontalCenter}
         iconDescription={t('Alinear en fila','Align in a row')} onClick={arrangeRow} />}
-    {showPiecePanel && wall && previousPositions &&
+    {(showPiecePanel || fullPage) && wall && previousPositions &&
       <Button kind="ghost" size="sm" hasIconOnly renderIcon={Undo}
         iconDescription={previousPositions.kind==='align' ? t('Deshacer alineación','Undo alignment')
           : t('Deshacer movimiento','Undo move')} onClick={undoPositions} />}
@@ -872,23 +909,152 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     {(widthCm!=='' || heightCm!=='') && !photoPlacement && <InlineNotification kind="warning" lowContrast hideCloseButton
       title={t('Revisa las medidas del área marcada.','Check the dimensions of the marked area.')} />}
   </div>
-  const Shell = fullPage ? 'section' : ComposedModal
+  const Shell = fullPage ? CurationLayout : ComposedModal
   const Body = fullPage ? 'div' : ModalBody
   const Footer = fullPage ? 'footer' : ModalFooter
   const shellProps = fullPage
-    ? { className:styles.fullPage, 'aria-labelledby':control+'-page-title' }
-    : { open:true, size:'lg', className:styles.modal, onClose:requestClose, preventCloseOnClickOutside:true }
+    ? {labelledBy:control+'-page-title'}
+    : {open:true,size:'lg',className:styles.modal,onClose:requestClose,preventCloseOnClickOutside:true}
+  const catalogLabel=t('Más láminas','More prints')
+  const catalogId=control+'-catalog'
+  const toggleCatalog=()=>setPanel(catalogOpen ? 'piece' : 'prints')
+  const pieceControls=active && <section className={`${styles.section} ${styles.pieceDetails}`} aria-label={t('Pieza activa','Active piece')}>
+        <Select id={control+'-piece'} labelText={t('Pieza activa','Active piece')} value={active.instanceId} onChange={event=>selectPiece(event.target.value)}>
+          {wallItems.map((row,index)=><SelectItem key={row.instanceId} value={row.instanceId} text={(index+1)+'. '+name(row)} />)}
+        </Select>
+        <div className={styles.actions}>
+          {target && wallItems.some(row=>row.variant && row.instanceId!==active.instanceId) &&
+            <Button kind="tertiary" size="sm" hasIconOnly renderIcon={PaintBrush} tooltipPosition="bottom"
+              iconDescription={t('Aplicar especificación a las demás piezas','Apply specification to other pieces')}
+              disabled={Boolean(formatIds)} onClick={applySpecification} />}
+          {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy} tooltipPosition="bottom"
+            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
+          {fullPage && wall && <Button kind="ghost" size="sm" hasIconOnly renderIcon={CenterToFit}
+            iconDescription={t('Centrar pieza','Center piece')}
+            disabled={!placeWallItem(scene,active.geometry,wall.center).projection}
+            onClick={()=>applyPositions({[active.instanceId]:wall.center})} />}
+          <Button kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan} tooltipPosition="bottom"
+            iconDescription={t('Quitar pieza','Remove piece')} onClick={discard} />
+        </div>
+        <p className={fullPage ? styles.pieceMeasure : undefined}>{wallItemDimensions(active.geometry).map(cm=>new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(cm)).join(' × ')} cm{activePrice && ' · '+priceLabel(activePrice)}</p>
+        {!priceLoading && !priceError && !activeQuote?.offer && <p role="status">{t('Esta configuración no está disponible para el mercado seleccionado.','This configuration is unavailable in the selected market.')}</p>}
+        {!activeQuote?.offer && selectedOptions.length>0 && <Select id={control+'-alternatives'} value=""
+          labelText={t('Configuraciones alternativas','Alternative configurations')} onChange={event=>{
+            const next=selectedOptions.find(row=>row.id===event.target.value)
+            if(next)updateActive({...active,...printItem(next,selectedOptions,sources),unavailableVariantId:null})
+          }}>
+          <SelectItem value="" text={t('Elegir una alternativa','Choose an alternative')} />
+          {selectedOptions.map(row=><SelectItem key={row.id} value={row.id} text={printChoiceOrder.map(field=>
+            customerPrintLabel(field,customerPrintChoices(row)[field],t)).join(' · ')} />)}
+        </Select>}
+        {active.variant && activeQuote?.offer && <div className={styles.section}>{(fullPage ? pieceFields : printChoiceOrder).map(field=>{
+          const current=customerPrintChoices(active.variant)[field]
+          const options=customerPrintOptions(selectedOptions,active.variant,field)
+          if(!options.length)return null
+          return <Select key={field} id={control+'-'+field} size={fullPage ? 'sm' : undefined} labelText={t(...fields[field])} value={current || ''}
+            onChange={event=>{
+              const next=resolveCustomerPrint(selectedOptions,active.variant,field,event.target.value)
+              if(next)updateActive({...active,...printItem(next,selectedOptions,sources)})
+            }}>
+            {!current && <SelectItem value="" text={t('Seleccionar','Select')} />}
+            {options.map(({value})=><SelectItem key={value} value={value} text={customerPrintLabel(field,value,t)} />)}
+          </Select>
+        })}</div>}
+      </section>
+  const catalogControls=<section className={styles.section} aria-label={catalogLabel}>
+        {loading && <InlineLoading description={t('Buscando opciones…','Finding options…')} />}
+        {relatedError===searchKey+'|'+offset && <p role="status">{t('No se pudieron cargar las sugerencias. Puedes seguir usando la composición.','Suggestions could not be loaded. You can continue using the arrangement.')}</p>}
+        {Boolean(space) && <details className={styles.printFilters}>
+          <summary>{t('Filtros','Filters')}{hasFilters && ' · '+t('Activos','Active')}</summary>
+          {target && <Toggle id={control+'-same'} labelText={t('Misma configuración actual','Same current configuration')}
+            labelA={t('Desactivado','Off')} labelB={t('Activado','On')} toggled={matchingActive}
+            onToggle={value=>{
+              setSameSpecification(value)
+              setFilters(previous=>Object.fromEntries(Object.entries(previous).filter(([field])=>!printChoiceOrder.includes(field))))
+              setPage(null)
+            }} />}
+          <div className={styles.fields}>{wallPrintFields.map(field=>{
+            const value=(matchingActive && target[field]) || filters[field] || ''
+            const options=[...new Set([...(filterChoices[field] || []),...(value ? [value] : [])])].sort()
+            if(!options.length)return null
+            return <Select key={field} id={control+'-filter-'+field} labelText={t(...fields[field])}
+              value={value} onChange={event=>setFilter(field,event.target.value)}>
+              <SelectItem value="" text={t('Cualquiera','Any')} />
+              {options.map(option=><SelectItem key={option} value={option}
+                text={field==='series' ? option : customerPrintLabel(field,option,t)} />)}
+            </Select>
+          })}</div>
+          {hasFilters && <Button kind="ghost" size="sm" onClick={clearFilters}>{t('Limpiar filtros','Clear filters')}</Button>}
+        </details>}
+        {currentSearch && !related.length && !loading && <p role="status">{hasFilters
+          ? t('Ningún print coincide con estos filtros.','No prints match these filters.')
+          : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
+        <div className={styles.related}>{[...(initial?.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
+          <article key={row.artworkId} className={styles.card} data-revealed={revealedPrint===row.artworkId}>
+            <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 85vw, 16rem"
+              className={styles.cardImage} />
+            <button type="button" className={styles.cardReveal}
+              aria-label={t('Opciones del print','Print options')+' · '+name(row)} aria-expanded={revealedPrint===row.artworkId}
+              onClick={()=>setRevealedPrint(previous=>previous===row.artworkId ? null : row.artworkId)} />
+            <strong className={styles.cardTitle}>{name(row)}</strong>
+            <div className={styles.cardAdd}>
+              <Button kind="tertiary" size="md" hasIconOnly renderIcon={Add}
+                tooltipPosition="top" iconDescription={t('Agregar al muro','Add to wall')}
+                disabled={wallItems.length>=maxWallItems} onClick={()=>{setRevealedPrint(null);previewPrint(row)}} />
+            </div>
+            {fullPage && active && <Button kind="ghost" size="sm" className={styles.replacePrint}
+              onClick={()=>previewPrint(row,active)}>{t('Reemplazar activa','Replace active')}</Button>}
+          </article>)}</div>
+        {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
+          onClick={()=>setPage({key:searchKey,offset:currentSearch.nextOffset})}>
+          {t('Ver más láminas','See more prints')}
+        </Button>}
+      </section>
+  const pieceWarnings=<>
+      {result.filter(item=>wall && item.reason).map(({row,reason})=><InlineNotification key={row.instanceId} kind="warning" lowContrast hideCloseButton
+        title={name(row)} subtitle={reason==='tooWide'
+          ? t('La pieza es más ancha que el muro calibrado.','This piece is wider than the calibrated wall.')
+          : t('La pieza no cabe en la posición actual. Ajusta la posición o elige otro muro.','This piece does not fit at its current position. Adjust it or choose another wall.')} />)}
+  </>
+  const pieceOutcomes=<>
+      {currentResult && <>
+        <p role="status">{t('Piezas con la especificación aplicada','Pieces with specification applied')}: {currentResult.applied}</p>
+        {wallItems.map((row,index)=>{
+          const outcome=currentResult.outcomes[row.instanceId]
+          if(!outcome || outcome.variantId!==row.variant?.id)return null
+          const message={
+            pending:t('Existe un Artwork Print compatible. La variante solicitada queda pendiente de habilitar.','A compatible Artwork Print exists. The requested variant is pending activation.'),
+            missing:t('Esta obra o versión no tiene un Artwork Print con la medida, orientación y borde solicitados.','This artwork or version has no Artwork Print with the requested size, orientation and margin.'),
+            unknown:t('No se pudo confirmar si existe un Artwork Print para el formato solicitado.','An Artwork Print for the requested format could not be confirmed.'),
+          }[outcome.status]
+          return <InlineNotification key={row.instanceId} kind={outcome.status==='pending'?'info':'warning'} lowContrast hideCloseButton
+            title={(index+1)+'. '+name(row)}
+            subtitle={message+' '+(outcome.status==='pending' ? t('Esta pieza no se cobrará.','This piece will not be charged.') : t('La pieza conserva su configuración y precio anteriores.','The piece keeps its previous configuration and price.'))} />
+        })}
+      </>}
+  </>
+  const panelStatus=<>
+      {wallItems.some(row=>row.unavailableVariantId) && <InlineNotification kind="warning" lowContrast hideCloseButton
+        title={t('Algunas presentaciones guardadas ya no están disponibles.','Some saved presentations are no longer available.')}
+        subtitle={t('Puedes reemplazarlas por prints del catálogo.','You can replace them with prints from the catalog.')} />}
+      {!priceLoading && !priceError && total===null && <p role="status">
+        {t('Los prints sin precio para tu destino o moneda siguen en la visualización.','Prints without a price for your destination or currency stay in the arrangement.')}
+      </p>}
+      {cartStatus==='error' && <InlineNotification lowContrast kind="error" hideCloseButton
+        title={t('No se pudo abrir el pago de la selección.','Checkout could not be opened for this selection.')}
+        subtitle={t('Revisa la disponibilidad, el destino y la moneda del carrito.','Check availability, delivery country and cart currency.')} />}
+  </>
   return <Shell {...shellProps} data-mobile-curation-open="true">
-    {fullPage ? <header className={styles.pageHeader}>
-      <h1 id={control+'-page-title'}>{t('Curaduría','Curate')}</h1>
-      <div className={styles.pageActions}>
-        {authenticated && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Save} tooltipPosition="bottom"
-          iconDescription={t('Guardar curaduría','Save curation')} disabled={!wallItems.length || closeOpen}
-          onClick={()=>setCloseOpen(true)} />}
-        <Button kind="ghost" size="sm" hasIconOnly renderIcon={Close} tooltipPosition="bottom"
-          iconDescription={t('Cerrar curaduría','Close curation')} disabled={saveStatus==='saving'} onClick={onExit} />
-      </div>
-    </header> : <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />}
+    {fullPage ? <CurationHeader titleId={control+'-page-title'} title={t('Curaduría','Curate')}
+      backLabel={t('Volver','Back')} closeLabel={t('Cerrar curaduría','Close curation')}
+      saveLabel={t('Guardar curaduría','Save curation')} onExit={onExit}
+      onSave={authenticated ? ()=>setCloseOpen(true) : undefined}
+      saveDisabled={!wallItems.length || closeOpen} exitDisabled={saveStatus==='saving'}
+      scene={sceneSelector}
+      catalog={!closeOpen && showCatalog && <Button kind="ghost" size="sm" renderIcon={Grid}
+        aria-controls={catalogOpen ? catalogId : undefined} aria-expanded={catalogOpen}
+        onClick={toggleCatalog}>{catalogLabel}</Button>} />
+      : <ModalHeader title={t('Curaduría','Curate')} iconDescription={t('Cerrar','Close')} />}
     <Body className={styles.body}>
       {!closeOpen && <div className={styles.marketBar}><details className={styles.marketDetails}>
         <summary>{marketName} · {chargeCurrency}</summary>
@@ -965,7 +1131,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           </Button>
         </div>
       </form>}
-      <div className={styles.workspace} hidden={closeOpen} data-panel={showPiecePanel ? panel : ''} data-expanded={expandedWall}>
+      <div className={styles.workspace} hidden={closeOpen} data-panel={!fullPage && showPiecePanel ? panel : ''} data-expanded={expandedWall}
+        data-piece={showConfiguration} data-catalog={catalogOpen}>
       <div className={styles.workArea}>
       <div className={styles.sceneTabs}>
       <Tabs selectedIndex={selectionOpen ? 1 : 0}
@@ -983,7 +1150,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
               {mode==='photo' && !photo && <div className={styles.emptyPhoto}>
                 <div className={styles.emptyWall} aria-hidden><span /></div>
                 <p>{t('Agrega una foto de tu muro para ver los prints en tu espacio.','Add a photo of your wall to see the prints in your space.')}</p>
-                <div className={styles.photoActions}>{backToRoom}{photoControls}{arControl}</div>
+                {!fullPage && <div className={styles.photoActions}>{backToRoom}{photoControls}{arControl}</div>}
                 {photoMessages}
               </div>}
               {hasScene && <div className={styles.canvas} data-short={stage?.[1]<88}
@@ -1029,10 +1196,12 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
                       event.preventDefault()
                       setCandidatePosition(candidateCenter.map((point,index)=>point+delta[index]))
                     }} onEnd={()=>{}} />}
-                  {drag?.guide && <ArrangementGuide corners={wall.corners} guide={drag.guide} />}
+                  {(!fullPage || showGuides) && drag?.guide && <ArrangementGuide corners={wall.corners} guide={drag.guide} />}
                 </div>
-                {!candidate && !expandedWall && <div className={styles.wallSources}>{spaceControls}</div>}
-                <div className={styles.wallActions}>{candidate ? placementControls : wallControls}</div>
+                {!fullPage && <>
+                  {!candidate && !expandedWall && <div className={styles.wallSources}>{spaceControls}</div>}
+                  <div className={styles.wallActions}>{candidate ? placementControls : wallControls}</div>
+                </>}
               </div>}
               </>}
             </div>}
@@ -1059,6 +1228,14 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         </div>
       </Tabs>
       </div>
+      {fullPage && hasScene && !selectionOpen && !camera && <CurationCanvasTools label={t('Controles del lienzo','Canvas controls')}>
+        {candidate ? placementControls : <>
+          {wallControls}
+          {wall && wallItems.length>1 && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Grid}
+            iconDescription={t('Guías de alineación','Alignment guides')} aria-pressed={showGuides}
+            onClick={()=>setShowGuides(value=>!value)} />}
+        </>}
+      </CurationCanvasTools>}
       {!candidate && !selectionOpen && !camera && estimatedRoom &&
         <p className={styles.scaleNote}>{t('Escala estimada del ambiente','Estimated room scale')}</p>}
       {!candidate && !selectionOpen && !camera && preparingPhoto && photo &&
@@ -1074,139 +1251,52 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         {photo && mode==='photo' && photoMessages}
         {arrangeMessage && <p role="status">{arrangeMessage}</p>}
       </>}
+      {fullPage && panelStatus}
       </div>
-      {showPiecePanel && <div className={styles.controlPanel} key={panel} tabIndex={0} role="region" aria-label={t('Controles de curaduría','Curate controls')}>
+      {showConfiguration && <CurationPiecePanel label={t('Configuración','Configuration')}>
+        {pieceControls}{pieceWarnings}{pieceOutcomes}
+      </CurationPiecePanel>}
+      {catalogOpen && <aside id={catalogId} className={styles.catalogDrawer} aria-label={catalogLabel}>
+        <Tile className={styles.catalogTile}>
+          <div className={styles.drawerHeader}>
+            <h2>{catalogLabel}</h2>
+            <Button kind="ghost" size="sm" hasIconOnly renderIcon={Close}
+              iconDescription={t('Cerrar catálogo','Close catalog')} onClick={toggleCatalog} />
+          </div>
+          {catalogControls}
+        </Tile>
+      </aside>}
+      {!fullPage && showPiecePanel && <div className={styles.controlPanel} key={panel} tabIndex={0} role="region" aria-label={t('Controles de curaduría','Curate controls')}>
       <nav className={styles.panelTabs} aria-label={t('Panel de curaduría','Curate panel')}>
         {active && <Button kind="ghost" size="sm" hasIconOnly renderIcon={SettingsAdjust}
           iconDescription={t('Detalles de pieza','Piece details')} tooltipPosition="bottom"
           aria-pressed={panel==='piece'} onClick={()=>setPanel('piece')} />}
         <Button kind="ghost" size="sm" aria-pressed={panel==='prints'} onClick={()=>setPanel('prints')}>
-          {t('Más prints','More prints')}
+          {catalogLabel}
         </Button>
       </nav>
-      {result.filter(item=>wall && item.reason).map(({row,reason})=><InlineNotification key={row.instanceId} kind="warning" lowContrast hideCloseButton
-        title={name(row)} subtitle={reason==='tooWide'
-          ? t('La pieza es más ancha que el muro calibrado.','This piece is wider than the calibrated wall.')
-          : t('La pieza no cabe en la posición actual. Ajusta la posición o elige otro muro.','This piece does not fit at its current position. Adjust it or choose another wall.')} />)}
-      {panel==='piece' && active && <section className={`${styles.section} ${styles.pieceDetails}`} aria-label={t('Pieza activa','Active piece')}>
-        <Select id={control+'-piece'} labelText={t('Pieza activa','Active piece')} value={active.instanceId} onChange={event=>selectPiece(event.target.value)}>
-          {wallItems.map((row,index)=><SelectItem key={row.instanceId} value={row.instanceId} text={(index+1)+'. '+name(row)} />)}
-        </Select>
-        <div className={styles.actions}>
-          {target && wallItems.some(row=>row.variant && row.instanceId!==active.instanceId) &&
-            <Button kind="tertiary" size="sm" hasIconOnly renderIcon={PaintBrush} tooltipPosition="bottom"
-              iconDescription={t('Aplicar especificación a las demás piezas','Apply specification to other pieces')}
-              disabled={Boolean(formatIds)} onClick={applySpecification} />}
-          {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy} tooltipPosition="bottom"
-            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
-          <Button kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan} tooltipPosition="bottom"
-            iconDescription={t('Quitar pieza','Remove piece')} onClick={discard} />
-        </div>
-        <p>{wallItemDimensions(active.geometry).map(cm=>new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(cm)).join(' × ')} cm{activePrice && ' · '+priceLabel(activePrice)}</p>
-        {!priceLoading && !priceError && !activeQuote?.offer && <p role="status">{t('Esta configuración no está disponible para el mercado seleccionado.','This configuration is unavailable in the selected market.')}</p>}
-        {!activeQuote?.offer && selectedOptions.length>0 && <Select id={control+'-alternatives'} value=""
-          labelText={t('Configuraciones alternativas','Alternative configurations')} onChange={event=>{
-            const next=selectedOptions.find(row=>row.id===event.target.value)
-            if(next)updateActive({...active,...printItem(next,selectedOptions,sources),unavailableVariantId:null})
-          }}>
-          <SelectItem value="" text={t('Elegir una alternativa','Choose an alternative')} />
-          {selectedOptions.map(row=><SelectItem key={row.id} value={row.id} text={printChoiceOrder.map(field=>
-            customerPrintLabel(field,customerPrintChoices(row)[field],t)).join(' · ')} />)}
-        </Select>}
-        {active.variant && activeQuote?.offer && <div className={styles.section}>{printChoiceOrder.map(field=>{
-          const current=customerPrintChoices(active.variant)[field]
-          const options=customerPrintOptions(selectedOptions,active.variant,field)
-          if(!options.length)return null
-          return <Select key={field} id={control+'-'+field} labelText={t(...fields[field])} value={current || ''}
-            onChange={event=>{
-              const next=resolveCustomerPrint(selectedOptions,active.variant,field,event.target.value)
-              if(next)updateActive({...active,...printItem(next,selectedOptions,sources)})
-            }}>
-            {!current && <SelectItem value="" text={t('Seleccionar','Select')} />}
-            {options.map(({value})=><SelectItem key={value} value={value} text={customerPrintLabel(field,value,t)} />)}
-          </Select>
-        })}</div>}
-      </section>}
-      {currentResult && <>
-        <p role="status">{t('Piezas con la especificación aplicada','Pieces with specification applied')}: {currentResult.applied}</p>
-        {wallItems.map((row,index)=>{
-          const outcome=currentResult.outcomes[row.instanceId]
-          if(!outcome || outcome.variantId!==row.variant?.id)return null
-          const message={
-            pending:t('Existe un Artwork Print compatible. La variante solicitada queda pendiente de habilitar.','A compatible Artwork Print exists. The requested variant is pending activation.'),
-            missing:t('Esta obra o versión no tiene un Artwork Print con la medida, orientación y borde solicitados.','This artwork or version has no Artwork Print with the requested size, orientation and margin.'),
-            unknown:t('No se pudo confirmar si existe un Artwork Print para el formato solicitado.','An Artwork Print for the requested format could not be confirmed.'),
-          }[outcome.status]
-          return <InlineNotification key={row.instanceId} kind={outcome.status==='pending'?'info':'warning'} lowContrast hideCloseButton
-            title={(index+1)+'. '+name(row)}
-            subtitle={message+' '+(outcome.status==='pending' ? t('Esta pieza no se cobrará.','This piece will not be charged.') : t('La pieza conserva su configuración y precio anteriores.','The piece keeps its previous configuration and price.'))} />
-        })}
-      </>}
-      {panel==='prints' && <section className={styles.section} aria-label={t('Más prints','More prints')}>
-        {loading && <InlineLoading description={t('Buscando opciones…','Finding options…')} />}
-        {relatedError===searchKey+'|'+offset && <p role="status">{t('No se pudieron cargar las sugerencias. Puedes seguir usando la composición.','Suggestions could not be loaded. You can continue using the arrangement.')}</p>}
-        {Boolean(space) && <details className={styles.printFilters}>
-          <summary>{t('Filtros','Filters')}{hasFilters && ' · '+t('Activos','Active')}</summary>
-          {target && <Toggle id={control+'-same'} labelText={t('Misma configuración actual','Same current configuration')}
-            labelA={t('Desactivado','Off')} labelB={t('Activado','On')} toggled={matchingActive}
-            onToggle={value=>{
-              setSameSpecification(value)
-              setFilters(previous=>Object.fromEntries(Object.entries(previous).filter(([field])=>!printChoiceOrder.includes(field))))
-              setPage(null)
-            }} />}
-          <div className={styles.fields}>{wallPrintFields.map(field=>{
-            const value=(matchingActive && target[field]) || filters[field] || ''
-            const options=[...new Set([...(filterChoices[field] || []),...(value ? [value] : [])])].sort()
-            if(!options.length)return null
-            return <Select key={field} id={control+'-filter-'+field} labelText={t(...fields[field])}
-              value={value} onChange={event=>setFilter(field,event.target.value)}>
-              <SelectItem value="" text={t('Cualquiera','Any')} />
-              {options.map(option=><SelectItem key={option} value={option}
-                text={field==='series' ? option : customerPrintLabel(field,option,t)} />)}
-            </Select>
-          })}</div>
-          {hasFilters && <Button kind="ghost" size="sm" onClick={clearFilters}>{t('Limpiar filtros','Clear filters')}</Button>}
-        </details>}
-        {currentSearch && !related.length && !loading && <p role="status">{hasFilters
-          ? t('Ningún print coincide con estos filtros.','No prints match these filters.')
-          : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
-        <div className={styles.related}>{[...(initial?.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
-          <article key={row.artworkId} className={styles.card} data-revealed={revealedPrint===row.artworkId}>
-            <OptimizedImg src={row.image} alt="" variant="medium" sizes="(max-width: 48rem) 85vw, 16rem"
-              className={styles.cardImage} />
-            <button type="button" className={styles.cardReveal}
-              aria-label={t('Opciones del print','Print options')+' · '+name(row)} aria-expanded={revealedPrint===row.artworkId}
-              onClick={()=>setRevealedPrint(previous=>previous===row.artworkId ? null : row.artworkId)} />
-            <strong className={styles.cardTitle}>{name(row)}</strong>
-            <div className={styles.cardAdd}>
-              <Button kind="tertiary" size="md" hasIconOnly renderIcon={Add}
-                tooltipPosition="top" iconDescription={t('Agregar al muro','Add to wall')}
-                disabled={wallItems.length>=maxWallItems} onClick={()=>{setRevealedPrint(null);previewPrint(row)}} />
-            </div>
-          </article>)}</div>
-        {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
-          onClick={()=>setPage({key:searchKey,offset:currentSearch.nextOffset})}>
-          {t('Ver más prints','See more prints')}
-        </Button>}
-      </section>}
-      {wallItems.some(row=>row.unavailableVariantId) && <InlineNotification kind="warning" lowContrast hideCloseButton
-        title={t('Algunas presentaciones guardadas ya no están disponibles.','Some saved presentations are no longer available.')}
-        subtitle={t('Puedes reemplazarlas por prints del catálogo.','You can replace them with prints from the catalog.')} />}
-      {!priceLoading && !priceError && total===null && <p role="status">
-        {t('Los prints sin precio para tu destino o moneda siguen en la visualización.','Prints without a price for your destination or currency stay in the arrangement.')}
-      </p>}
-      {cartStatus==='error' && <InlineNotification lowContrast kind="error" hideCloseButton
-        title={t('No se pudo abrir el pago de la selección.','Checkout could not be opened for this selection.')}
-        subtitle={t('Revisa la disponibilidad, el destino y la moneda del carrito.','Check availability, delivery country and cart currency.')} />}
+      {pieceWarnings}
+      {panel==='piece' && pieceControls}
+      {pieceOutcomes}
+      {panel==='prints' && catalogControls}
+      {panelStatus}
       </div>}
       </div>
     </Body>
     {!closeOpen && <Footer className={styles.footer} data-shopping={shoppingTemplate}>
+      {fullPage && <div className={styles.spaceFooter}>
+        {mode==='room' ? <Button kind="tertiary" size="md" renderIcon={Home} disabled={Boolean(candidate)}
+          onClick={()=>{setSelectionOpen(false);changeSpace('photo')}}>{t('Subir mi pared','Upload my wall')}</Button>
+          : photo ? <><Button kind="tertiary" size="md" renderIcon={Upload} disabled={photoBusy || Boolean(candidate)}
+            onClick={()=>{setSelectionOpen(false);photoInput.current?.click()}}>{t('Cambiar espacio','Change space')}</Button>
+            <span className={styles.extraPhotoActions}>{photoControls}{arControl}</span></> : <>{photoControls}{arControl}</>}
+      </div>}
       <div className={styles.footerInfo} aria-live="polite" aria-atomic="true">
+        {fullPage && !shoppingTemplate && <span className={styles.footerCaption}>{t('Total','Total')}</span>}
         {shoppingTemplate && <span className={styles.footerCaption}>
           {selectionOpen
             ? (partial && partialConfirmed ? t('Total de piezas disponibles','Total for available prints') : t('Total','Total'))
-            : (wallItems.length===1 ? '1 print' : wallItems.length+' prints')+' · '+marketName}
+            : (wallItems.length===1 ? t('1 lámina','1 print') : wallItems.length+' '+t('láminas','prints'))+' · '+marketName}
         </span>}
         <strong className={styles.footerPrice}>
         {priceLoading ? <InlineLoading description={t('Actualizando precios…','Updating prices…')} />
@@ -1216,10 +1306,11 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
             ? t('Selección no disponible completa','Full selection unavailable')
             : catalogMoney(shoppingTemplate ? shoppingTotal : total,chargeCurrency,locale)}
         </strong>
+        {shippingIncluded && <span className={styles.footerCaption}>{t('Envío incluido','Shipping included')}</span>}
       </div>
-      {(shoppingTemplate || partial) && !selectionOpen ? <Button onClick={()=>setSelectionOpen(true)}>
+      {(shoppingTemplate || partial) && !selectionOpen ? <Button kind="primary" size="md" onClick={()=>setSelectionOpen(true)}>
         {t('Ver resumen','View summary')}
-      </Button> : <Button disabled={priceLoading || priceError || !partialConfirmed || (!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
+      </Button> : <Button kind="primary" size="md" renderIcon={fullPage ? ShoppingCart : undefined} disabled={priceLoading || priceError || !partialConfirmed || (!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
         {purchasable.length || !requests.length ? (shoppingTemplate ? t('Comprar esta selección','Buy this selection') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
       </Button>}
     </Footer>}
