@@ -9,9 +9,10 @@ import {callCatalog} from './useCatalog'
 import common from './ProductCatalog.module.css'
 import styles from './SupplierCatalogBrowser.module.css'
 
-const usualCategories=new Set(['posters','framed'])
+const usualCategories=new Set(['posters','framed','fine-art-framed-poster','mounted-fine-art','mounted-framed-posters'])
 
 const catalogLabels={
+  'mounted-fine-art':['Fine Art montado','Mounted Fine Art'],
   'framed-posters':['Póster enmarcado','Framed poster'],
   'fine-art-framed-poster':['Fine Art enmarcado','Framed Fine Art'],
   'mounted-framed-posters':['Póster enmarcado con paspartú','Framed poster with mount'],
@@ -19,6 +20,8 @@ const catalogLabels={
 
 export default function NativeCatalogBrowser({active,providers,initialProvider,country,busy,onConfigure,initialPreset=''}) {
   const {t,lang}=useI18n()
+  const [format,setFormat]=useState('')
+  const [stock,setStock]=useState('')
   const [provider,setProvider]=useState(providers.includes(initialProvider)?initialProvider:providers[0])
   const [category,setCategory]=useState('')
   const [query,setQuery]=useState('')
@@ -85,11 +88,15 @@ export default function NativeCatalogBrowser({active,providers,initialProvider,c
     if(value==='usual' && !usualCategories.has(category))setCategory('')
   }
   function changeProvider(value) {
-    setProvider(value)
+    setFormat('');setStock('');setQuery('');setProvider(value)
     setCategory('')
     if(value!=='gelato')setPreset('')
   }
-  const items=current ? result.presentations.filter(item=>(preset!=='usual' || usualPrintPresentation(item)) && item.titles.join(' ').toLowerCase().includes(query.toLowerCase())) : []
+  const stocks=current && provider==='gelato' && category==='framed' ? result.presentations[0]?.stocks || [] : []
+  const formats=current && provider==='gelato' && category==='framed' ? result.presentations[0]?.formats || [] : []
+  const size=formats.find(option=>option.field+':'+option.id===format)
+  const paper=stocks.find(option=>option.field+':'+option.id===stock)
+  const items=current ? result.presentations.filter(item=>(preset!=='usual' || usualPrintPresentation(item)) && [...item.titles,item.catalogId,...(catalogLabels[item.catalogId] || [])].join(' ').toLowerCase().replaceAll('-',' ').includes(query.trim().toLowerCase().replaceAll('-',' '))) : []
   const wait=Math.max(0,Math.ceil(((error?.retryAt || 0)-clock)/1000))
   if(!active)return null
   return <section className={common.section}>
@@ -103,12 +110,20 @@ export default function NativeCatalogBrowser({active,providers,initialProvider,c
       <Select id="native-provider" labelText={t('Proveedor','Supplier')} value={provider} onChange={event=>changeProvider(event.target.value)}>
         {providers.map(value=><SelectItem key={value} value={value} text={value==='gelato'?'Gelato':'Prodigi'} />)}
       </Select>
-      <Select id="native-category" labelText={t('Categoría','Category')} value={category} onChange={event=>setCategory(event.target.value)}>
+      <Select id="native-category" labelText={t('Categoría','Category')} value={category} onChange={event=>{setCategory(event.target.value);setQuery('');setStock('');setFormat('')}}>
         <SelectItem value="" text={t('Elegir categoría','Choose category')} />
         {categories.map(item=><SelectItem key={item.id} value={item.id} text={item.titles[lang==='en'?1:0]} />)}
       </Select>
       <TextInput id="native-presentation-search" labelText={t('Buscar presentación','Search presentations')} value={query} onChange={event=>setQuery(event.target.value)} />
     </div>
+    {formats.length>0 && <Select id="native-format" labelText={t('Formato de papel de Gelato','Gelato paper format')} value={size ? format : ''} onChange={event=>setFormat(event.target.value)}>
+      <SelectItem value="" text={t('Todos los formatos','All formats')} />
+      {formats.map(option=><SelectItem key={option.field+':'+option.id} value={option.field+':'+option.id} text={option.title+' · '+option.field} />)}
+    </Select>}
+    {stocks.length>0 && <Select id="native-paper" labelText={t('Papel de Gelato · disponibilidad por confirmar','Gelato paper · availability pending')} value={paper ? stock : ''} onChange={event=>setStock(event.target.value)}>
+      <SelectItem value="" text={t('Todos los papeles','All papers')} />
+      {stocks.map(option=><SelectItem key={option.field+':'+option.id} value={option.field+':'+option.id} text={option.title+' · '+option.field} />)}
+    </Select>}
     {provider && <div className={common.row}>
       <Button kind="tertiary" size="sm" disabled={loading || busy || wait>0} onClick={refreshCatalog}>{t('Actualizar catálogo','Refresh catalog')}</Button>
     </div>}
@@ -121,7 +136,7 @@ export default function NativeCatalogBrowser({active,providers,initialProvider,c
         <div className={styles.placeholder}><ImageIcon size={32} aria-hidden="true" /><span>{t('Fotografía autorizada no disponible','Authorized photograph unavailable')}</span></div>
         <Tag>{provider==='gelato'?'Gelato':'Prodigi'}</Tag><h3>{item.titles[lang==='en'?1:0]}</h3>
         {item.provider==='gelato' && catalogLabels[item.catalogId] && <p>{t(...catalogLabels[item.catalogId])}</p>}
-        <Button size="sm" disabled={busy} onClick={()=>onConfigure(item)}>{t('Configurar presentación','Configure presentation')}</Button>
+        <Button size="sm" disabled={busy} onClick={()=>onConfigure(paper || size ? {...item,selection:Object.fromEntries([paper,size].filter(Boolean).map(option=>[option.field,option.id]))} : item)}>{t('Configurar presentación','Configure presentation')}</Button>
       </article>)}
     </div>
     {category && current && result.complete && !loading && !items.length && !error && <p>{t('No hay presentaciones para esta búsqueda.','No presentations match this search.')}</p>}

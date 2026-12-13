@@ -223,7 +223,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
       const outcome=await callCatalog('pinStudioVariants',{sessionId:session.id,rows:batch.map(row=>({
         provider:row.provider,catalogId:row.catalogId,presentationId:row.presentationId,country:destination,
         externalId:row.variant.externalId,variantId:row.variant.externalVariantId,artworkPrintId:row.artworkPrintId,
-        configuration:row.variant.configuration || {},offset:row.variant.native?.offset,
+        selection:row.variant.native?.selection,configuration:row.variant.configuration || {},offset:row.variant.native?.offset,
       }))}).catch(error=>batch.map(()=>({error:error.code || 'catalog_unavailable'})))
       const results=new Map(batch.map((row,index)=>[row.rowKey,outcome[index]]))
       for (const [key,result] of results) if(result.id)byKey.set(key,result.id)
@@ -259,10 +259,10 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     })
   }
 
-  const validateMatrixSelection=useCallback((series,candidates)=>{
+  const validateMatrixSelection=useCallback((series,candidates,selection)=>{
     const current=new Map(candidates.map(row=>[matrixConfigurationId(row),row]))
     setSelected(previous=>previous.map(row=>{
-      if(row.series!==series)return row
+      if(row.series!==series || (selection && Object.entries(selection).some(([key,value])=>row.variant.sourceAttributes?.[key]!==value)))return row
       const updated=current.get(matrixConfigurationId(row.variant))
       return {...row,requiresAttention:!updated || variantOrientation(updated).conflict || JSON.stringify(Object.entries(updated.attributes || {}).sort())!==JSON.stringify(Object.entries(row.variant.attributes || {}).sort()) || updated && ['widthMm','heightMm'].some(key=>updated[key]>0 && row.variant[key]>0 && Math.abs(updated[key]-row.variant[key])>0.01)}
     }))

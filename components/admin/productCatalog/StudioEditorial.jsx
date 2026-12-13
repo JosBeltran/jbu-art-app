@@ -43,6 +43,7 @@ export function studioProductContent(artwork, editorial, series, rows) {
 export default function StudioEditorial({ artwork, groups, selected, books, bookId, onBookChange, costs, busy,
   onLoadCosts, onAddressChange, initialDraft, onDraftChange, onValidityChange }) {
   const {t,lang} = useI18n()
+  const [byCost,setByCost]=useState(false)
   const [draft,setDraft] = useState(initialDraft)
   const latest = useRef(initialDraft)
   const [clock,setClock] = useState(()=>Date.now())
@@ -74,6 +75,8 @@ export default function StudioEditorial({ artwork, groups, selected, books, book
   const validShipping = cost => cost?.shippingMinor != null && Date.parse(cost.shippingExpiry)>clock
   const totalCost = cost => validShipping(cost) && cost.shippingCurrency===activeBook?.currency && cost.manufacturingMinor!=null
     ? cost.manufacturingMinor+cost.shippingMinor : null
+  const ordered=byCost ? [...selected].sort((a,b)=>
+    (totalCost(costFor(a)) ?? Infinity)-(totalCost(costFor(b)) ?? Infinity)) : selected
   function applyMargin() {
     write(previous=>{
       const market={...previous.prices[bookId]}
@@ -135,12 +138,17 @@ export default function StudioEditorial({ artwork, groups, selected, books, book
         </div>
         <Button type="submit" disabled={busy}>{t('Cotizar envío','Quote shipping')} · {displayNames.of(activeBook.country)}</Button>
       </form></details>}
+      {activeBook && <Button kind="ghost" type="button" aria-pressed={byCost} onClick={()=>setByCost(!byCost)}>
+        {byCost?t('Volver al orden de selección','Restore selection order'):t('Menor costo con envío primero','Lowest cost including shipping first')}
+      </Button>}
       {activeBook && <div className={styles.table}><table>
         <thead><tr><th>{t('Variante','Variant')}</th><th>{t('Fabricación','Manufacturing')}</th><th>{t('Envío','Shipping')}</th>
+          <th>{t('Costo con envío','Cost with shipping')}</th><th>{t('Sugerido','Suggested')} · {margin}%</th>
           <th>{t('Precio de venta','Retail price')}</th><th>{t('Margen con envío','Margin including shipping')}</th></tr></thead>
-        <tbody>{selected.map(item => {
+        <tbody>{ordered.map(item => {
           const cost = costFor(item)
           const total = totalCost(cost)
+          const suggested=margin==='' ? null : proposedWallArtPrice(total,Number(margin))
           const value = prices[bookId]?.[item.rowKey] ?? ''
           const retail = amountMinor(value, activeBook.currency)
           const profit = retail > 0 && total != null ? Math.round(100 * (retail - total) / retail) : null
@@ -158,6 +166,8 @@ export default function StudioEditorial({ artwork, groups, selected, books, book
                   : item.provider==='gelato' ? '—' : t('Cotiza con una dirección','Quote with an address')}
               {cost?.addressQuoteError && <><br />{t('No se pudo cotizar la dirección','Address quote unavailable')}</>}
             </td>
+            <td>{total==null?'—':currencyLabel(total,activeBook.currency)}</td>
+            <td>{suggested==null?'—':currencyLabel(suggested,activeBook.currency)}</td>
             <td><TextInput id={'wall-price-' + encodeURIComponent(item.rowKey)} labelText={t('Precio de venta','Retail price') + ' · ' + titleFor(item)}
               hideLabel type="number" min={1 / 10 ** wallArtMoney(activeBook.currency)} step={1 / 10 ** wallArtMoney(activeBook.currency)}
               value={value} onChange={event => {

@@ -45,7 +45,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
         refreshRequest.current=false
         const snapshot=await readStudioMatrix({refresh,
           loadSnapshot:(input,options)=>callCatalog('nativeMatrixSnapshot',input,options),
-          input:{provider:group.provider,catalogId:group.catalogId,presentationId:group.presentationId,country},
+          input:{provider:group.provider,catalogId:group.catalogId,presentationId:group.presentationId,selection:group.selection,country},
           loadPage:(input,options)=>callCatalog('nativeMatrixPage',input,options),checkpoint:checkpoint.current,signal:abort.signal,
           onProgress:value=>{
             if(value.candidates)checkpoint.current=value
@@ -63,14 +63,14 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
       } finally {if(!abort.signal.aborted)setLoading(false)}
     },0)
     return ()=>{clearTimeout(timer);abort.abort()}
-  },[group.provider,group.catalogId,group.presentationId,group.id,country,cacheKey,retry])
+  },[group.provider,group.catalogId,group.presentationId,group.id,group.selection,country,cacheKey,retry])
   useEffect(()=>{
     if(!error?.retryAt)return
     const timer=setInterval(()=>setClock(Date.now()),1000)
     return ()=>clearInterval(timer)
   },[error])
   const eligible=[]
-  useEffect(()=>{if(state.complete)validation.current?.(group.id,state.candidates.flatMap(row=>expandPrintPresentations(row,availablePrints,geometry.orientation)))},[state.complete,state.candidates,availablePrints,geometry.orientation,group.id])
+  useEffect(()=>{if(state.complete)validation.current?.(group.id,state.candidates.flatMap(row=>expandPrintPresentations(row,availablePrints,geometry.orientation)),group.selection)},[group.selection,state.complete,state.candidates,availablePrints,geometry.orientation,group.id])
   const excluded={...state.exclusions}
   if(state.complete)for(const row of state.candidates){
     const matches=expandPrintPresentations(row,availablePrints,geometry.orientation)
@@ -115,11 +115,11 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
   async function choose(row,checked) {
     setFocus(matrixConfigurationId(row));setCost(null)
     if(!checked)return onRemove?.(matrixConfigurationId(row))
-    return onAdd({...row,native:{selection:{},offset:row.discoveryOffset}},row.artworkPrintId ? 'contain' : fit,borderFor(row))
+    return onAdd({...row,native:{selection:group.selection || {},offset:row.discoveryOffset}},row.artworkPrintId ? 'contain' : fit,borderFor(row))
   }
   function selectMany(items) {
     const choices=items.filter(row=>!isSelected(row)).map(row=>({
-      variant:{...row,native:{selection:{},offset:row.discoveryOffset}},
+      variant:{...row,native:{selection:group.selection || {},offset:row.discoveryOffset}},
       fit:row.artworkPrintId ? 'contain' : fit,borderMm:borderFor(row),
     }))
     onAddMany(choices)
@@ -145,6 +145,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
   </div>
   const completeNotice=t('Configuraciones completas para esta presentación y destino.','Complete configurations for this presentation and destination.')
   return <div className={common.section}>
+    {group.selection && <p>{t("Filtros de Gelato","Gelato filters")} · {Object.values(group.selection).join(" ")}</p>}
     <p role="status" aria-live="polite">{loading ? t('Descubriendo todas las configuraciones…','Discovering all configurations…') : state.complete ? (state.stale ? t('Se muestra la última matriz completa guardada.','Showing the last saved complete matrix.') : completeNotice) : t('Descubrimiento incompleto. No se puede seleccionar todavía.','Discovery incomplete. Selection is unavailable.')} {state.pages} {t('páginas','pages')} · {state.candidates.length} {t('configuraciones únicas','unique configurations')}</p>
     {loading && <SkeletonText paragraph lineCount={2} />}
     {state.retrying && loading && <p>{t('Reintento limitado del proveedor','Bounded supplier retry')} {state.attempt}/2</p>}
@@ -156,11 +157,12 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
       <p>{state.presentation?.materialSummary?.[lang==='en'?1:0]}</p>
       <div className={common.row}>
         <Button kind="ghost" disabled={busy} onClick={onRefreshMasters}>{t('Actualizar tamaños disponibles','Refresh available sizes')}</Button>
-        {!eligible.length && <Link href={`/admin/prints?artwork=${artworkId}`} target="_blank" rel="noreferrer">
+        {!eligible.length && state.candidates.length>0 && <Link href={`/admin/prints?artwork=${artworkId}`} target="_blank" rel="noreferrer">
           {t('Configurar tamaños en Artwork Prints','Configure sizes in Artwork Prints')}
         </Link>}
       </div>
-      {!eligible.length && <p role="status">{t('No hay un Artwork Print con un tamaño compatible para esta presentación.','No Artwork Print has a compatible size for this presentation.')}</p>}
+      {!eligible.length && state.candidates.length>0 && <p role="status">{t('No hay un Artwork Print con un tamaño compatible para esta presentación.','No Artwork Print has a compatible size for this presentation.')}</p>}
+      {!state.candidates.length && <p role="status">{t('Sin opciones para esta consulta y destino. Prueba Todos los papeles o cambia el marco.','No options for this query and destination. Try All papers or another frame.')}</p>}
       {eligible.length>0 && <p>{t('Tamaño configurado en Artwork Prints. El maestro puede cargarse después; producción requiere validación.','Size configured in Artwork Prints. Upload the master later; production still requires validation.')}</p>}
       {orientations.size>1 && <Select id="studio-config-orientation" labelText={t('Orientación de la variante','Variant orientation')} value={orientations.has(orientation) ? orientation : ''}
         onChange={event=>{setOrientation(event.target.value);setFilters({});setFocus('');setCost(null);setVisible(100)}}>
