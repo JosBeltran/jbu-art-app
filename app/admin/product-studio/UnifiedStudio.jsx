@@ -1,6 +1,7 @@
 'use client'
 import {coverageNeedsNewSessionConfirmation} from '@/lib/printCoverageWorkflow'
 import {matrixConfigurationId,matrixDimensions} from '@/lib/productCatalog/dynamicMatrix'
+import {studioIdentity} from '@/lib/productCatalog/studioReview'
 import {commercialAttributes} from '@/lib/productCatalog/presentations'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -82,6 +83,9 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
   const [prices, setPrices] = useState({})
   const [margin, setMargin] = useState('40')
   const [saved, setSaved] = useState(null)
+  const [repair,setRepair]=useState({})
+  const [review,setReview]=useState({})
+  const [skipped,setSkipped]=useState(0)
   const [pinErrors,setPinErrors]=useState({})
   const [progress,setProgress]=useState(null)
   const [published,setPublished]=useState({})
@@ -116,8 +120,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
   const hasUnsupportedSelection=selected.some(row=>!eligibleSelection(row))
   async function refreshMasters() {
     const refreshed=await callCatalog('artworkAssets',{artworkId:artwork.id})
-    const activeIds=new Set(refreshed.availablePrints.map(print=>print.id))
-    setSelected(previous=>previous.filter(row=>activeIds.has(row.artworkPrintId)))
+    setReview({})
     setContext(previous=>previous?.artwork.id===refreshed.artwork.id ? {...previous,revisions:refreshed.revisions,assets:refreshed.assets,availablePrints:refreshed.availablePrints,sourceGeometry:refreshed.sourceGeometry} : previous)
   }
   const currencyLabel = (minor, currency) => new Intl.NumberFormat(lang, { style: 'currency', currency })
@@ -130,6 +133,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     if(!read.current())return
     const preview=workspace.criteria?.previewImage
     setContext(preview?.artworkId===artworkContext.artwork?.id && preview.url ? {...artworkContext,artwork:{...artworkContext.artwork,primary_image_url:preview.url}} : artworkContext)
+    setReview({});setSkipped(0)
     setSession(workspace)
     setSaved(null);setPinErrors({});setProgress(null);setPublished({})
     setDestination(country)
@@ -160,6 +164,7 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     const restored=await callCatalog('resumeSession',{sessionId:id})
     if (!restored.session.artwork_id || restored.session.state==='archived') return
     const artworkContext=await callCatalog('artworkAssets',{artworkId:restored.session.artwork_id})
+    let unavailable=0
     const rows=restored.candidates.flatMap(candidate=>{
       if (candidate.product_discovery_selections?.length || candidate.compatibility?.status==='incompatible') return []
       const variant=candidate.catalog_snapshot?.mode==='native_v1' ? candidate.catalog_snapshot.variant : candidate.provider_catalog_variants?.specification
@@ -176,15 +181,17 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
         const resolved={...variant,externalId:candidate.external_id,configuration,sourceAttributes,attributes:candidate.catalog_snapshot?.mode==='native_v1' ? commercialAttributes(sourceAttributes,variant) : {...(candidate.provider_code==='gelato' && candidate.catalog_snapshot?.mode!=='native_v1' ? gelatoSeries(candidate.external_id).attributes : {}),...describeStudioVariant({...variant,attributes:sourceAttributes})}}
         const printId=choice.artworkPrintId
         const printPresentation=expandPrintPresentations(resolved,artworkContext.availablePrints).find(row=>row.artworkPrintId===printId)
-        if (!printPresentation) return []
+        if (!printPresentation) {unavailable++;return []}
         Object.assign(resolved,printPresentation)
         return [{...item,id:candidate.id,artworkPrintId:printId,rowKey:candidate.id+':'+matrixConfigurationId(resolved),series:item.id,titles:presentation.titles,variant:resolved,requiresAttention:variantOrientation(resolved).conflict,fit:'contain',borderMm:printPresentation?.previewIsPrepared ? 0 : printPresentation?.presentationBorderMm || 0,scenes:['gallery'],primaryScene:'gallery'}]
       })
     })
     await initialize(restored.session,artworkContext,restored.session.criteria?.countries?.[0] || destination,rows)
+    setSkipped(unavailable)
   }
 
   function addConfigurations(group,choices) {
+    setReview({})
     setSelected(previous=>{
       const rows = new Map(previous.map(row=>[row.rowKey,row]))
       const existingGroup=new Map(previous.filter(row=>row.series===group.id).map(row=>[matrixConfigurationId(row.variant),row]))
@@ -205,9 +212,9 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
     const activeIds=new Set(current.availablePrints.map(print=>print.id))
     if(rows.some(row=>!activeIds.has(row.artworkPrintId))) {
       setContext(previous=>({...previous,availablePrints:current.availablePrints}))
-      setSelected(previous=>previous.filter(row=>activeIds.has(row.artworkPrintId)))
-      setStep(2)
-      throw new Error(t('Se retiraron especificaciones desactivadas. Revisa la selección antes de continuar.','Disabled specifications were removed. Review the selection before continuing.'))
+      setReview(Object.fromEntries(rows.filter(row=>!activeIds.has(row.artworkPrintId)).map(row=>[row.rowKey,{status:'inactive',matches:[]}])))
+      navigate(3)
+      throw new Error(t('Hay especificaciones desactivadas. Revisa la selección antes de continuar.','Some specifications are disabled. Review the selection before continuing.'))
     }
     const byKey=new Map(rows.filter(row=>row.id).map(row=>[row.rowKey,row.id]))
     const pending=rows.filter(row=>!row.id)
@@ -323,8 +330,38 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
   }
 
 
+  async function inspectSelection(){
+    const results={},seen=new Set()
+    for(let start=0;start<selected.length;start+=100){
+      const batch=selected.slice(start,start+100)
+      const rows=batch.map(row=>({
+        provider:row.provider,artworkPrintId:row.artworkPrintId,externalId:row.variant.externalId,
+        variantId:row.variant.externalVariantId,configuration:row.variant.configuration || {},
+      }))
+      const response=await callCatalog('reviewStudioSelections',{sessionId:session.id,country:destination,rows})
+      batch.forEach((row,i)=>{
+        const key=studioIdentity(rows[i])
+        results[row.rowKey]=seen.has(key)?{status:'repeated',matches:[]}:response[i]
+        seen.add(key)
+      })
+    }
+    setReview(results)
+    return selected.every(row=>results[row.rowKey]?.status==='new')
+  }
+  function advance(){
+    if(![2,3,5].includes(step))return navigate(step+1)
+    run(async()=>{
+      if(await inspectSelection())navigate(step+1)
+      else navigate(3)
+    })
+  }
+  const reviewLabels={new:t('Nueva','New'),existing:t('Existente','Existing'),conflict:t('Conflicto de identidad','Identity conflict'),
+    incomplete:t('Existente incompleta','Existing, incomplete'),inactive:t('Artwork Print inactivo o ausente','Inactive or missing Artwork Print'),
+    repeated:t('Repetida en esta selección','Repeated in selection')}
+  const excluded=selected.filter(item=>review[item.rowKey] && review[item.rowKey].status!=='new')
   function submit() {
     run(async () => {
+      if(!await inspectSelection()){navigate(3);return}
       const pins=await pinSelections(selected)
       if(pins.size!==selected.length) return
       const products = groups.map(([series, rows]) => {
@@ -440,7 +477,26 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
         onFitChange={(rowKey,fit)=>modify(rowKey,{fit})}
         onAdd={(variant,fit,borderMm)=>addConfigurations(activeGroup,[{variant,fit,borderMm}])} />}
       <h3>{t('Selección de esta sesión','Session selection')} · {selected.length}</h3>
+      {!!selected.length && <Button size="sm" kind="tertiary" disabled={busy} onClick={()=>run(inspectSelection)}>{t('Verificar catálogo','Check catalog')}</Button>}
+      {!!excluded.length && <p role="status">{t('Abre el producto para completar datos o mercados. Solo se crearán configuraciones nuevas.','Open the product to complete details or markets. Only new configurations can be created.')}
+        <Button size="sm" kind="ghost" disabled={busy} onClick={()=>{removeSelection(excluded.map(item=>item.rowKey));setReview({})}}>
+          {t('Omitir las marcadas','Skip flagged selections')} ({excluded.length})</Button></p>}
       <ul className={styles.summary}>{selected.map(item=><li key={item.rowKey}>
+        {review[item.rowKey] && <><strong>{reviewLabels[review[item.rowKey].status]} · </strong>
+          {review[item.rowKey].matches.map(match=><p key={match.variantId}>
+            <Link target="_blank" rel="noopener noreferrer" href={(artistWorkspace?'/studio/products?id=':'/admin/products?id=')+match.productId}>{match.title} · {match.sku}</Link>
+            {match.missingMarket && ' · '+t('Agregar mercado','Add market')+' '+destination}
+            {match.missingPrice && ' · '+t('Falta precio activo','Missing active price')}
+            {match.missingSize && ' · '+t('Falta tamaño','Missing size')}
+            {match.missingFamily && ' · '+t('Familia sin registrar','Missing family attribute')}
+            {match.draft && !artistWorkspace && item.provider==='gelato' && <Button size="sm" kind="ghost" disabled={busy} onClick={()=>run(async()=>{
+              if(!window.confirm(t('¿Completar solo atributos físicos ausentes desde el snapshot de este borrador sin precios aprobados?', 'Fill only missing physical attributes from this unapproved draft snapshot?')))return
+              const count=await callCatalog('completeStudioDraftAttributes',{variantId:match.variantId,confirm:true})
+              setRepair(previous=>({...previous,[match.variantId]:count}))
+              await inspectSelection()
+            })}>{t('Completar atributos físicos','Fill physical attributes')}</Button>}
+            {repair[match.variantId]!=null && <span role="status">{t('Atributos agregados','Attributes added')} {repair[match.variantId]}</span>}
+          </p>)}</>}
         {(item.requiresAttention || !eligibleSelection(item)) && <strong>{t('Requiere verificar: configuración cambiada o no disponible.','Review required: configuration changed or unavailable.')} </strong>}{titleFor(item)} · {Object.values(item.variant.attributes).map(value=>t(...studioValue(value))).join(' · ')}
         <Button size="sm" kind="ghost" disabled={busy} onClick={()=>removeSelection([item.rowKey])}>
           {t('Quitar','Remove')}</Button>
@@ -530,9 +586,10 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
         {row.title || row.sku} · {row.published ? t('Publicada','Published') : row.problems?.join(' · ') || t('Pendiente','Pending')}
       </li>)}</ul>}
     </section>}
+    {!!skipped && !saved && <p role="status">{skipped} · {t('Selecciones inactivas o incompatibles omitidas al reabrir. Se conserva la sesión.','Inactive or incompatible selections skipped on resume. Session preserved.')}</p>}
     {step > 0 && !saved && <div className={styles.actions}>
       <Button type="button" kind="ghost" disabled={busy} onClick={() => navigate(step - 1)}>{t('Atrás','Back')}</Button>
-      {step < 6 ? <Button type="button" disabled={busy || !canContinue} onClick={() => navigate(step + 1)}>{t('Continuar','Continue')}</Button>
+      {step < 6 ? <Button type="button" disabled={busy || !canContinue} onClick={advance}>{t('Continuar','Continue')}</Button>
         : <Button type="button" disabled={busy || !selected.length || invalidPrices || invalidTitles || hasUnsupportedSelection || selected.some(row=>row.requiresAttention)} onClick={submit}>{groups.length===1 ? t('Crear borrador de producto','Create product draft') : t('Guardar borradores','Save drafts')}</Button>}
     </div>}
   </div>

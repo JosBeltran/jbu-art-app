@@ -77,6 +77,7 @@ function SyncStatus({providers,onComplete}) {
         <p>{stats.groups || 0} {t('grupos','groups')} · {stats.variants || 0} {t('variantes de fabricación','manufacturing variants')}
           {' · '}{t('Actualizados','Updated')}: {stats.updated || 0} · {t('Retirados','Removed')}: {stats.removed || 0}</p>
         {run && <p>{run.pages} {t('lotes guardados','saved batches')} · {run.errors} {t('errores','errors')} · {duration} s</p>}
+        {run?.catalog && <p>{run.catalog} · offset {run.offset} · {run.leased?t('Reserva vigente','Lease active'):t('Sin reserva','No active lease')}</p>}
         {run?.last_error && <p role="status">{t('Último error registrado','Last recorded error')}: {run.last_error}
           {run.status==='retry' && ' · '+t('Próximo intento','Next attempt')+': '+date(run.next_attempt_at)}</p>}
         <p>{t('Próxima actualización programada','Next scheduled refresh')}: {date(state.next_refresh_at)}</p>

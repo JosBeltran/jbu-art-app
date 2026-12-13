@@ -1,8 +1,10 @@
 # JBU Wall Art Evolution · seguimiento maestro
 
+Estado actual en [Fase 2](#fase-2). Los resultados y bloqueos anteriores corresponden a 1B.
+
 Corte del 13 de diciembre de 2026 UTC. [Fase 1](wall-art-identity.md) y [PR 166](https://github.com/JosBeltran/jbu-art-app/pull/166). Al iniciar 1B, main ya incorporaba el merge 04f484b. El árbol coincide con b82d091. Este seguimiento consolida el documento de identidad y los requisitos de la iniciativa. No se localizó otro maestro independiente.
 
-## Decisión
+## Decisión histórica de Fase 1B
 
 Mantener detenida la escritura masiva. La versión pública de Railway devolvió «We could not load the prints right now» dos veces en la ficha de V09 para México. En el código integrado se reprodujo TypeError al invocar map sobre una selección individual. El esquema usa product_variant_id como PK y FK, de modo que el cliente debe admitir una relación 1:1. La corrección acepta objeto, arreglo o ausencia y exige proveedor y UID coincidentes. La metadata de la página usa la familia localizada. Sin logs del servidor no se atribuye el incidente en vivo exclusivamente a esta causa.
 
@@ -57,14 +59,66 @@ FAIL operativo. Gelato sigue queued en página 536, mounted-framed-posters, offs
 
 BLOCKED para verificar variables privadas y logs. No hay vercel.json ni programación Railway en el repositorio que demuestre ejecución periódica. Verificar el proyecto Supabase del servidor y del cliente en Railway y Vercel sin exponer secretos, credencial de servicio, GELATO_API_KEY, CRON_SECRET, destino y logs HTTP del programador. No usar Railway como staging hasta demostrar aislamiento. Sin evidencia de invocaciones no se puede distinguir falta de programación, rechazo de autorización o fallo de conectividad. Tras autorización avanzar un lote Gelato de la revisión existente desde Studio, verificar checkpoint e incremento de páginas, luego habilitar una sola programación supervisada. No reiniciar, limpiar ni promover una revisión incompleta. Revalidar la clasificación de páginas antiguas antes de promover.
 
-## Roadmap abierto
+## Fase 2
 
-- Fase 2. Reconciliar identidades, revisar los grupos y seis excepciones, ampliar cobertura por mercado y validar Metal real.
-- Fase 3. Integrar mockups oficiales con licencia, referencias por UID y prioridad de mockups dinámicos por padre, obra o versión y catálogo.
-- Fase 4. Acrylic con grosor y montaje, Canvas con bastidor, profundidad, caras laterales y wrapping, Framed Canvas con medidas frontales y exteriores, Metal con acabado, grano y montaje. Mantener marco, perfil, color y bordes artísticos independientes de fabricación.
-- Fase 5. Catálogo, filtros, detalle y curaduría en ambientes calibrados, país, moneda y carrito.
-- Fase 6. Validación integral de publicación, compra, checkout, preparación y fabricación simulada. Sin órdenes reales.
+Base c67afb7, merge de [#167](https://github.com/JosBeltran/jbu-art-app/pull/167) después de [#166](https://github.com/JosBeltran/jbu-art-app/pull/166). Se verificaron el estado exitoso del [despliegue Railway](https://railway.com/project/e22f6c00-f6c0-43c0-8862-a6e41b8a4c5a/service/ae133794-c769-4e46-8d53-fad4cc25f477?id=fe693ee4-c881-4c5c-a3e2-29abdd4ef675&environmentId=151204eb-bf1f-4b24-ac74-66b6720f9ca1) asociado al commit y el comportamiento de la ficha pública. La aplicación no expone el SHA en runtime. Vercel informó failure y enlazó su guía de bloqueo de despliegue de cuenta. Revisar el panel del equipo para conocer el motivo exacto. No atribuir el bloqueo a compilación ni al cambio de catálogo sin logs.
+
+### Verificación de compra
+
+PASS en Railway para catálogo, fichas V09 y V12 visibles en listado, detalle [V09 Acrylic](https://thriving-respect-production-f9f8cb23.up.railway.app/prints/ver-48e004ccf57edada?variant=0b69af6b-f086-4d15-bf4e-c883a1b1de27&country=MX), 50 × 70 cm, 10 %, MXN 4,453.92, SKU WALL-0B69AF6B-F086-4D15-BF4E-C883A1B1DE27 y botón de checkout. Se retiró la única línea añadida. El selector de 5 % avisó que ajustaría otras opciones y pasó a A2 con marco blanco por MXN 3,659.02. No interpretar ese cambio como otro Acrylic. La simulación local de checkout conservó el importe 445392, SKU, variante y referencia del proveedor. No hubo pago. No se inspeccionaron manualmente todas las fichas anteriores.
+
+### Diagnóstico reproducible
+
+1. Ejecutar [auditoría base](../scripts/audit-wall-art-identity.sql) en lectura. Se repitieron las 9,112 filas de 1B con las mismas cinco cifras. El trigger está habilitado. No se volvió a instalar 20270126.
+2. Ejecutar [detalle por grupo](../scripts/wall-art-groups.sql) y exportar un arreglo JSON. Usar Node 24 con `node scripts/classify-wall-art-groups.mjs < groups.json`. El grupo numérico solo identifica el corte. Comparar entre fechas mediante Artwork Print, proveedor, producto, UID y configuración. Las consultas de evidencia y las salidas contienen datos internos y no deben publicarse.
+3. Ejecutar solo el SELECT de [plan comercial](../scripts/plan-wall-art-classification.sql). No contiene DML. Contrastar nuevamente cada ID y aprobación antes de un cambio futuro. No usar como orden automática de actualización.
+
+| Diagnóstico de grupo | Grupos | Filas |
+| --- | ---: | ---: |
+| Mercados disjuntos, complementarias | 966 | 1932 |
+| Configuración comercial repetida confirmada según campos comparados | 33 | 66 |
+| Configuración divergente, diferencias de mockup | 33 | 69 |
+| Revisión manual, solapamiento o evidencia insuficiente | 500 | 1472 |
+| Diferenciación legítima adicional probada | 0 | 0 |
+| Histórico con referencia directa de pedido encontrada | 0 | 0 |
+
+Se comparan obra y versión, IDs, padres, SKU, URL por variante, medidas, bordes, papel, marco, perfil, orientación, disponibilidad configurada, libro, moneda, importes en unidades menores, aprobación, vigencia y estado. El informe incluye referencias de revisión de maestro y huellas del mockup y de assets. La igualdad de mercados y precios no implica equivalencia legal ni autorización para retirar una URL. Las 966 agrupaciones se distinguen por destino configurado, sin garantizar cotización ni compra. Las 33 repetidas requieren revisar diferencias editoriales del padre y enlaces externos. No hay evidencia para consolidar por defecto.
+
+Hay 19 variantes referenciadas en espacios, plantillas o intentos de checkout. Las referencias directas se buscaron en JSON por variantId. Los carritos de prints locales de otros navegadores, enlaces compartidos, datos históricos sin ID y referencias externas no son observables. No se certifica ausencia de uso. Proteger SKU y URL incluso en los casos sin referencias encontradas.
+
+### Clasificación comercial independiente
+
+El plan propone agregar commercial_family a 5,260 variantes, 3,887 framed_fine_art y 1,373 poster. Retener 81 de las 5,341 candidatas iniciales, incluidas 51 sin Artwork Print vinculado, una sin correspondencia en la selección y 29 con UID flyers. Los flyers no se aceptan como nuevos pósteres. No se ocultan publicaciones existentes. Mantener aparte 3,539 variantes con identidad compartida, 147 sin cambios, 79 archivadas y seis manuales. El plan no cambia precio, costo, referencia de fabricación, padre, SKU, maestro, publicación, pedidos ni URL. La etiqueta ya puede resolverse desde el snapshot. Si se aprueba materializarla, comparar filtros, conteos y enlaces por mercado antes y después y renovar solo fichas y lotes afectados.
+
+### Prevención en Studio
+
+La lista de elegibles provenía de una lectura anterior. Un cambio de activación en otra pestaña podía conocerse recién al cotizar o guardar. La nueva revisión por lotes relee los formatos de la obra antes de continuar y guardar. Una selección inactiva, repetida, incompleta o conflictiva vuelve a configuración. Se puede excluir individualmente o conservar solo las nuevas. Al reabrir se informa cuántas selecciones quedaron fuera. El diagnóstico de V12 repitió 94 selecciones, 58 activas y 50 coincidencias. No se reactivaron especificaciones.
+
+Los destinos faltantes se gestionan desde el padre con el flujo de cotización y habilitación existente. Nunca se copia automáticamente un precio de otro mercado. Para una configuración genuinamente nueva se conserva la creación de borradores actual. No se anexan automáticamente variantes a padres publicados. La validación previa mejora la selección, mientras que el trigger conserva la exclusión transaccional de carreras en saveWallArtDrafts.
+
+La migración [20270127](../supabase/migrations/20270127_studio_missing_attributes.sql) es independiente del plan de reclasificación. Añade una RPC solo para servicio que permite al administrador confirmar un borrador individual sin precios activos o aprobados y con fuente activa. Solo inserta valores físicos ausentes de una lista cerrada del snapshot. No completa automáticamente la familia comercial ni modifica tamaños o bordes. Probar en staging aislado antes de habilitar la acción. No aplicada en producción. Para retirar la acción, revertir el código y en una migración aparte retirar la RPC sin borrar atributos.
+
+### Gelato y mercados
+
+MX/MXN, US/USD y SE/SEK tienen libros activos. Las matrices antiguas de Fine Art conservan cero candidatos aunque 106 fuentes activas pasaron la clasificación local. Framed Canvas tiene 702 configuraciones y 231 coincidencias dimensionales del corte anterior. No hay evidencia de venta habilitada para esas dos familias o Metal. Framed Fine Art tiene 3,014 variantes en MX y 2,168 en US con padre publicado, estado activo, país permitido y entrada de precio activa. Se pueden solapar. No hay evidencia equivalente en SE. Se encontraron cotizaciones históricas de tres UID MX y dos US en esta familia, ninguna vigente. Quince referencias con precio activo de MX y dos de US tienen mapping habilitado y asset asociado, lo que no certifica preparación de fabricación.
+
+Metal sigue BLOCKED. Cero UID metallic en provider_catalog_variants y matrices sin candidatos. Con credencial autorizada ejecutar `node scripts/check-gelato-wall-art.mjs` en servidor aislado. Lee hasta 12 productos por familia, resuelve una muestra y consulta costos de fabricación y envío por mercado secuencialmente. Separar descubrimiento, tamaño compatible, costo cotizable, publicación comprable y validación de archivo. No publica ni fabrica.
+
+### Worker
+
+Estado idéntico al corte anterior, sin reserva, pendiente desde mounted-framed-posters offset 4450, 536 páginas, cinco errores. El panel muestra ahora catálogo, offset y reserva. No se modificó la programación. Validar CRON_SECRET y la base destino en un solo entorno. Usar una única tarea de Railway con solicitud POST autenticada al endpoint del entorno cada cinco minutos, o Vercel GET cuando esté operativo, nunca ambos. No incluir secretos en la URL ni en logs. Confirmar primero una sola ejecución manual de avance Gelato sobre la revisión existente. El endpoint general también avanza Prodigi. Verificar offset, recuentos y lease antes de programar. La reserva dura 90 s, usa SKIP LOCKED y token verificado al confirmar. Límite interno de página 25, timeout de proveedor 10 s, ruta 60 s. Respetar Retry-After y retroceso exponencial. Los límites efectivos de la cuenta no están verificados. Si vuelve a fallar, pausar el invocador, conservar checkpoint e inspeccionar logs y credencial. No promover la revisión parcial.
+
+### Pruebas
+
+201 pruebas Node, nueve de permisos en Bun y cuatro recorridos aislados de Studio en Chromium, ES móvil y EN escritorio para póster y enmarcado. El adaptador de navegador simula filas nuevas. Las ramas de conflicto y permisos se validan por separado. PGlite verificó la RPC con reparación, repetición y rechazo del padre publicado. ESLint, TypeScript y compilación local con variables ficticias, con avisos de lecturas externas no disponibles en prerender. Sin despliegue.
+
+## Roadmap pendiente
+
+- Fase 3. Fuentes oficiales Gelato y Prodigi, permisos, vinculación exacta, caché y fallback dinámico sin consultas de proveedor en navegación.
+- Fase 4. Canvas, bastidores y profundidad, Framed Canvas, Acrylic y montaje, Metal y grano, marco y perfil, separación entre borde frontal y wrapping y dimensiones exteriores en ambientes calibrados.
+- Fase 5. Filtros, selección sin cambios inesperados de familia, precios por mercado y curaduría.
+- Fase 6. Validación integral de catálogo, checkout, orden, preparación y fabricación en entorno controlado.
 
 ## Prompt de continuidad
 
-Continúa JBU Wall Art Evolution Fase 2. Lee docs/wall-art-evolution.md y docs/wall-art-identity.md y verifica qué correcciones de 1B están integradas. Demuestra aislamiento de staging antes de escribir. Valida V09 Acrylic de ficha a checkout simulado y conserva los dos bordes de V12. Ejecuta scripts/audit-wall-art-identity.sql en solo lectura y compara el resultado con las 9,112 variantes. Revisa primero los 1,532 grupos con identidad compartida y mantén las seis excepciones manuales. Contrasta precios, mercados, referencias de pedidos, marcos, perfiles y filtros. Obtén UID auténticos de metallic mediante Gelato y revisa el checkpoint del índice sin reiniciarlo. Prepara un plan reversible por ID y un dry run de actualización e invalidación selectiva. Presenta diferencias y pruebas antes de solicitar autorización. No apliques reclasificaciones, no borres, no despliegues, no hagas merge ni generes órdenes. Mantén abiertas las fases 3 a 6.
+Continúa JBU Wall Art Evolution Fase 3. Lee docs/wall-art-evolution.md y docs/wall-art-identity.md y verifica la rama integrada. Investiga mecanismos oficiales de mockups de Gelato y Prodigi y sus licencias, formatos y restricciones. Diseña una asociación verificable por proveedor, UID, configuración, Artwork Print y variante. Prepara pruebas con V09 Acrylic, V12 y las familias disponibles. Conserva el fallback dinámico por padre, obra o versión y catálogo, con caché selectiva y cero llamadas al proveedor durante navegación pública. Distingue imagen oficial, ilustrativa y archivo de fabricación. Mantén abiertos Metal real, recuperación del índice, 81 retenciones, 1,532 grupos y seis excepciones. No reclasifiques, consolides, migres producción, reinicies el índice, fabriques ni despliegues. Entrega PR, resultados y actualización del roadmap para las fases 4 a 6.
