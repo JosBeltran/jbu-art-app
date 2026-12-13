@@ -1,6 +1,6 @@
 # JBU Wall Art Evolution · seguimiento maestro
 
-Estado actual en [Fase 2](#fase-2). Los resultados y bloqueos anteriores corresponden a 1B.
+Estado visual en [Fase 4](#fase-4). Diagnóstico del catálogo en [Fase 2](#fase-2). Los resultados y bloqueos anteriores corresponden a 1B.
 
 Corte del 13 de diciembre de 2026 UTC. [Fase 1](wall-art-identity.md) y [PR 166](https://github.com/JosBeltran/jbu-art-app/pull/166). Al iniciar 1B, main ya incorporaba el merge 04f484b. El árbol coincide con b82d091. Este seguimiento consolida el documento de identidad y los requisitos de la iniciativa. No se localizó otro maestro independiente.
 
@@ -112,7 +112,19 @@ Estado idéntico al corte anterior, sin reserva, pendiente desde mounted-framed-
 
 201 pruebas Node, nueve de permisos en Bun y cuatro recorridos aislados de Studio en Chromium, ES móvil y EN escritorio para póster y enmarcado. El adaptador de navegador simula filas nuevas. Las ramas de conflicto y permisos se validan por separado. PGlite verificó la RPC con reparación, repetición y rechazo del padre publicado. ESLint, TypeScript y compilación local con variables ficticias, con avisos de lecturas externas no disponibles en prerender. Sin despliegue.
 
+## Fase 4
+
+Base f6738b9 con #166–168 integrados. El [laboratorio de #169](https://github.com/JosBeltran/jbu-art-app/pull/169) sigue separado. La proyección comercial agrega previewGeometry.visual con datos visuales normalizados. Se versionan solo las lecturas de variantes del listado y detalle. Sin cambios en almacenamiento, fabricación o esquema.
+
+PhysicalSurface compone la imagen preparada dentro de WallArtMockup, RoomScene y las capas de WallSpace. Los recortes y bordes siguen a cargo de mockupAppearance. Se conserva el camino de fotos comerciales y la transición StableSceneImage. La cara permanece plana. La proyección lateral es ilustrativa y queda fuera de la medida comercial. Framed Canvas usa el exterior para escala y el frente para la imagen. El espacio residual tras descontar el perfil es una aproximación centrada, pendiente de verificar con sección real.
+
+Chromium local comparó los componentes de main y la rama con los previews públicos preparados de Quantum Ruins V09 y un ambiente de 240 × 180 cm. Acrylic 500 × 700 × 4 mm sin fijaciones supuestas. Canvas thick con profundidad nominal de 40 mm y borde frontal del 10% ya incluido. Laterales blanco, negro o neutro ilustrativo. Falta reproducir el retorno espejado y confirmar wrapping real. Framed Canvas simulado con datos de catálogo de 400 × 500 mm y exterior 452 × 552 mm, perfil negro 14 × 32. Metal sintético de 3 mm cepillado horizontal. Comparación de tres capas en curaduría y controles Fine Art y Framed Poster sin diferencias de píxeles al alinear el origen. Estas pruebas de componentes no cubren navegación completa, WebXR ni exportación de curaduría.
+
+206 pruebas Node de catálogo, geometría, caché y carrito, 11 Bun de curaduría, ESLint de archivos cambiados y TypeScript. Para repetir la geometría ejecutar `node --test lib/productCatalog/physicalView.test.js`. Comparar las mismas fuentes y el mismo ambiente a ambos lados, sin cambiar zoom ni bordes. Revisar en móvil y escritorio con datos desplegados en preview antes de integrar.
+
 ## Roadmap pendiente
+
+- Fase 2B. Reconciliación pendiente de autorización y recuperación del índice desde checkpoint sin reiniciar.
 
 - Fase 3. Fuentes oficiales Gelato y Prodigi, permisos, vinculación exacta, caché y fallback dinámico sin consultas de proveedor en navegación.
 - Fase 4. Canvas, bastidores y profundidad, Framed Canvas, Acrylic y montaje, Metal y grano, marco y perfil, separación entre borde frontal y wrapping y dimensiones exteriores en ambientes calibrados.
@@ -121,4 +133,4 @@ Estado idéntico al corte anterior, sin reserva, pendiente desde mounted-framed-
 
 ## Prompt de continuidad
 
-Continúa JBU Wall Art Evolution Fase 3. Lee docs/wall-art-evolution.md y docs/wall-art-identity.md y verifica la rama integrada. Investiga mecanismos oficiales de mockups de Gelato y Prodigi y sus licencias, formatos y restricciones. Diseña una asociación verificable por proveedor, UID, configuración, Artwork Print y variante. Prepara pruebas con V09 Acrylic, V12 y las familias disponibles. Conserva el fallback dinámico por padre, obra o versión y catálogo, con caché selectiva y cero llamadas al proveedor durante navegación pública. Distingue imagen oficial, ilustrativa y archivo de fabricación. Mantén abiertos Metal real, recuperación del índice, 81 retenciones, 1,532 grupos y seis excepciones. No reclasifiques, consolides, migres producción, reinicies el índice, fabriques ni despliegues. Entrega PR, resultados y actualización del roadmap para las fases 4 a 6.
+Continúa Wall Art Evolution con la validación en preview de Fase 4. Revisa el PR de superficies físicas y prueba V09 Acrylic, Canvas, Framed Canvas, papel y Metal aislado en móvil y escritorio. Verifica galería, cambios de variante, escala, curaduría multipieza y foto propia. Confirma montaje, wrapping y grano con evidencia antes de añadir detalles. Mantén independientes #169, reconciliación, validación comercial de Metal y recuperación del índice. Sin tocar producción, precios, maestros, SKU ni pedidos.

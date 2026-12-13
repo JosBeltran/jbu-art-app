@@ -1,0 +1,23 @@
+.surface,.reveal,.face,.finish {position:absolute;inset:0;pointer-events:none;display:block}
+.surface {isolation:isolate;--return:#ded9cf;box-shadow:3px 6px 10px #231a1238,1px 1px 2px #17120d50}
+.surface::before,.surface::after {content:"";position:absolute;background-color:var(--return)}
+.surface::before {left:100%;width:var(--edge-x);height:100%;transform:skewY(31.8deg);transform-origin:left top;background-image:linear-gradient(90deg,#0002,#0005)}
+.surface::after {top:100%;width:100%;height:var(--edge-y);transform:skewX(58.2deg);transform-origin:left top;background-image:linear-gradient(#0004,#0007)}
+.reveal {background:#1d1916;box-shadow:0 0 0 .6px #ffffff55,inset 0 1px 3px #000a}
+.face {background:white;isolation:isolate}
+.finish {box-shadow:inset 1px 1px 1px #fff5,inset -1px -1px 2px #30271833}
+.surface[data-material$="canvas"] .finish {
+  background:repeating-linear-gradient(0deg,#6147270c 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 3px);
+  box-shadow:inset 2px 2px 3px #fff3,inset -2px -2px 4px #251d1233
+}
+.surface[data-material="framed_canvas"] .face {box-shadow:1px 2px 3px #000b}
+.surface[data-material="acrylic"] {--return:#92b8bcbb;box-shadow:4px 8px 14px #10293240,0 0 0 1px #618287aa}
+.surface[data-material="acrylic"] .finish {
+  background:linear-gradient(122deg,#fff1 6%,#fff5 22%,#ffffff08 22.3%,#fff2 25%,transparent 25.3% 67%,#fff2 92%);
+  box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #446971aa,inset 0 0 0 2px #bbecf17a
+}
+.surface[data-material="metal"] {--return:#93989b;box-shadow:0 0 0 1px #797e83,3px 5px 7px #17191b55}
+.surface[data-material="metal"] .finish {background:linear-gradient(113deg,#28344120,#fff3 37%,#4553611c 62%,#fff2);box-shadow:inset 1px 1px #fff9,inset -1px -1px #353d45a6}
+.surface[data-matte="true"] .finish {background:#80808009}
+.surface[data-grain="vertical"] {--grain:90deg}
+.surface[data-grain] .finish::after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(var(--grain,0deg),#2c374114 0 1px,#ffffff0a 1px 2px,transparent 2px 4px)}

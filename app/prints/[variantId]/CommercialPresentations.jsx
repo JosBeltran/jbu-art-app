@@ -23,6 +23,7 @@ import OptimizedImg from '@/components/media/OptimizedImg'
 import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import { customerPrintChoices, customerPrintLabel, customerPrintOptions, printChoiceOrder, resolveCustomerPrint } from '@/lib/productCatalog/customerPrintConfiguration'
 import { catalogMoney, fineArtLineType, marketVariant, printMarketOptions } from '@/lib/productCatalog/commerce'
+import {outerSize} from '@/lib/productCatalog/physicalView'
 import {printDisplayWidth} from '@/lib/productCatalog/printDisplayScale'
 import styles from './CommercialPresentations.module.css'
 import atmosphere from '@/components/prints/PrintWall.module.css'
@@ -96,10 +97,10 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   const wallRoom=wallRooms[wallRoomIndex]
   const nextWallRoom=wallRooms[wallRoomIndex+1]
   const neutralLabel=t('Vista individual','Print view')
-  const maxPaperWidth=variants.reduce((max,row)=>Math.max(max,row.previewGeometry?.widthMm || 0),1)
+  const maxPaperWidth=variants.reduce((max,row)=>Math.max(max,row.previewGeometry ? outerSize(row.previewGeometry)[0] || 0 : 0),1)
   const wallSize=dimensions ? {
-    '--paper-width':appearance.widthMm,
-    '--paper-height':appearance.heightMm,
+    '--paper-width':outerSize(appearance)[0],
+    '--paper-height':outerSize(appearance)[1],
     '--largest-paper-width':maxPaperWidth,
   } : undefined
   const sceneScope=roomSceneScope(shown)
