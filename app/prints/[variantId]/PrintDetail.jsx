@@ -1,4 +1,5 @@
 'use client'
+import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -121,7 +122,7 @@ export default function PrintDetail({ artwork, initialVariant, country, siteSett
           title={title} label={[label, selected.size, images.length > 1 &&
             t(`Foto ${images.indexOf(image) + 1}`, `Photo ${images.indexOf(image) + 1}`)].filter(Boolean).join(' · ')} photo={image.url} /> : undefined}>
       <div className={styles.identity}>
-        <p className={styles.meta}>Fine Art Print{(selected || legacyProduct) && ' · ' + (limited ? t('Edición limitada', 'Limited Edition') : t('Edición abierta', 'Open Edition'))}</p>
+        <p className={styles.meta}>{commercialLabel(selected?.commercialFamily,t)}{(selected || legacyProduct) && ' · ' + (limited ? t('Edición limitada', 'Limited Edition') : t('Edición abierta', 'Open Edition'))}</p>
         <h1 className={styles.title}>{title}</h1>
         <Link className={styles.originalLink} href={originalHref}>{t('Ver obra original y su historia', 'See the original artwork and its story')}</Link>
         {(eligible.length > 1 || (legacySelection && eligible.length > 0 && !eligible.includes(legacySelection))) && <Select id="print-variant-select" labelText={t('Formato y acabado', 'Format and finish')}

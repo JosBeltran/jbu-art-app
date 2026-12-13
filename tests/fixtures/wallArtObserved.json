@@ -1,0 +1,164 @@
+[
+  {
+    "cat": "acrylic",
+    "attrs": {
+      "State": "published",
+      "ColorType": "4-0",
+      "AcrylicEdge": "none",
+      "Orientation": "hor",
+      "ProductStatus": "activated",
+      "AcrylicProperties": "4-mm",
+      "UnifiedAcrylicFormat": "12x12-inch-300x300-mm"
+    },
+    "uid": "acrylic_12x12-inch-300x300-mm_4-mm_4-0_hor",
+    "w": "304.8",
+    "h": "304.8"
+  },
+  {
+    "cat": "canvas",
+    "attrs": {
+      "State": "published",
+      "ColorType": "4-0",
+      "Orientation": "hor",
+      "ProductStatus": "activated",
+      "CanvasMaterial": "canvas",
+      "CanvasThicknessType": "wood-fsc-slim",
+      "UnifiedCanvasFormat": "11x14-inch-270x350-mm"
+    },
+    "uid": "canvas_11x14-inch-270x350-mm_canvas_wood-fsc-slim_4-0_hor",
+    "w": "355.6",
+    "h": "279.4"
+  },
+  {
+    "cat": "fine-art-framed-poster",
+    "attrs": {
+      "State": "published",
+      "ColorType": "12-0",
+      "GlassType": "plexiglass",
+      "FrameColor": "black",
+      "CoatingType": "none",
+      "Orientation": "hor",
+      "FrameMaterial": "aluminum",
+      "ProductStatus": "activated",
+      "FrameProperties": "w10xt22-mm",
+      "UnifiedFrameSize": "10x10-inch-250x250-mm",
+      "UnifiedPaperType": "200-gsm-80lb-enhanced-uncoated",
+      "UnifiedPaperFormat": "10x10-inch-250x250-mm"
+    },
+    "uid": "framed_fine_arts_poster_geo_simplified_product_12-0_black_aluminum_w10xt22-mm_plexiglass_hor_10x10-inch-250x250-mm_10x10-inch-250x250-mm_200-gsm-80lb-enhanced-uncoated",
+    "w": "250",
+    "h": "250"
+  },
+  {
+    "cat": "framed-canvas",
+    "attrs": {
+      "State": "published",
+      "ColorType": "4-0",
+      "FrameColor": "black",
+      "Orientation": "hor",
+      "FrameMaterial": "wood",
+      "ProductStatus": "activated",
+      "CanvasMaterial": "canvas",
+      "FrameProperties": "w14xt42-mm",
+      "UnifiedFrameSize": "252x302-mm-10x12-inch",
+      "CanvasThicknessType": "wood-fsc-slim",
+      "UnifiedCanvasFormat": "200x250-mm-8x10-inch"
+    },
+    "uid": "framed_canvas_geo_simplified_200x250-mm-8x10-inch_black_252x302-mm-10x12-inch_wood-fsc-slim_hor_wood_w14xt42-mm_canvas_4-0",
+    "w": "302",
+    "h": "252"
+  },
+  {
+    "cat": "framed-posters",
+    "attrs": {
+      "State": "published",
+      "ColorType": "4-0",
+      "GlassType": "plexiglass",
+      "FrameColor": "black",
+      "CoatingType": "none",
+      "Orientation": "hor",
+      "FrameMaterial": "wood",
+      "ProductStatus": "activated",
+      "ProtectionType": "none",
+      "FrameProperties": "w12xt22-mm",
+      "UnifiedFrameSize": "a3",
+      "UnifiedPaperType": "170-gsm-65lb-coated-silk",
+      "UnifiedPaperFormat": "a3"
+    },
+    "uid": "framed_poster_a3_black_wood_w12xt22-mm_plexiglass_a3_170-gsm-65lb-coated-silk_4-0_hor",
+    "w": "420",
+    "h": "297"
+  },
+  {
+    "cat": "mounted-framed-posters",
+    "attrs": {
+      "State": "published",
+      "ColorType": "4-0",
+      "GlassType": "plexiglass",
+      "FrameColor": "black",
+      "CoatingType": "none",
+      "Orientation": "hor",
+      "FrameMaterial": "wood",
+      "ProductStatus": "activated",
+      "ProtectionType": "none",
+      "FrameProperties": "w12xt22-mm",
+      "UnifiedFrameSize": "a3",
+      "UnifiedPaperType": "170-gsm-65lb-coated-silk",
+      "UnifiedPaperFormat": "a3"
+    },
+    "uid": "framed_poster_mounted_a3_black_wood_w12xt22-mm_plexiglass_a3_170-gsm-65lb-coated-silk_4-0_hor",
+    "w": "420",
+    "h": "297"
+  },
+  {
+    "cat": "posters",
+    "attrs": {
+      "State": "published",
+      "Variable": "no",
+      "ColorType": "4-0",
+      "PaperType": "200-gsm-uncoated",
+      "CoatingType": "none",
+      "Orientation": "hor",
+      "PaperFormat": "10x10-inch",
+      "ProductStatus": "activated",
+      "ShapeEdgeType": "none",
+      "ProtectionType": "none",
+      "SpotFinishingType": "none"
+    },
+    "uid": "flat_product_pf_10x10-inch_pt_200-gsm-uncoated_cl_4-0_ct_none_prt_none_sft_none_set_none_hor",
+    "w": "254",
+    "h": "254"
+  },
+  {
+    "uid": "fine_arts_poster_geo_simplified_product_12-0_hor_10x10-inch-250x250-mm_200-gsm-80lb-enhanced-uncoated",
+    "attrs": {
+      "State": "published",
+      "ColorType": "12-0",
+      "CoatingType": "none",
+      "Orientation": "hor",
+      "ProductStatus": "activated",
+      "UnifiedPaperType": "200-gsm-80lb-enhanced-uncoated",
+      "UnifiedPaperFormat": "10x10-inch-250x250-mm"
+    },
+    "cat": "fine-art"
+  },
+  {
+    "cat": "mounted-fine-art",
+    "uid": "framed_fine_arts_poster_mounted_geo_simplified_product_12-0_black_aluminum_w10xt22-mm_poster-mounting_plexiglass_hor_10x10-inch-250x250-mm_10x10-inch-250x250-mm_200-gsm-80lb-enhanced-uncoated",
+    "attrs": {
+      "State": "published",
+      "ColorType": "12-0",
+      "GlassType": "plexiglass",
+      "FrameColor": "black",
+      "CoatingType": "none",
+      "Orientation": "hor",
+      "FrameMaterial": "aluminum",
+      "ProductStatus": "activated",
+      "FrameProperties": "w10xt22-mm",
+      "UnifiedFrameSize": "10x10-inch-250x250-mm",
+      "UnifiedPaperType": "200-gsm-80lb-enhanced-uncoated",
+      "FulfillmentService": "poster-mounting",
+      "UnifiedPaperFormat": "10x10-inch-250x250-mm"
+    }
+  }
+]

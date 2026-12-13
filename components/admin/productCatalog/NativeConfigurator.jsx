@@ -69,8 +69,21 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
     const timer=setInterval(()=>setClock(Date.now()),1000)
     return ()=>clearInterval(timer)
   },[error])
-  const eligible=state.complete ? state.candidates.flatMap(row=>expandPrintPresentations(row,availablePrints,geometry.orientation)) : []
+  const eligible=[]
   useEffect(()=>{if(state.complete)validation.current?.(group.id,state.candidates.flatMap(row=>expandPrintPresentations(row,availablePrints,geometry.orientation)))},[state.complete,state.candidates,availablePrints,geometry.orientation,group.id])
+  const excluded={...state.exclusions}
+  if(state.complete)for(const row of state.candidates){
+    const matches=expandPrintPresentations(row,availablePrints,geometry.orientation)
+    if(matches.length){eligible.push(...matches);continue}
+    const {orientation,conflict}=variantOrientation(row)
+    const reason=row.exclusion || (!availablePrints.some(p=>p.is_active) && 'no_active_print') || (!(row.widthMm && row.heightMm)?'incomplete_attributes':
+      conflict || !availablePrints.some(p=>p.is_active && (p.orientation || geometry.orientation)===orientation)?'orientation':'dimensions')
+    excluded[reason]=(excluded[reason] || 0)+1
+  }
+  const reasons={no_active_print:t('Sin formatos activos','No active formats'),family:t('Familia incompatible','Family mismatch'),inactive:t('Desactivado','Inactive'),market:t('Mercado','Market'),
+    dimensions:t('Tamaño incompatible','Size mismatch'),orientation:t('Orientación incompatible','Orientation mismatch'),
+    incomplete_attributes:t('Atributos incompletos','Missing attributes'),provider_information:t('Información insuficiente','Insufficient supplier data'),
+    options:t('Filtros','Filters'),unsupported_options:t('Opciones incompatibles','Unsupported options')}
   const orientations=new Set(eligible.map(row=>variantOrientation(row).orientation))
   const rows=eligible.filter(row=>!orientation || !orientations.has(orientation) || variantOrientation(row).orientation===orientation)
   const dimensions=matrixDimensions(rows).filter(key=>key!=='orientation')
@@ -138,6 +151,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
     {error && <><p role="alert">{error.code==='matrix_configurations_unresolved' ? t('El proveedor no reportó las combinaciones de algunas opciones. No se pueden certificar ni seleccionar todavía.','The supplier did not report compatible combinations for some options. They cannot be certified or selected yet.') : t('La consulta quedó incompleta. Reintenta para continuar desde el último punto verificado.','The query is incomplete. Retry to continue from the last verified checkpoint.')} {diagnostic}</p>
       <Button kind="tertiary" disabled={loading || retryWait>0} onClick={()=>setRetry(value=>value+1)}>{t('Reintentar','Retry')}{retryWait>0 ? ` (${retryWait}s)` : ''}</Button></>}
     <Button kind="ghost" disabled={loading || busy} onClick={refresh}>{t('Actualizar configuraciones','Refresh configurations')}</Button>
+    {state.complete && Object.keys(excluded).length>0 && <p role="status">{t('Exclusiones','Exclusions')} · {Object.entries(excluded).map(([reason,n])=>reasons[reason]+' '+n).join(' · ')}</p>}
     {state.complete && <>
       <p>{state.presentation?.materialSummary?.[lang==='en'?1:0]}</p>
       <div className={common.row}>
@@ -199,7 +213,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
         <div>{variant && <p>{describe(variant)}</p>}
           {group.provider==='gelato' && <Button kind="tertiary" disabled={!variant || !currency} onClick={quote}>{t('Consultar costo de fabricación','Request manufacturing cost')}</Button>}
           {currentCost?.manufacturingMinor!=null && <p>{new Intl.NumberFormat(lang,{style:'currency',currency}).format(currentCost.manufacturingMinor/10**new Intl.NumberFormat(lang,{style:'currency',currency}).resolvedOptions().maximumFractionDigits)} · {t('Solo fabricación; envío e impuestos pendientes.','Manufacturing only; shipping and tax pending.')}</p>}
-          {costError && <p>{costError}</p>}
+          {costError && <p>{t('Error de cotización','Quote error')} · {costError}</p>}
           {variant && <details><summary>{t('Detalles técnicos del proveedor','Advanced supplier details')}</summary><p>{variant.externalVariantId}</p><pre className={styles.technical}>{JSON.stringify({catalogId:group.catalogId,configuration:variant.configuration,attributes:variant.sourceAttributes,presentation:state.presentation},null,2)}</pre></details>}
         </div>
       </div>
