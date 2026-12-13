@@ -75,6 +75,7 @@ const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.
             }))
             break
           }
+          case 'reviewStudioSelections':data=input.rows.map(()=>({status:'new',matches:[]}));break
           case 'studioVariantCost':data={country:'MX',currency:'MXN',manufacturingMinor:10000};break
           case 'saveWallArtDrafts':savedInput=input;data=[product];break
           case 'approvePrice':priceApproved=true;data={saved:true};break
