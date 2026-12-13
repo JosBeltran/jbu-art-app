@@ -22,6 +22,7 @@ import styles from './PrintManager.module.css'
 import { artworkPrintCoverage, PRINT_SIZE_CATALOG } from '@/lib/artworkPrintSizes'
 import ArtworkPrintMasterUpload from '@/components/admin/ArtworkPrintMasterUpload'
 import {printBorderLabel} from '@/lib/printPresentation'
+import PrintVariantCounts from './PrintVariantCounts'
 import ArtworkPrintCoverage from './ArtworkPrintCoverage'
 
 async function requestPrints(query = '', options = {}) {
@@ -244,6 +245,23 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
   const { pageSize } = pagination
   const page = Math.min(pagination.page, Math.max(1, Math.ceil(filtered.length / pageSize)))
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize)
+  const countKey=coverage || editor || generator || showGenerator ? '' : visible.map(row=>row.id).join(',')
+  const [summary,setSummary]=useState(null)
+  const [revision,setRevision]=useState(0)
+  const currentCounts=summary?.key===countKey && summary.revision===revision ? summary : null
+  useEffect(()=>{
+    if(!countKey)return
+    const controller=new AbortController()
+    const timer=setTimeout(()=>{
+      requestPrints('?variantCounts='+countKey,{signal:controller.signal}).then(counts=>{
+        if(!controller.signal.aborted)setSummary({key:countKey,revision,counts})
+      }).catch(()=>{
+        if(!controller.signal.aborted)setSummary({key:countKey,revision,error:true})
+      })
+    },150)
+    return ()=>{clearTimeout(timer);controller.abort()}
+  },[countKey,revision])
+
 
   useEffect(() => {
     const controller = new AbortController()
@@ -400,6 +418,13 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
     {parentFilter && <Button kind="ghost" size="sm" onClick={() => setParentFilter('')}>
       {t('Quitar filtro de obra', 'Clear artwork filter')} · {byArtwork.get(parentFilter)?.title}
     </Button>}
+    {countKey && <div className={styles.actions}>
+      {!currentCounts ? <InlineLoading description={t('Contando variantes…','Counting variants…')} /> : <>
+        {currentCounts.error ? <span role="alert">{t('No se pudieron contar las variantes.','Variant counts unavailable.')}</span> :
+          <span>{t('Variantes comerciales en esta página','Commercial variants on this page')} · <strong>{Object.values(currentCounts.counts).reduce((sum,row)=>sum+row.total,0)}</strong></span>}
+        <Button kind="ghost" size="sm" onClick={()=>setRevision(n=>n+1)}>{t('Actualizar conteos','Refresh counts')}</Button>
+      </>}
+    </div>}
     {loading ? <InlineLoading description={t('Cargando prints…', 'Loading prints…')} /> : !visible.length ?
       <p>{t('No hay variantes que coincidan con los filtros.', 'No variants match these filters.')}</p> :
       <ul className={styles.list} data-testid="print-record-list">
@@ -414,6 +439,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
                 <Tag type={row.is_active ? 'green' : 'gray'}>{row.is_active ? t('Activo', 'Active') : t('Inactivo', 'Inactive')}</Tag>
                 {row.production && <Tag type="cool-gray">{printProductionLabel(row.production.production_status, t)} · {Math.round(row.production.effective_dpi)} DPI</Tag>}
                 <Tag type="purple">{row.edition_type === 'LIMITED' ? t('Limitada', 'Limited') : t('Abierta', 'Open')}</Tag>
+                <PrintVariantCounts counts={currentCounts?.counts?.[row.id]} />
               </div>
               <div className={styles.actions}>
                 <Button kind="secondary" size="sm" disabled={busy} onClick={()=>open(row,false,'files')}>{t('Archivos','Files')}</Button>

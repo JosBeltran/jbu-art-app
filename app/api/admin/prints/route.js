@@ -1,3 +1,4 @@
+import {readPrintVariantCounts} from '@/lib/printVariantCounts'
 import { coverageMarketCounts } from '@/lib/printCoverageWorkflow'
 import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
 import sharp from 'sharp'
@@ -48,7 +49,13 @@ async function admin(request, action) {
 
 export function GET(request) {
   return admin(request, async db => {
-    const id = new URL(request.url).searchParams.get('artwork')
+    const params=new URL(request.url).searchParams
+    if(params.has('variantCounts')){
+      const ids=params.get('variantCounts').split(',')
+      if(ids.length>48 || !ids.every(isPrintId))throw new HttpError(400,'invalid_print')
+      return readPrintVariantCounts(db,ids)
+    }
+    const id = params.get('artwork')
     if (id !== null) {
       if (!isPrintId(id)) throw new HttpError(400, 'invalid_print')
       const [gallery, provenance] = await Promise.all([
