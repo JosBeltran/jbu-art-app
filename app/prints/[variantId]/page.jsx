@@ -1,4 +1,5 @@
 import { getPrintArtwork, getPrintCommercial } from '@/lib/publicPrintDetail.server'
+import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 import PrintLoadError from '../PrintLoadError'
 import { notFound } from 'next/navigation'
 import ArtworkDetailPage from '@/app/artwork/[sku]/ArtworkDetailPage'
@@ -21,7 +22,7 @@ export async function generateMetadata({ params, searchParams }) {
       const { variants } = await getPrintCommercial(artwork.id)
       const commercial = variants.find(row=>row.id === variant) || variants[0]
       if (commercial) {
-        const title = (language === 'en' ? artwork.title_en || artwork.title : artwork.title) + ' | Fine Art Prints'
+        const title = (language === 'en' ? artwork.title_en || artwork.title : artwork.title) + ' | ' + commercialLabel(commercial.commercialFamily,(es,en)=>language==='en'?en:es)
         const description = language === 'en' ? commercial.descriptionEn : commercial.description
         const canonical = SITE_URL + artworkPrintHref(artwork.sku)
         return { title,description,alternates:{ canonical,languages:{ es:canonical+'?lang=es',en:canonical+'?lang=en' } },
@@ -31,7 +32,7 @@ export async function generateMetadata({ params, searchParams }) {
     } catch { /* The page reports an unavailable catalog read. */ }
   }
   const context = id ? await sharedPrintContext(id, language).catch(()=>null) : null
-  if (!context) return { title: artwork ? artwork.title + ' | Fine Art Prints' : 'Fine Art Prints', robots: { index: false } }
+  if (!context) return { title: artwork ? artwork.title + ' | Prints' : 'Prints', robots: { index: false } }
   const meta = printSocialMetadata(context.presentation, context.variant.id, context.revision)
   const canonical = SITE_URL + artworkPrintHref(context.artwork.sku)
   const variantUrl = SITE_URL + artworkPrintHref(context.artwork.sku, { variant: context.variant.id, lang: language })
