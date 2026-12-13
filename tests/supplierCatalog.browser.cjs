@@ -76,6 +76,10 @@ const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.
             break
           }
           case 'reviewStudioSelections':data=input.rows.map(()=>({status:'new',matches:[]}));break
+          case 'wallArtCosts':
+            data=input.candidateIds.map((candidateId,i)=>({candidateId,manufacturingMinor:10000,shippingMinor:i?2000:null,
+              shippingCurrency:'MXN',shippingKind:'flat',shippingExpiry:new Date(Date.now()+60000).toISOString()}))
+            break
           case 'studioVariantCost':data={country:'MX',currency:'MXN',manufacturingMinor:10000};break
           case 'saveWallArtDrafts':savedInput=input;data=[product];break
           case 'approvePrice':priceApproved=true;data={saved:true};break
@@ -109,6 +113,7 @@ const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.
       assert.equal(await page.getByRole('button',{name:es?'Actualizar catálogo':'Refresh catalog',exact:true}).count(),1)
       await preset.selectOption('')
       await category.selectOption(posters?'posters':'framed')
+      if(!posters)await page.locator('#native-paper').selectOption('PaperType:200-gsm-80lb-uncoated')
       const title=posters?(es?'Póster 200 g/m² sin recubrimiento':'200 gsm uncoated poster'):(es?'Póster enmarcado':'Framed poster')
       const presentation=page.getByRole('article').filter({has:page.getByRole('heading',{name:title,exact:true})})
       await presentation.getByRole('heading',{name:title,exact:true}).waitFor()
@@ -184,11 +189,23 @@ const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.
       await page.waitForFunction(url=>[...document.querySelectorAll('img[alt="Industrial Pulse"]')].some(img=>
         img.getAttribute('src')===url && img.naturalWidth>0 && img.getBoundingClientRect().height>0),image)
       await next.click()
+      if(!posters){
+        await page.locator('#wall-price-book').selectOption(book)
+        await page.getByRole('button',{name:es?'Consultar costos por país':'Get costs by country'}).click()
+        const rows=page.locator('tr').filter({has:page.locator('[id^="wall-price-"]')})
+        await rows.filter({hasText:/120[.,]00/}).first().waitFor()
+        await page.getByRole('button',{name:es?'Menor costo con envío primero':'Lowest cost including shipping first'}).click()
+        assert.match(await rows.first().locator('td').nth(3).innerText(),/120[.,]00/)
+        assert.match(await rows.first().locator('td').nth(4).innerText(),/200[.,]00/)
+        assert.equal(await rows.last().locator('td').nth(3).innerText(),'—')
+        assert.equal(await rows.first().locator('input').inputValue(),'')
+      }
       await next.click()
       await page.getByRole('button',{name:es?'Crear borrador de producto':'Create product draft',exact:true}).click()
       await page.getByRole('heading',{name:es?'Borradores guardados':'Drafts saved',exact:true}).waitFor()
       assert.equal(candidates.length,2,'Two supplier variants are reused for four exact source selections')
       const selectedSources=requests.filter(row=>row.operation==='pinStudioVariants').flatMap(row=>row.input.rows)
+      if(!posters)assert.ok(selectedSources.every(row=>row.selection?.PaperType==='200-gsm-80lb-uncoated'))
       assert.equal(new Set(selectedSources.map(row=>row.artworkPrintId)).size,count,'Every border has its own selected source ID')
       assert.ok(selectedSources.every(row=>!('jbu_border' in row.configuration)),'Included borders are never fabricated supplier options')
       await page.getByRole('button',{name:es?'Autorizar y publicar':'Approve and publish',exact:true}).waitFor()
