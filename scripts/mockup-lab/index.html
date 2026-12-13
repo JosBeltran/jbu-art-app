@@ -1,0 +1,17 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>JBU · Revisión de mockups</title><link rel="stylesheet" href="lab.css">
+<main><header>JBU &nbsp; / &nbsp; WALL ART STUDIO &nbsp; · &nbsp; FASE 3 <b>LOCAL · SIN PUBLICACIÓN</b></header>
+<h1>Comparar representaciones</h1>
+<select id="variant" aria-label="Variante"><option>Quantum Ruins · V09 — Acrylic</option><option>Quantum Ruins · V09 — Canvas</option></select>
+<p id="spec"></p><code id="sku"></code>
+<p>Solo capturas o exportaciones autorizadas. Nunca selecciones un maestro. El archivo derecho requiere revisión de procedencia y configuración.</p>
+<section><article><h2>01 &nbsp; JBU · captura o preview</h2><input aria-label="JBU" type="file" accept="image/png,image/jpeg,image/webp"><img alt="Sin imagen de JBU"></article>
+<article><h2>02 &nbsp; Proveedor · referencia o exportación</h2><input aria-label="Proveedor" type="file" accept="image/png,image/jpeg,image/webp"><img alt="Sin referencia"></article></section>
+<footer><label>Vista <select id="view"><option value="reference">Referencia sin verificar</option><option value="front">Frontal</option><option value="scene">Ambiente</option><option value="detail">Detalle</option></select></label>
+<label>Plantilla / revisión <input id="template" maxlength="80" placeholder="Identificador"></label>
+<label>Fecha de generación <input type="date" id="date"></label>
+<label><input type="checkbox" id="exact"> Confirmo preview preparado y exportación exacta para este SKU</label>
+<label><input type="checkbox" id="rights"> Verifiqué permisos de uso y almacenamiento</label>
+<button disabled>Descargar ficha de revisión</button></footer>
+<output aria-live="polite"></output></main><script type="module" src="lab.mjs"></script></html>
