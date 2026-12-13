@@ -1,4 +1,5 @@
 'use client'
+import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 
 import PrintLoadError from './PrintLoadError'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -154,7 +155,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
               fit={geometry.fit} borderMm={geometry.borderMm} framed={row.framing === 'framed'}
               galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
           : null
-        return <EditorialCard revealDetails preview={preview} previewNote={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category={t('Impresión artística','Fine Art Print')}
+        return <EditorialCard revealDetails preview={preview} previewNote={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category={commercialLabel(row.commercialFamily,t)}
           context={[size, border && customerPrintLabel('border',border,t), ...editions].filter(Boolean).join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
             : (row.multiplePrices ? t('Desde ', 'From ') : '') + catalogMoney(Math.round(row.startingPrice*100),chargeCurrency,locale)} />
       })}

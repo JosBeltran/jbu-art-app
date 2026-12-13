@@ -1,4 +1,5 @@
 'use client'
+import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 
 import PrintPreviewGallery from './PrintPreviewGallery'
 import PrintLoadError from '../PrintLoadError'
@@ -176,7 +177,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         })}
       </div>
       <div className={styles.summary}>
-        <p>{[t('Impresi\u00f3n art\u00edstica','Fine Art Print'),choices.paper && customerPrintLabel('paper',choices.paper,t)].filter(Boolean).join(' · ')}</p>
+        <p>{[commercialLabel(shown.commercialFamily,t),choices.paper && customerPrintLabel('paper',choices.paper,t)].filter(Boolean).join(' · ')}</p>
       </div>
       {preview && <Select id={`${controlId}-country`} labelText={t('País de entrega','Delivery country')} value={activeCountry || ''} disabled>
         <SelectItem value="" text={t('Seleccionar','Select')} />
