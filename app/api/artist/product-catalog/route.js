@@ -1,3 +1,4 @@
+import {matrixResponse} from '@/lib/productCatalog/matrixStorage.server'
 import {requireArtistWorkspace,workspaceError} from '@/lib/artistWorkspace.server'
 import {HttpError,serviceClient} from '@/lib/certificates/adminAuth.server'
 import {artistCatalogCall} from '@/lib/artistCatalog.server'
@@ -12,6 +13,7 @@ export async function POST(request) {
     const parsed=operations[body.operation].schema.safeParse(body.input)
     if(!parsed.success)throw new HttpError(400,'invalid_input')
     const result=await artistCatalogCall(serviceClient(),user.id,body.operation,parsed.data)
+    if(body.operation==='nativeMatrixSnapshot')return matrixResponse(request,result)
     return Response.json(result,{headers:{'Cache-Control':'private, no-store'}})
   }catch(error){
     if(error instanceof ProviderError)return Response.json({error:error.code},{status:502,headers:{'Cache-Control':'private, no-store'}})

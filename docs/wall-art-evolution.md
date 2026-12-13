@@ -122,6 +122,14 @@ Chromium local comparó los componentes de main y la rama con los previews públ
 
 206 pruebas Node de catálogo, geometría, caché y carrito, 11 Bun de curaduría, ESLint de archivos cambiados y TypeScript. Para repetir la geometría ejecutar `node --test lib/productCatalog/physicalView.test.js`. Comparar las mismas fuentes y el mismo ambiente a ambos lados, sin cambiar zoom ni bordes. Revisar en móvil y escritorio con datos desplegados en preview antes de integrar.
 
+## Discovery sin filtro de papel
+
+En Framed Poster de madera para MX, el punto de reanudación de 33 páginas incluía 825 registros de origen, 192 inactivos y 633 candidatos. Ocupaba 1,968,628 bytes frente al límite SQL de 2,000,000 por valor. Una proyección de 75 filas de muestra alcanzó 2,165,436 bytes. Falta el error de la petición exacta para verificar el corte en vivo.
+
+Las matrices grandes se codifican en bloques gzip de 512 KiB de entrada. Si el paquete supera el presupuesto por fila, se guardan bloques por huella antes de escribir el índice. Se comprueba integridad al leer y se conservan los registros anteriores compatibles. Sin migraciones. El avance pendiente dura 15 minutos desde la última escritura y la matriz completa seis horas. Reintentar retoma el último avance vigente. Actualizar configuraciones solicita una búsqueda nueva.
+
+La lista parcial admite filtros y bloquea selección y cotización hasta completar. Las respuestas de continuación incluyen diferencias si coincide la huella. Para matrices grandes se muestra la lista paginada y la cuadrícula vuelve al filtrar hasta 300 resultados si los ejes lo permiten. Verificar en preview MX y US sin papel ni formato, reanudar tras interrupción, comprobar SKU y bordes y comparar con 170 gsm. Sin publicar ni generar pedidos.
+
 ## Roadmap pendiente
 
 - Fase 2B. Reconciliación pendiente de autorización y recuperación del índice desde checkpoint sin reiniciar.

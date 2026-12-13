@@ -1,3 +1,4 @@
+import {matrixResponse} from '@/lib/productCatalog/matrixStorage.server'
 import { invalidatePrintCatalogWrite } from '@/lib/printDetailCache.server'
 import { requireCertificateAdmin, serviceClient, HttpError } from '@/lib/certificates/adminAuth.server'
 import { operations } from '@/lib/productCatalog/contracts'
@@ -23,6 +24,7 @@ export async function POST(request) {
       ? { saved:true }
       : await catalogService(serviceClient(), user.id)[body.operation](input.data)
     invalidatePrintCatalogWrite(body.operation,result)
+    if(body.operation==='nativeMatrixSnapshot')return matrixResponse(request,result)
     return response(result)
   } catch (error) {
     if (error instanceof HttpError) return response({ error: error.code }, error.status)
