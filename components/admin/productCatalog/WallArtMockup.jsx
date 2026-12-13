@@ -1,8 +1,10 @@
 'use client'
 
 /* eslint-disable @next/next/no-img-element -- Exact prepared previews must not be replaced by derived assets or hidden transition layers. */
+import {surfaceBox} from '@/lib/productCatalog/physicalView'
 import {useState} from 'react'
 import {useI18n} from '@/components/I18nProvider'
+import PhysicalSurface from '@/components/prints/PhysicalSurface'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import styles from './WallArtStudio.module.css'
 
@@ -29,8 +31,9 @@ function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, bor
   const source=useFallback ? fallbackImage : image
   const appearance = mockupAppearance(variant,useFallback ? fallbackBorderMm ?? borderMm : borderMm,framed)
   if (!appearance) return <div className={styles.gallery}><span aria-hidden="true">—</span></div>
-  const {ratio,frameColor,frameWidth,insetX,insetY} = appearance
-  const frameShadow = frameColor ? `0 0 0 ${frameWidth} ${frameColor}` : null
+  const ratio=variant.visual ? surfaceBox(variant).ratio : appearance.ratio
+  const {frameColor,frameWidth,insetX,insetY} = appearance
+  const frameShadow = frameColor && !variant.visual ? `0 0 0 ${frameWidth} ${frameColor}` : null
   const glow = scene==='gallery' && backlight
   const shadow = glow ? [frameShadow,'var(--jbu-print-backlight)'].filter(Boolean).join(', ')
     : frameShadow ? frameShadow + ', 4px 6px 10px #23211b55' : undefined
@@ -39,11 +42,13 @@ function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, bor
       ...(fitStageToPrint ? {aspectRatio:ratio,padding:0,minHeight:0,overflow:'visible'} : {}),
     } : undefined}>
     <div className={styles.print} style={{aspectRatio:ratio,width:`${displayWidth ?? previewWidth*Math.min(1,ratio)}%`,
-      boxShadow:shadow}}>
+      boxShadow:variant.visual && !glow ? "none" : shadow}}>
+      <PhysicalSurface print={variant} appearance={appearance}>
       <div className={styles.printImage} style={{inset:`${insetY}% ${insetX}%`}}>
         <MockupImage key={source || "missing"} image={source} alt={alt} sizes={imageSizes} fit={fit} loading={loading} allowRetry={allowRetry}
           onFailure={!useFallback && fallbackImage && fallbackImage!==image ? ()=>setPrimaryFailed(true) : null} />
       </div>
+      </PhysicalSurface>
     </div>
   </div>
 }

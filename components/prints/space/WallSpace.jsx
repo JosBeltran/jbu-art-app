@@ -20,6 +20,7 @@ import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
 import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,CenterToFit,Close,Copy,Cube,Grid,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,ShoppingCart,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
+import PhysicalSurface from '@/components/prints/PhysicalSurface'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
 import {resolveCartShipping} from '@/lib/shippingPolicies'
@@ -60,13 +61,13 @@ function relativePoint(node,event) {
 
 function Layer({row,projection,stage,active,preview=false,disabled=false,label,onActive,onMove,onEnd,onKeyDown}) {
   const pointer=useRef(null)
-  const frame=visualFrameWidth(row.geometry)
+  const frame=row.geometry.visual ? 0 : visualFrameWidth(row.geometry)
   const [width,height]=wallItemDimensions(row.geometry)
   const appearance=mockupAppearance(row.geometry,row.geometry.borderMm,row.geometry.framed)
   const insetX=10*frame/width,insetY=10*frame/height
   const h=100*height/width
   return <button type="button" className={`${styles.layer} ${active ? styles.layerActive : ''} ${preview ? styles.layerPreview : ''}`} disabled={disabled} aria-label={label} aria-keyshortcuts={onKeyDown ? "ArrowLeft ArrowRight ArrowUp ArrowDown" : undefined} aria-pressed={preview ? undefined : active}
-    style={{width:100,height:h,border:0,background:appearance?.frameColor || 'white',touchAction:'none',
+    style={{width:100,height:h,overflow:row.geometry.visual ? "visible" : undefined,border:0,background:appearance?.frameColor || 'white',touchAction:'none',
       visibility:projection ? undefined : 'hidden',
       transform:projection ? roomPrintMatrix(projection.corners,...stage,100,h) : undefined}}
     onClick={onActive} onKeyDown={onKeyDown} onPointerDown={event=>{
@@ -83,11 +84,13 @@ function Layer({row,projection,stage,active,preview=false,disabled=false,label,o
     }}
     onPointerUp={event=>{if(pointer.current?.moved)onEnd(event,pointer.current)}}
     onLostPointerCapture={()=>{pointer.current=null;onEnd()}}>
+    <PhysicalSurface print={row.geometry} appearance={appearance}>
     <span className={styles.paper} style={{inset:`${insetY}% ${insetX}%`}}>
       <span className={styles.paper} style={{inset:`${appearance?.insetY || 0}% ${appearance?.insetX || 0}%`}}>
         <StableSceneImage src={row.image} alt="" draggable={false} className={styles.piece} style={{inset:0,objectFit:row.geometry.fit==='cover'?'cover':'contain'}} />
       </span>
     </span>
+    </PhysicalSurface>
   </button>
 }
 
