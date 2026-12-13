@@ -48,7 +48,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
           input:{provider:group.provider,catalogId:group.catalogId,presentationId:group.presentationId,selection:group.selection,country},
           loadPage:(input,options)=>callCatalog('nativeMatrixPage',input,options),checkpoint:checkpoint.current,signal:abort.signal,
           onProgress:value=>{
-            if(value.candidates)checkpoint.current=value
+            if(value.candidates && value.offset!=null)checkpoint.current=value
             if(!abort.signal.aborted)setState(previous=>value.candidates ? value : {...previous,pages:value.pages,complete:false})
           },
         })
@@ -72,7 +72,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
   const eligible=[]
   useEffect(()=>{if(state.complete)validation.current?.(group.id,state.candidates.flatMap(row=>expandPrintPresentations(row,availablePrints,geometry.orientation)),group.selection)},[group.selection,state.complete,state.candidates,availablePrints,geometry.orientation,group.id])
   const excluded={...state.exclusions}
-  if(state.complete)for(const row of state.candidates){
+  for(const row of state.candidates){
     const matches=expandPrintPresentations(row,availablePrints,geometry.orientation)
     if(matches.length){eligible.push(...matches);continue}
     const {orientation,conflict}=variantOrientation(row)
@@ -89,9 +89,9 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
   const dimensions=matrixDimensions(rows).filter(key=>key!=='orientation')
   const activeAxes=(axes || dimensions.slice(0,2)).filter(key=>dimensions.includes(key))
   const rowAxis=activeAxes[0],columnAxis=activeAxes[1]
-  const grid=matrixCells(rows,{rowAxis,columnAxis,filters})
-  const cells=grid || []
   const filtered=rows.filter(row=>matchesAttributes(row.attributes,filters))
+  const grid=state.complete && filtered.length<=300 ? matrixCells(rows,{rowAxis,columnAxis,filters}) : null
+  const cells=grid || []
   const selectedRows=selected.filter(row=>row.series===group.id)
   const selectedIds=new Set(selectedRows.map(row=>matrixConfigurationId(row.variant)))
   const variant=previewConfiguration(filtered,focus,matrixConfigurationId)
@@ -139,7 +139,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
   const currentCost=variant && cost?.id===matrixConfigurationId(variant) && cost.country===country && cost.currency===currency ? cost : null
   const check=(row,scope='list')=><div className={styles.choice} key={matrixConfigurationId(row)}>
     <div style={{width:180,maxWidth:'100%'}}><WallArtMockup image={row.presentationPreview} fallbackImage={image} fallbackBorderMm={row.presentationBorderMm} alt={describe(row)} variant={row} fit="contain" borderMm={borderFor(row)} framed={['framed_print','framed_canvas'].includes(group.group)} /></div>
-    <Checkbox id={'matrix-choice-'+scope+'-'+rows.indexOf(row)} labelText={describe(row)} checked={isSelected(row)} disabled={busy || (!isSelected(row) && !canSelect)} onChange={(_,data)=>choose(row,data.checked)} />
+    <Checkbox id={'matrix-choice-'+scope+'-'+rows.indexOf(row)} labelText={describe(row)} checked={isSelected(row)} disabled={!canSelect} onChange={(_,data)=>choose(row,data.checked)} />
     <small>{t('Cotización por confirmar','Quotation pending')}{!row.countries?.length ? ' · '+t('Destino sin confirmar','Destination unconfirmed') : ''}</small>
     <Button kind="ghost" size="sm" onClick={()=>{setFocus(matrixConfigurationId(row));setCost(null)}}>{t('Inspeccionar','Inspect')}</Button>
   </div>
@@ -147,21 +147,22 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
   return <div className={common.section}>
     {group.selection && <p>{t("Filtros de Gelato","Gelato filters")} · {Object.values(group.selection).join(" ")}</p>}
     <p role="status" aria-live="polite">{loading ? t('Descubriendo todas las configuraciones…','Discovering all configurations…') : state.complete ? (state.stale ? t('Se muestra la última matriz completa guardada.','Showing the last saved complete matrix.') : completeNotice) : t('Descubrimiento incompleto. No se puede seleccionar todavía.','Discovery incomplete. Selection is unavailable.')} {state.pages} {t('páginas','pages')} · {state.candidates.length} {t('configuraciones únicas','unique configurations')}</p>
-    {loading && <SkeletonText paragraph lineCount={2} />}
+    {loading && !state.candidates.length && <SkeletonText paragraph lineCount={2} />}
     {state.retrying && loading && <p>{t('Reintento limitado del proveedor','Bounded supplier retry')} {state.attempt}/2</p>}
     {error && <><p role="alert">{error.code==='matrix_configurations_unresolved' ? t('El proveedor no reportó las combinaciones de algunas opciones. No se pueden certificar ni seleccionar todavía.','The supplier did not report compatible combinations for some options. They cannot be certified or selected yet.') : t('La consulta quedó incompleta. Reintenta para continuar desde el último punto verificado.','The query is incomplete. Retry to continue from the last verified checkpoint.')} {diagnostic}</p>
       <Button kind="tertiary" disabled={loading || retryWait>0} onClick={()=>setRetry(value=>value+1)}>{t('Reintentar','Retry')}{retryWait>0 ? ` (${retryWait}s)` : ''}</Button></>}
     <Button kind="ghost" disabled={loading || busy} onClick={refresh}>{t('Actualizar configuraciones','Refresh configurations')}</Button>
     {state.complete && Object.keys(excluded).length>0 && <p role="status">{t('Exclusiones','Exclusions')} · {Object.entries(excluded).map(([reason,n])=>reasons[reason]+' '+n).join(' · ')}</p>}
-    {state.complete && <>
+    {!state.complete && state.candidates.length>0 && <p>{t('Resultados parciales. Puedes filtrar mientras se verifica el catálogo. La selección se habilita al finalizar.','Partial results. Filter while the catalog is checked. Selection unlocks when complete.')}</p>}
+    {(state.complete || state.candidates.length>0) && <>
       <p>{state.presentation?.materialSummary?.[lang==='en'?1:0]}</p>
       <div className={common.row}>
         <Button kind="ghost" disabled={busy} onClick={onRefreshMasters}>{t('Actualizar tamaños disponibles','Refresh available sizes')}</Button>
-        {!eligible.length && state.candidates.length>0 && <Link href={`/admin/prints?artwork=${artworkId}`} target="_blank" rel="noreferrer">
+        {state.complete && !eligible.length && state.candidates.length>0 && <Link href={`/admin/prints?artwork=${artworkId}`} target="_blank" rel="noreferrer">
           {t('Configurar tamaños en Artwork Prints','Configure sizes in Artwork Prints')}
         </Link>}
       </div>
-      {!eligible.length && state.candidates.length>0 && <p role="status">{t('No hay un Artwork Print con un tamaño compatible para esta presentación.','No Artwork Print has a compatible size for this presentation.')}</p>}
+      {state.complete && !eligible.length && state.candidates.length>0 && <p role="status">{t('No hay un Artwork Print con un tamaño compatible para esta presentación.','No Artwork Print has a compatible size for this presentation.')}</p>}
       {!state.candidates.length && <p role="status">{t('Sin opciones para esta consulta y destino. Prueba Todos los papeles o cambia el marco.','No options for this query and destination. Try All papers or another frame.')}</p>}
       {eligible.length>0 && <p>{t('Tamaño configurado en Artwork Prints. El maestro puede cargarse después; producción requiere validación.','Size configured in Artwork Prints. Upload the master later; production still requires validation.')}</p>}
       {orientations.size>1 && <Select id="studio-config-orientation" labelText={t('Orientación de la variante','Variant orientation')} value={orientations.has(orientation) ? orientation : ''}
@@ -184,7 +185,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
       <div className={common.row}>
         <Button kind="tertiary" disabled={!canSelect || !eligible.length} onClick={()=>selectMany(eligible)}>{t('Seleccionar todas las combinaciones válidas','Select all valid combinations')}</Button>
         {filtered.length!==eligible.length && <Button kind="ghost" disabled={!canSelect || !filtered.length} onClick={()=>selectMany(filtered)}>{t('Seleccionar resultados filtrados','Select filtered results')}</Button>}
-        <Button kind="ghost" disabled={busy || !selectedRows.length} onClick={onClear}>{t('Limpiar selección de esta presentación','Clear presentation selection')}</Button>
+        <Button kind="ghost" disabled={!canSelect || !selectedRows.length} onClick={onClear}>{t('Limpiar selección de esta presentación','Clear presentation selection')}</Button>
       </div>
       {grid && rowAxis && columnAxis ? <div className={styles.table}><table><caption>{t('Matriz dinámica de configuraciones','Dynamic configuration matrix')}</caption>
         <thead><tr><th scope="col">{label(rowAxis)} / {label(columnAxis)}</th>{[...new Set(cells.map(cell=>cell.column))].map(value=><th scope="col" key={value}>{t(...studioValue(value))}<Button kind="ghost" size="sm" disabled={!canSelect} onClick={()=>selectMany(cells.filter(cell=>cell.column===value && cell.state!=='unavailable').flatMap(cell=>cell.candidates))}>{t('Seleccionar columna','Select column')}</Button></th>)}</tr></thead>
@@ -195,7 +196,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
         {filtered.slice(0,visible).map(row=>check(row))}
         {filtered.length>visible && <Button kind="ghost" onClick={()=>setVisible(value=>value+100)}>{t('Mostrar más configuraciones','Show more configurations')}</Button>}
       </div>
-      {!filtered.length && <p role="status">{t('No hay combinaciones compatibles con estos filtros. Cambia o borra una opción.','No combinations match these filters. Change or clear an option.')} {Object.keys(filters).filter(key=>filters[key]).map(label).join(' · ')}</p>}
+      {state.complete && !filtered.length && <p role="status">{t('No hay combinaciones compatibles con estos filtros. Cambia o borra una opción.','No combinations match these filters. Change or clear an option.')} {Object.keys(filters).filter(key=>filters[key]).map(label).join(' · ')}</p>}
       <p>{selectedRows.length} {t('seleccionadas en esta presentación; los filtros no eliminan selecciones.','selected in this presentation; filters retain selections.')}</p>
       <div className={common.cols}>
         <div>{variant && <><WallArtMockup image={variant.presentationPreview} fallbackImage={image} fallbackBorderMm={variant.presentationBorderMm} alt="" variant={variant} fit={currentFit} borderMm={borderFor(variant)} framed={['framed_print','framed_canvas'].includes(group.group)} /><p>{t('Vista ilustrativa de JBU; no es una fotografía del proveedor.','Illustrative JBU preview; this is not supplier photography.')}</p></>}
@@ -213,7 +214,7 @@ export default function NativeConfigurator({group,image,geometry,availablePrints
               }} />}
         </div>
         <div>{variant && <p>{describe(variant)}</p>}
-          {group.provider==='gelato' && <Button kind="tertiary" disabled={!variant || !currency} onClick={quote}>{t('Consultar costo de fabricación','Request manufacturing cost')}</Button>}
+          {group.provider==='gelato' && <Button kind="tertiary" disabled={!canSelect || !variant || !currency} onClick={quote}>{t('Consultar costo de fabricación','Request manufacturing cost')}</Button>}
           {currentCost?.manufacturingMinor!=null && <p>{new Intl.NumberFormat(lang,{style:'currency',currency}).format(currentCost.manufacturingMinor/10**new Intl.NumberFormat(lang,{style:'currency',currency}).resolvedOptions().maximumFractionDigits)} · {t('Solo fabricación; envío e impuestos pendientes.','Manufacturing only; shipping and tax pending.')}</p>}
           {costError && <p>{t('Error de cotización','Quote error')} · {costError}</p>}
           {variant && <details><summary>{t('Detalles técnicos del proveedor','Advanced supplier details')}</summary><p>{variant.externalVariantId}</p><pre className={styles.technical}>{JSON.stringify({catalogId:group.catalogId,configuration:variant.configuration,attributes:variant.sourceAttributes,presentation:state.presentation},null,2)}</pre></details>}
