@@ -3,7 +3,7 @@ import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
 import { requireCertificateAdmin, serviceClient, HttpError } from '@/lib/certificates/adminAuth.server'
 import { isPrintId } from '@/lib/printManager'
 import { printLayoutPolicy, PrintAssetError } from '@/lib/printAssetLayout'
-import { generateArtworkPrintAssets, listPrintAssetVariants, previewArtworkPrintAssets, prepareDiscoveryPreviews, printAssetOptions, printAssetRequestLayout, printStagingPath } from '@/lib/printAssetGeneration.server'
+import { prepareMissingPreview, generateArtworkPrintAssets, listPrintAssetVariants, previewArtworkPrintAssets, prepareDiscoveryPreviews, printAssetOptions, printAssetRequestLayout, printStagingPath } from '@/lib/printAssetGeneration.server'
 import { PRINT_MASTER_BUCKET } from '@/lib/printAssetPresets'
 import { printUploadPolicy, validatePrintUpload, verifyPrintUpload } from '@/lib/printUploadPolicy.server'
 
@@ -93,6 +93,11 @@ export function POST(request, context) {
       throw new HttpError(409, 'artwork_archived')
     const policy = printLayoutPolicy()
     const config = { supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, siteUrl: process.env.NEXT_PUBLIC_SITE_URL }
+    if (['review_missing_preview','save_missing_preview'].includes(input?.action)) {
+      const result=await prepareMissingPreview(db,artwork,input,config,policy)
+      if(input.action==='save_missing_preview')invalidatePrintDetail()
+      return result
+    }
     if (input?.action === 'coverage_preview' || input?.action === 'coverage_save') {
       try {
         return await prepareDiscoveryPreviews(db, artwork, adminId, input, config, policy)

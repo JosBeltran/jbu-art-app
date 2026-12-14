@@ -22,6 +22,8 @@ import styles from './PrintManager.module.css'
 import { artworkPrintCoverage, PRINT_SIZE_CATALOG } from '@/lib/artworkPrintSizes'
 import ArtworkPrintMasterUpload from '@/components/admin/ArtworkPrintMasterUpload'
 import {printBorderLabel} from '@/lib/printPresentation'
+import PreviewRepair from './PreviewRepair'
+import {canPreparePreview} from '@/lib/missingPrintPreview'
 import PrintVariantCounts from './PrintVariantCounts'
 import ArtworkPrintCoverage from './ArtworkPrintCoverage'
 
@@ -228,6 +230,8 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
   const [query, setQuery] = useState('')
   const [edition, setEdition] = useState('')
   const [size, setSize] = useState('')
+  const [repair,setRepair]=useState(null)
+  const [previewFilter,setPreviewFilter]=useState('')
   const [status, setStatus] = useState('')
   const [parentFilter, setParentFilter] = useState(initialArtwork)
   const [pagination, setPagination] = useState({ page: 1, pageSize: 12 })
@@ -240,6 +244,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
     const searchable = [v.title, v.title_en, v.sku, parent?.title, parent?.title_en, parent?.sku].filter(Boolean).join(' ').toLowerCase()
     return searchable.includes(query.trim().toLowerCase()) && (!edition || v.edition_type === edition) &&
       (!size || v.size === size) && (!status || v.is_active === (status === 'active')) &&
+      (!previewFilter || canPreparePreview(v,parent)) &&
       (!parentFilter || v.artwork_id === parentFilter)
   })
   const { pageSize } = pagination
@@ -398,7 +403,18 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
       <Button renderIcon={Add} onClick={() => open()} disabled={loading || busy}>{t('Nuevo print', 'New print')}</Button>
     </div>
     {feedback}
+    {repair && <PreviewRepair row={repair} title={byArtwork.get(repair.artwork_id)?.title} onClose={()=>setRepair(null)}
+      onSaved={result=>{
+        setData(previous=>({...previous,variants:previous.variants.map(row=>row.id===result.printId ?
+          {...row,preview_is_prepared:true,image_url:result.url,thumbnail:result.url,preview_width_px:result.width,preview_height_px:result.height}:row)}))
+        setRepair(null)
+        setNotice({saved:true})
+      }}/>}
     <div className={styles.filters}>
+      <Select id="print-filter-preview" labelText={t('Vista previa','Preview')} value={previewFilter} onChange={filter(setPreviewFilter)}>
+        <SelectItem value="" text={t('Todas','All')}/>
+        <SelectItem value="pending" text={t('Borde pendiente','Border pending')}/>
+      </Select>
       <Search id="print-search" labelText={t('Buscar prints', 'Search prints')}
         placeholder={t('Título, obra o SKU', 'Title, artwork or SKU')} value={query} onChange={filter(setQuery)} />
       <Select id="print-filter-edition" labelText={t('Edición', 'Edition')} value={edition} onChange={filter(setEdition)}>
@@ -439,9 +455,11 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
                 <Tag type={row.is_active ? 'green' : 'gray'}>{row.is_active ? t('Activo', 'Active') : t('Inactivo', 'Inactive')}</Tag>
                 {row.production && <Tag type="cool-gray">{printProductionLabel(row.production.production_status, t)} · {Math.round(row.production.effective_dpi)} DPI</Tag>}
                 <Tag type="purple">{row.edition_type === 'LIMITED' ? t('Limitada', 'Limited') : t('Abierta', 'Open')}</Tag>
+                {canPreparePreview(row,parent) && <Tag type="warm-gray">{t('Borde pendiente','Border pending')}</Tag>}
                 <PrintVariantCounts counts={currentCounts?.counts?.[row.id]} />
               </div>
               <div className={styles.actions}>
+                {canPreparePreview(row,parent) && <Button size="sm" disabled={busy} onClick={()=>setRepair(row)}>{t('Actualizar vista previa','Update preview')}</Button>}
                 <Button kind="secondary" size="sm" disabled={busy} onClick={()=>open(row,false,'files')}>{t('Archivos','Files')}</Button>
                 <Button kind="ghost" size="sm" disabled={busy || (!editor?.create && editor?.id===row.id)} onClick={() => open(row)}>{t('Editar', 'Edit')}</Button>
                 <Button kind="ghost" size="sm" disabled={busy || Boolean(editor)} onClick={() => open(row, true)}>{t('Duplicar', 'Duplicate')}</Button>
