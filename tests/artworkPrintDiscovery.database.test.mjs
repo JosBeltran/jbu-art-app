@@ -379,6 +379,7 @@ test('a Studio batch saves 36 under one product and publishes 34 before retrying
 
 test('enable an additional Gelato market with an exact quote and preserve Mexico',async()=>{
   await db.exec(await migration('20270106_studio_gelato_markets.sql'))
+  await db.exec(await migration('20270130_studio_missing_market_prices.sql'))
   const variant=await one(`select v.id,v.product_id,m.id as mapping_id,m.external_variant_id,s.candidate_id
     from product_variants v join products p on p.id=v.product_id
     join provider_product_mappings m on m.product_variant_id=v.id
@@ -426,4 +427,36 @@ test('enable an additional Gelato market with an exact quote and preserve Mexico
   await db.exec('set role authenticated')
   try { await assert.rejects(save(valid),/permission denied/) }
   finally { await db.exec('reset role') }
+})
+
+test('recover Gelato drafts in the original market without duplicating variants or approving publication',async()=>{
+  await db.exec('begin')
+  try {
+    const {id:product}=await one("select id from products where title_es='Lote'")
+    const {id:book}=await one("select id from price_books where code='mx-mxn'")
+    const ids=(await db.query('select id from product_variants where product_id=$1 order by id limit 3',[product])).rows.map(row=>row.id)
+    await one("update products set status='draft' where id=$1 returning id",[product])
+    await db.query("update product_variants set status='draft',allowed_countries=array['MX'] where id=any($1::uuid[])",[ids])
+    await db.query("update product_variants set allowed_countries=null where id=$1",[ids[0]])
+    await db.query("delete from price_book_entries where product_variant_id=any($1::uuid[])",[ids])
+    const targets=(await db.query('select * from studio_gelato_market_targets($1,$2)',[product,ids])).rows
+    assert.equal(targets.length,3)
+    for(const target of targets){
+      const id=target.variant_id
+      const options={kind:'studio_market',variantId:id,mappingId:target.mapping_id,uid:target.uid}
+      const {id:quote}=await one(`insert into provider_quotes
+        (candidate_id,country,currency,manufacturing_minor,shipping_minor,expires_at,options,created_by)
+        values($1,'MX','MXN',2000,500,now()+interval '10 minutes',$2,$3) returning id`,[target.candidate_id,JSON.stringify(options),actor])
+      const save=()=>one('select enable_studio_gelato_market($1,$2,$3,$4,$5,4500) id',[actor,product,id,book,quote])
+      assert.deepEqual(await save(),await save())
+      assert.deepEqual(await one('select status,allowed_countries from product_variants where id=$1',[id]),{status:'draft',allowed_countries:['MX']})
+    }
+    const {id:other}=await one("select id from price_books where code='us-usd'")
+    const {id:draft}=await one('insert into price_book_entries(price_book_id,product_variant_id,amount_minor) values($1,$2,5000) returning id',[other,ids[0]])
+    const publish=bookId=>one('select publish_priced_studio_variants($1,$2,$3,$4) result',[actor,product,ids,bookId])
+    assert.ok((await publish(other)).result.every(row=>!row.published))
+    const {result}=await publish(book)
+    assert.equal((await one('select status from price_book_entries where id=$1',[draft])).status,'draft')
+    assert.ok(result.every(row=>row.published),JSON.stringify(result))
+  } finally {await db.exec('rollback')}
 })

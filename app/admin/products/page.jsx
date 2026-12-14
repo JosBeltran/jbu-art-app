@@ -19,6 +19,7 @@ import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 export default function Products() {
   const { t, lang } = useI18n()
   const { busy, error, run } = useCatalog()
+  const [initialMarket,setInitialMarket]=useState(null)
   const [list, setList] = useState(null)
   const [detail, setDetail] = useState(null)
   const [publication, setPublication] = useState({})
@@ -44,7 +45,10 @@ export default function Products() {
     run(async () => {
       await load(0)
       const id = new URL(window.location.href).searchParams.get('id')
-      if (id) await open(id)
+      if (id) {
+        setInitialMarket(new URL(window.location.href).searchParams.get('market'))
+        await open(id)
+      }
       else if(new URL(window.location.href).searchParams.get('new')==='1')setMode('new')
     })
     // Only initialize this screen on mount.
@@ -215,7 +219,7 @@ export default function Products() {
     {mode === 'detail' && product && <section className={styles.section}>
       <h2>{lang === 'en' ? product.title_en || product.title_es : product.title_es}</h2>
       <p>{product.sku} · {product.family_code.replaceAll('_',' ')}</p>
-      <ProductOverview key={product.id} detail={{...detail,readiness:publication}} onRequirement={openRequirement} onMarketEnabled={async()=>{await load();await open(product.id)}} books={list?.books || []} families={list?.families || []} requirementLabels={publicationLabels} />
+      <ProductOverview key={product.id} initialMarket={initialMarket} detail={{...detail,readiness:publication}} onRequirement={openRequirement} onMarketEnabled={async()=>{await load();await open(product.id)}} books={list?.books || []} families={list?.families || []} requirementLabels={publicationLabels} />
       {product.legacy_source && <p>{t('La obra o el print original sigue controlando precios, disponibilidad y compra.', 'The original artwork or print record remains authoritative for pricing, availability and checkout.')}</p>}
       {detail.artworks.map(row => <Link key={row.artworks.id} href={'/admin/artworks/' + row.artworks.id + '/edit'}>
         {row.artworks.title} · {row.artworks.sku}

@@ -14,9 +14,9 @@ import WallArtMockup from './WallArtMockup'
 import styles from './ProductCatalog.module.css'
 import layout from './ProductOverview.module.css'
 
-export default function ProductOverview({detail,books=[],families=[],requirementLabels={},onRequirement,onMarketEnabled}) {
+export default function ProductOverview({detail,books=[],families=[],requirementLabels={},onRequirement,onMarketEnabled,initialMarket}) {
   const {t,lang}=useI18n()
-  const [country,setCountry]=useState(detail.studioSaves?.[0]?.product_discovery_sessions?.criteria?.countries?.[0] || '')
+  const [country,setCountry]=useState(initialMarket || detail.studioSaves?.[0]?.product_discovery_sessions?.criteria?.countries?.[0] || '')
   const [quotes,setQuotes]=useState({})
   const [marketQuotes,setMarketQuotes]=useState({})
   const [marketBookId,setMarketBookId]=useState('')
@@ -47,9 +47,39 @@ export default function ProductOverview({detail,books=[],families=[],requirement
     !book.segment && ['active','draft'].includes(book.status) && fineArtCurrencies.includes(book.currency) &&
     !(Date.parse(book.valid_from)>clock || Date.parse(book.valid_to)<=clock))
   const marketBook=marketBooks.find(book=>book.id===marketBookId) || marketBooks.find(book=>book.status==='active') || marketBooks[0]
-  const additional=detail.product.status==='published' && detail.studioSaves?.length>0
-    ? detail.variants.filter(row=>row.status==='active' && row.allowed_countries?.length && !row.allowed_countries.includes(country) &&
+  const [publicationErrors,setPublicationErrors]=useState({})
+  const studioRows=!detail.product.legacy_source && detail.studioSaves?.length &&
+    ['draft','pending_review','approved','published','unpublished'].includes(detail.product.status)
+    ? detail.variants.filter(row=>['draft','ready','active'].includes(row.status) &&
+      (row.status!=='active' || row.allowed_countries?.length) &&
       row.provider_product_mappings?.some(mapping=>mapping.provider_code==='gelato')) : []
+  const hasPrice=row=>row.price_book_entries.some(entry=>entry.status==='active' &&
+    !(Date.parse(entry.valid_from)>clock || Date.parse(entry.valid_to)<=clock) &&
+    marketBooks.some(book=>book.id===entry.price_book_id && book.status==='active' && book.currency===marketBook?.currency))
+  const additional=studioRows.filter(row=>!hasPrice(row))
+  const publishable=studioRows.filter(row=>row.status!=='active' && row.allowed_countries?.includes(country) && hasPrice(row) &&
+    row.price_book_entries.some(entry=>entry.price_book_id===marketBook?.id && entry.status==='active'))
+  async function publishPriced() {
+    if (!window.confirm(t('Se publicarán las variantes con precio activo en este destino. La publicación incluye sus demás mercados con precios ya aprobados. ¿Continuar?',
+      'Publish variants priced for this destination? This includes other markets with approved prices.'))) return
+    setMarketBusy(true)
+    setMarketError('')
+    setPublicationErrors({})
+    setProgress([0,publishable.length])
+    try {
+      for(let i=0;i<publishable.length;i+=12){
+        const variantIds=publishable.slice(i,i+12).map(row=>row.id)
+        const results=await callCatalog('publishStudioVariants',{productId:detail.product.id,bookId:marketBook.id,variantIds,confirm:true})
+        setPublicationErrors(previous=>({...previous,...Object.fromEntries(results.filter(row=>!row.published)
+          .map(row=>[row.variantId,row.problems || ['publication_failed']]))}))
+        setProgress([i+variantIds.length,publishable.length])
+      }
+    } catch(error){setMarketError(error.code || 'catalog_unavailable')}
+    finally {
+      try {await onMarketEnabled?.()} catch {setMarketError('catalog_unavailable')}
+      setMarketBusy(false)
+    }
+  }
   const currentQuotes=marketQuotes[marketBook?.id] || {}
   const amountFor=quote=>quote?.status==='quoted' && Date.parse(quote.expiresAt)>clock && appliedMargin!=null
     ? proposedWallArtPrice(Number(quote.manufacturingMinor)+Number(quote.shippingMinor),appliedMargin) : null
@@ -61,13 +91,15 @@ export default function ProductOverview({detail,books=[],families=[],requirement
   })
 
   async function marketAction(enable) {
+    if(enable && !window.confirm(t('Se aprobarán los precios propuestos y se habilitará el destino. Las variantes publicadas estarán a la venta de inmediato. ¿Continuar?',
+      'Approve proposed prices and enable this destination? Published variants go on sale immediately.'))) return
     const items=enable ? ready : additional.filter(row=>{
       const quote=currentQuotes[row.id]
       return quote?.status!=='quoted' || Date.parse(quote.expiresAt)<=clock
     }).map(row=>row.id)
     const bookId=marketBook.id
     const productId=detail.product.id
-    setClock(Date.now());setMarketBusy(true);setMarketError('');setProgress([0,items.length])
+    setMarketBusy(true);setMarketError('');setProgress([0,items.length])
     let saved=false
     try {
       for(let i=0;i<items.length;i+=12) {
@@ -90,6 +122,7 @@ export default function ProductOverview({detail,books=[],families=[],requirement
     }
   }
   const errors={
+    market_variant_unavailable:['La variante no está disponible.','Variant unavailable.'],
     market_quote_invalid_or_expired:['Cotización vencida o modificada. Vuelve a cotizar.','The quote expired or changed. Request a new quote.'],
     market_shipping_not_configured:['Configura el envío de JBU para este destino.','Configure JBU shipping for this destination.'],
     market_activate_book_separately:['Activa esta lista desde Libros de precios.','Activate this book from Price Books.'],
@@ -107,15 +140,15 @@ export default function ProductOverview({detail,books=[],families=[],requirement
   }
   const rows=detail.variants.map(row=>{
     const allowed=!country || !row.allowed_countries?.length || row.allowed_countries.includes(country)
-    const entries=row.price_book_entries.filter(entry=>books.some(book=>book.id===entry.price_book_id && book.country===country && ['draft','active'].includes(book.status)))
+    const entries=row.price_book_entries.filter(entry=>books.some(book=>book.id===entry.price_book_id && book.country===country && (!marketBook || book.currency===marketBook.currency) && ['draft','active'].includes(book.status)))
       .filter(entry=>(!entry.valid_from || Date.parse(entry.valid_from)<=clock) && (!entry.valid_to || Date.parse(entry.valid_to)>clock))
     const price=entries.find(entry=>entry.status==='active') || entries.find(entry=>entry.status==='draft')
     const book=price && books.find(book=>book.id===price.price_book_id)
     const quote=quotes[row.id+'|'+country]
-    const marketQuote=currentQuotes[row.id]
+    const marketQuote=!hasPrice(row) && currentQuotes[row.id]
     const marketPrice=amountFor(marketQuote)
     const mapping=row.provider_product_mappings?.find(mapping=>mapping.provider_code==='gelato')
-    const problems=detail.readiness?.[row.id]
+    const problems=publicationErrors[row.id] || detail.readiness?.[row.id]
     const candidate=detail.selections?.find(selection=>selection.product_variant_id===row.id)?.product_discovery_candidates
     const supplierSku=candidate?.catalog_snapshot?.variant?.sku || candidate?.provider_catalog_variants?.external_sku
     const dimensions=row.wall_art_mockups?.width_mm && row.wall_art_mockups?.height_mm
@@ -141,7 +174,7 @@ export default function ProductOverview({detail,books=[],families=[],requirement
         const id=section && section+'-'+row.id
         const message=code==='production_asset' && artwork
           ? t(...(productionAssetLabels[detail.productionAssets?.[row.id]] || requirementLabels.production_asset || [code,code]))+' '+artwork.sku+' · '+(dimensions || label)
-          : t(...(requirementLabels[code] || [code,code]))
+          : t(...(requirementLabels[code] || errors[code] || [code,code]))
         return <li key={code}>{id ? <a href={'#'+id} onClick={onRequirement ? event=>onRequirement(event,id) : undefined}>{message}</a>
           : code==='production_asset' && artwork ? <Link href={'/admin/prints?artwork='+encodeURIComponent(artwork.id)}>{message}</Link> : message}</li>
       })}</ul> : problems ? t('Requisitos objetivos completos; conserva las aprobaciones necesarias.','Objective requirements complete; required approvals still apply.') : t('Revisión pendiente','Review pending')}
@@ -155,15 +188,18 @@ export default function ProductOverview({detail,books=[],families=[],requirement
     {image ? <div className={layout.preview}><OptimizedImg src={image.art_assets.public_url} alt={t(image.alt_es,image.alt_en) || detail.product.title_es} sizes="288px" /><p>{t('Imagen comercial registrada; consulta los requisitos de aprobación.','Recorded commercial image; check approval requirements.')}</p></div> : mockup && <div className={layout.preview}><WallArtMockup image={mockup.source_url} alt="" variant={mockupVariant(mockupRow)} framed={['framed_print','framed_canvas'].includes(detail.product.family_code)} fit={mockup.fit} borderMm={mockup.border_mm} /><p>{mockupRow.default_commercial_mockup ? t('Mockup de JBU asociado como imagen comercial principal.','JBU mockup assigned as the primary commercial image.') : t('Vista ilustrativa de JBU; imagen comercial pendiente de aprobación.','Illustrative JBU preview; commercial image approval pending.')}</p></div>}
     {issues.length>0 && <p role="alert">{t('La creación desde Studio tiene relaciones incompletas; requiere corregirlas antes de publicar.','Studio creation has incomplete relationships; repair is required before publication.')}</p>}
     {source && <p>{source.source_asset_id ? t('Archivo de producción seleccionado conservado.','Selected production file preserved.') : t('Vista previa conservada. Maestro pendiente de validar para producción; no impide publicar.','Preview preserved. Master validation is pending for production; publication is allowed.')}</p>}
-    <Select id="product-overview-country" labelText={t('Destino para revisar precios','Destination for price review')} value={country} disabled={marketBusy} onChange={event=>{setCountry(event.target.value);setProgress(null);setMarketError('')}}>
+    <h3 id="market-pricing">{t('Precios por país','Pricing by country')}</h3>
+    <Select id="product-overview-country" labelText={t('Destino para revisar precios','Destination for price review')} value={country} disabled={marketBusy} onChange={event=>{setCountry(event.target.value);setMarketBookId('');setAppliedMargin(null);setPublicationErrors({});setProgress(null);setMarketError('')}}>
       <SelectItem value="" text={t('Seleccionar destino','Select destination')} />{countries.map(code=><SelectItem key={code} value={code} text={names.of(code)} />)}
     </Select>
-    {country && additional.length>0 && <div className={styles.row}>
+    {country && studioRows.length>0 && <div className={styles.row}>
       {marketBook ? <>
         {marketBooks.length>1 && <Select id="studio-market-book" labelText={t('Lista de precios','Price book')}
-          value={marketBook.id} disabled={marketBusy} onChange={event=>setMarketBookId(event.target.value)}>
+          value={marketBook.id} disabled={marketBusy} onChange={event=>{setMarketBookId(event.target.value);setAppliedMargin(null);setProgress(null)}}>
           {marketBooks.map(book=><SelectItem key={book.id} value={book.id} text={book.name+' · '+book.currency} />)}
         </Select>}
+        <p>{marketBook.currency} · {additional.length} {t('sin precio activo','without active prices')}</p>
+        {!!additional.length && <>
         <Button kind="tertiary" size="sm" disabled={marketBusy} onClick={()=>marketAction(false)}>
           {t('Cotizar fabricación y envío','Quote manufacturing and shipping')}
         </Button>
@@ -177,6 +213,10 @@ export default function ProductOverview({detail,books=[],families=[],requirement
           {marketBook.status==='draft' ? t('Activar lista y habilitar destino','Activate price book and enable destination')
             : t('Guardar precios y habilitar destino','Save prices and enable destination')} ({ready.length})
         </Button>
+        </>}
+        {!!publishable.length && <Button size="sm" kind="tertiary" disabled={marketBusy} onClick={publishPriced}>
+          {t('Autorizar y publicar variantes','Approve and publish variants')} ({publishable.length})
+        </Button>}
       </> : <p>{t('Configura una lista de precios MXN o USD para este destino.','Configure an MXN or USD price book for this destination.')}</p>}
     </div>}
     {progress && <p role="status">{progress.join(' / ')} {t('variantes procesadas','variants processed')}</p>}
