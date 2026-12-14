@@ -23,7 +23,7 @@ import { artworkPrintCoverage, PRINT_SIZE_CATALOG } from '@/lib/artworkPrintSize
 import ArtworkPrintMasterUpload from '@/components/admin/ArtworkPrintMasterUpload'
 import {printBorderLabel} from '@/lib/printPresentation'
 import PreviewRepair from './PreviewRepair'
-import {canPreparePreview} from '@/lib/missingPrintPreview'
+import {canPreparePreview,canRefreshPreview} from '@/lib/missingPrintPreview'
 import PrintVariantCounts from './PrintVariantCounts'
 import ArtworkPrintCoverage from './ArtworkPrintCoverage'
 
@@ -373,6 +373,14 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
   const feedback=<>{notice?.saved && <InlineNotification lowContrast kind="success" title={t('Print guardado','Print saved')} onClose={()=>setNotice(null)} />}
     {notice?.error && <InlineNotification lowContrast kind="error" title={t('Revisa la operacion','Check this operation')} subtitle={errorText(notice.error,t)} onClose={()=>setNotice(null)} />}</>
   const draftBorder=()=>{try{return printBorderLabel(editor?.fields)}catch{return t('Borde por revisar','Check border')}}
+  const previewDialog = repair && <PreviewRepair row={repair} title={byArtwork.get(repair.artwork_id)?.title} onClose={()=>setRepair(null)}
+      onSaved={result=>{
+        setData(previous=>({...previous,variants:previous.variants.map(row=>row.id===result.printId ?
+          {...row,preview_is_prepared:true,image_url:result.url,thumbnail:result.url,preview_width_px:result.width,preview_height_px:result.height}:row)}))
+        setEditor(previous=>previous?.id===result.printId?{...previous,fields:{...previous.fields,image_key:"upload",image_url:result.url}}:previous)
+        setRepair(null)
+        setNotice({saved:true})
+      }}/>
   const editorWorkspace = editor && <section className={styles.workspace} aria-label={t('Ficha del Artwork Print','Artwork Print editor')}>
     <header className={styles.workspaceHeader}>
       {!coverage && <Button kind="ghost" disabled={busy} onClick={()=>setEditor(null)}>{t('Volver al listado','Back to list')}</Button>}
@@ -380,12 +388,17 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
       <p>{t('Una presentacion por tamano, orientacion y borde. La venta se configura en Product Studio.','One presentation per size, orientation and border. Configure sales in Product Studio.')}</p></div>
     </header>
     {!coverage && feedback}
+    {previewDialog}
     <div className={styles.tabs} role="tablist" aria-label={t('Secciones del print','Print sections')}>
       {[['details','Datos','Details'],['files','Preview y maestro','Preview and master'],['gallery','Galeria adicional','Additional gallery'],['production','Validacion','Validation']].filter(([id])=>id!=='production' || editedVariant?.production).map(([id,es,en])=><Button key={id} id={'print-tab-'+id} role="tab" aria-selected={tab===id} aria-controls="print-editor-panel" kind={tab===id?'primary':'ghost'} disabled={busy || (editor.create && id!=='details')} onClick={()=>setTab(id)}>{t(es,en)}</Button>)}
     </div>
     <div id="print-editor-panel" role="tabpanel" aria-labelledby={'print-tab-'+tab} ref={editorAnchor} tabIndex={-1} className={styles.panel}>
       {tab==='details' && <PrintForm key={editor.id} editor={editor} setEditor={setEditor} artworks={data.artworks} byArtwork={byArtwork} onSave={action=>persist(editor,action)} onClose={()=>setEditor(null)} busy={busy} t={t} />}
-      {tab==='files' && editedVariant && <ArtworkPrintMasterUpload key={editor.id} printId={editor.id} onChange={()=>requestPrints().then(setData).catch(error=>setNotice({error:error.message}))} />}
+      {tab==='files' && canRefreshPreview(editedVariant,byArtwork.get(editor.fields.artwork_id)) &&
+        <Button size="sm" kind="tertiary" disabled={busy} onClick={()=>setRepair(editedVariant)}>
+          {t('Actualizar vista previa desde la imagen principal','Update preview from primary image')}
+        </Button>}
+      {tab==='files' && editedVariant && <ArtworkPrintMasterUpload key={editor.id+editedVariant.image_url} printId={editor.id} onChange={()=>requestPrints().then(setData).catch(error=>setNotice({error:error.message}))} />}
       {tab==='gallery' && editedVariant && <PrintGalleryEditor key={editor.id} id={editor.id} variant={editedVariant} onRefresh={()=>requestPrints().then(setData).catch(error=>setNotice({error:error.message}))} />}
       {tab==='production' && editedVariant && <PrintProductionPanel key={editor.id} variant={editor.id} artworkEdit={'/admin/artworks/'+editor.fields.artwork_id+'/edit#print-assets'} onChange={()=>requestPrints().then(setData).catch(error=>setNotice({error:error.message}))} />}
     </div>
@@ -418,13 +431,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
       <Button renderIcon={Add} onClick={() => open()} disabled={loading || busy}>{t('Nuevo print', 'New print')}</Button>
     </div>
     {feedback}
-    {repair && <PreviewRepair row={repair} title={byArtwork.get(repair.artwork_id)?.title} onClose={()=>setRepair(null)}
-      onSaved={result=>{
-        setData(previous=>({...previous,variants:previous.variants.map(row=>row.id===result.printId ?
-          {...row,preview_is_prepared:true,image_url:result.url,thumbnail:result.url,preview_width_px:result.width,preview_height_px:result.height}:row)}))
-        setRepair(null)
-        setNotice({saved:true})
-      }}/>}
+    {previewDialog}
     <div className={styles.filters}>
       <Select id="print-filter-preview" labelText={t('Vista previa','Preview')} value={previewFilter} onChange={filter(setPreviewFilter)}>
         <SelectItem value="" text={t('Todas','All')}/>
@@ -474,7 +481,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
                 <PrintVariantCounts counts={currentCounts?.counts?.[row.id]} />
               </div>
               <div className={styles.actions}>
-                {canPreparePreview(row,parent) && <Button size="sm" disabled={busy} onClick={()=>setRepair(row)}>{t('Actualizar vista previa','Update preview')}</Button>}
+                {canRefreshPreview(row,parent) && <Button size="sm" disabled={busy} onClick={()=>setRepair(row)}>{t('Actualizar vista previa','Update preview')}</Button>}
                 <Button kind="secondary" size="sm" disabled={busy} onClick={()=>open(row,false,'files')}>{t('Archivos','Files')}</Button>
                 <Button kind="ghost" size="sm" disabled={busy || (!editor?.create && editor?.id===row.id)} onClick={() => open(row)}>{t('Editar', 'Edit')}</Button>
                 <Button kind="ghost" size="sm" disabled={busy || Boolean(editor)} onClick={() => open(row, true)}>{t('Duplicar', 'Duplicate')}</Button>
@@ -491,4 +498,3 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
       totalItems={filtered.length} onChange={setPagination} itemsPerPageText={t('Por página', 'Per page')} />}
   </section>
 }
-

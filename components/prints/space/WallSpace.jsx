@@ -149,6 +149,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   })
   const artworkKey=[...new Set(wallItems.map(row=>row.artworkId))].sort().join(',')
   const initialQuote=useRef(savedSpace?.partial===false ? {key:artworkKey,attempt:0,variants} : null)
+  const previousMarket=useRef(null)
   const [catalogResponse,setPriceCatalog]=useState(null)
   const [priceRetry,setPriceRetry]=useState(0)
   const priceCatalog=priceRetry===0 && initialQuote.current?.key===artworkKey ? initialQuote.current : catalogResponse
@@ -158,10 +159,31 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   useEffect(()=>{
     if(!artworkKey || (priceRetry===0 && initialQuote.current?.key===artworkKey))return
     const request=new AbortController()
-    fetch('/api/curation/market?'+new URLSearchParams({artworks:artworkKey}),{signal:request.signal,cache:'no-store'})
-      .then(response=>{if(!response.ok)throw new Error('market_unavailable');return response.json()})
-      .then(data=>{if(!request.signal.aborted)setPriceCatalog({key:artworkKey,attempt:priceRetry,variants:data.variants})})
-      .catch(()=>{if(!request.signal.aborted)setPriceCatalog({key:artworkKey,attempt:priceRetry,error:true})})
+    const ids=artworkKey.split(',')
+    const previous=previousMarket.current
+    const reuse=previous?.attempt===priceRetry && Date.now()-previous.at<60000
+    const missing=ids.filter(id=>!reuse || !previous.ids.includes(id))
+    const retained=reuse ? previous.variants.filter(row=>ids.includes(row.artworkId)) : []
+    async function refresh(){
+      try{
+        const fresh=[]
+        // Bound each response to one work. Reuse only pieces still on this wall.
+        for(const artwork of missing){
+          const response=await fetch('/api/curation/market?'+new URLSearchParams({artworks:artwork}),
+            {signal:request.signal,cache:'no-store'})
+          if(!response.ok)throw new Error('market_unavailable')
+          const data=await response.json()
+          fresh.push(...data.variants)
+        }
+        if(request.signal.aborted)return
+        const result={key:artworkKey,attempt:priceRetry,variants:[...retained,...fresh]}
+        previousMarket.current={...result,ids,at:reuse ? previous.at : Date.now()}
+        setPriceCatalog(result)
+      }catch{
+        if(!request.signal.aborted)setPriceCatalog({key:artworkKey,attempt:priceRetry,error:true})
+      }
+    }
+    void refresh()
     return ()=>request.abort()
   },[artworkKey,priceRetry])
   const marketVariants=priceCurrent ? priceCatalog.variants || emptyVariants : emptyVariants
@@ -375,6 +397,17 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     return ()=>request.abort()
   },[searchKey,offset,country,chargeCurrency,needsCatalog])
 
+  const moreRef=useRef(null)
+  const nextOffset=currentSearch?.nextOffset
+  useEffect(()=>{
+    if(!browse || nextOffset==null || loading || relatedError || !moreRef.current || !window.IntersectionObserver)return
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting))setPage({key:searchKey,offset:nextOffset})
+    },{rootMargin:'180px'})
+    observer.observe(moreRef.current)
+    return ()=>observer.disconnect()
+  },[browse,nextOffset,loading,relatedError,searchKey])
+
   const marketGroups=useMemo(()=>(currentSearch?.related || []).map(options=>({
     options,
     available:options.map(variant=>({variant,choices:{...customerPrintChoices(variant),series:variant.series}})),
@@ -441,10 +474,10 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
 
   // Technical formats are only needed when a placed piece has no purchasable
   // variant matching the specification to apply.
-  const formatIds=target && (showConfiguration || (panel==='piece' && showPiecePanel)) && country && chargeCurrency
-    ? [...new Set(wallItems.flatMap(row=>{
+  const formatIds=!priceLoading && !priceError && target && (showConfiguration || (panel==='piece' && showPiecePanel)) && country && chargeCurrency
+    ? [...new Set(wallItems.flatMap((row,index)=>{
       if(!row.variant || row.instanceId===active.instanceId || row.artworkId in formats)return []
-      const result=resolveWallPrintSpecification(row.options.filter(option=>option.previewGeometry),
+      const result=resolveWallPrintSpecification(quote.items[index].options.filter(option=>option.previewGeometry),
         row.variant,target,active.variant.previewGeometry,null,country,chargeCurrency)
       return result.variant ? [] : [row.artworkId]
     }))].sort().join(',') : ''
@@ -470,16 +503,16 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     if(!target)return
     const outcomes={}
     let applied=0
-    const next=wallItems.map(row=>{
+    const next=wallItems.map((row,index)=>{
       if(!row.variant || row.instanceId===active.instanceId)return row
-      const options=row.options.filter(option=>option.previewGeometry)
+      const options=quote.items[index].options.filter(option=>option.previewGeometry)
       const result=resolveWallPrintSpecification(options,row.variant,target,active.variant.previewGeometry,formats[row.artworkId],country,chargeCurrency)
       if(!result.variant) {
         outcomes[row.instanceId]={variantId:row.variant.id,status:result.status,referenceVariantId:active.variant.id}
         return row
       }
       applied++
-      return {...row,...printItem(result.variant,row.options,sources)}
+      return {...row,...printItem(result.variant,options,sources)}
     })
     setWallItems(next)
     setSpecResult({outcomes,applied,country,currency:chargeCurrency})
@@ -770,7 +803,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       const {data:{user}}=await supabase.auth.getUser()
       if(!user) {
         if(fullPage) {continueEditing();return}
-        localStorage.setItem('jbu_curate_copy:'+(savedSpace?.templateId || 'standalone'),JSON.stringify({...draft,variantOptions:[...new Map(wallItems.flatMap(row=>row.options || []).map(row=>[row.id,row])).values()]}))
+        localStorage.setItem('jbu_curate_copy:'+(savedSpace?.templateId || 'standalone'),JSON.stringify({...draft,variantOptions:[...new Map(wallItems.flatMap((row,i)=>quote.items[i].options.length?quote.items[i].options:row.options || []).map(row=>[row.id,row])).values()]}))
         initialPricing.current={creationMarket,originalPricingSnapshot}
         savedSnapshot.current=compositionSnapshot
         setSaveStatus('local-saved')
@@ -947,7 +980,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           {target && wallItems.some(row=>row.variant && row.instanceId!==active.instanceId) &&
             <Button kind="tertiary" size="sm" hasIconOnly renderIcon={PaintBrush} tooltipPosition="bottom"
               iconDescription={t('Aplicar especificación a las demás piezas','Apply specification to other pieces')}
-              disabled={Boolean(formatIds)} onClick={applySpecification} />}
+              disabled={priceLoading || priceError || Boolean(formatIds)} onClick={applySpecification} />}
           {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy} tooltipPosition="bottom"
             iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
           {fullPage && wall && <Button kind="ghost" size="sm" hasIconOnly renderIcon={CenterToFit}
@@ -1026,10 +1059,10 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
             {fullPage && active && <Button kind="ghost" size="sm" className={styles.replacePrint}
               onClick={()=>previewPrint(row,active)}>{t('Reemplazar activa','Replace active')}</Button>}
           </article>)}</div>
-        {currentSearch?.nextOffset!=null && <Button kind="tertiary" size="sm" disabled={loading}
+        {currentSearch?.nextOffset!=null && <div ref={moreRef}><Button kind="tertiary" size="sm" disabled={loading}
           onClick={()=>setPage({key:searchKey,offset:currentSearch.nextOffset})}>
           {t('Ver más láminas','See more prints')}
-        </Button>}
+        </Button></div>}
       </section>
   const pieceWarnings=<>
       {result.filter(item=>wall && item.reason).map(({row,reason})=><InlineNotification key={row.instanceId} kind="warning" lowContrast hideCloseButton

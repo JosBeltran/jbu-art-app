@@ -3,10 +3,12 @@ import {resolveMediaUrl} from '@/lib/artworkMedia'
 import {getRequestUser,serviceClient} from '@/lib/offersAuth'
 import {cachePrintDetail,cachePrintScenes} from '@/lib/printDetailCache.server'
 import {checked} from '@/lib/productCatalog/service'
-import {readPublicPrintCatalog} from '@/lib/publicPrintCatalog.server'
+import {loadFineArtVariants} from '@/lib/productCatalog/commerce.server'
+import {loadShippingSettings} from '@/lib/shippingSettings.server'
+import {readWallPage} from '@/lib/publicPrintCatalog.server'
 import {loadPrintRoomScenes} from '@/lib/productCatalog/roomScene.server'
 import {matchingRoomScenes} from '@/lib/productCatalog/roomScene'
-import {resolveWallPrintSpecification,wallPrintPage,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
+import {resolveWallPrintSpecification,wallPrintFields,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
 import {isCommerceId,fineArtCurrencies,marketVariant} from '@/lib/productCatalog/commerce'
 import {customerPrintChoices} from '@/lib/productCatalog/customerPrintConfiguration'
 import {inquiryArtworkUrl} from '@/lib/inquiry'
@@ -17,7 +19,7 @@ const loadArtworkPrintFormats=cachePrintDetail('wall-artwork-print-formats',asyn
   const db=serviceClient()
   const rows=await checked(db.from('artwork_prints')
     .select('artwork_id,size,size_code,orientation,border_unit,border_value,image_url,print_gallery_image_id,print_provenance_image_id')
-    .in('artwork_id',ids))
+    .in('artwork_id',ids).eq('is_active',true))
   return Object.fromEntries(await Promise.all(ids.map(async id=>{
     const entries=rows.filter(row=>row.artwork_id===id)
     const legacy=entries.filter(row=>!row.orientation)
@@ -30,18 +32,6 @@ const loadArtworkPrintFormats=cachePrintDetail('wall-artwork-print-formats',asyn
 
 const readSeries=cachePrintDetail('wall-series-titles',async()=>
   Object.fromEntries((await checked(serviceClient().from('series').select('id,title'))).map(row=>[row.id,row.title])))
-
-async function loadWallCatalog() {
-  const [{rows,error},series]=await Promise.all([readPublicPrintCatalog(),readSeries()])
-  if(error)throw error
-  const groups=new Map()
-  for(const row of rows) {
-    if(!(row.previewGeometry?.widthMm>0 && row.previewGeometry?.heightMm>0))continue
-    if(!groups.has(row.artworkId))groups.set(row.artworkId,[])
-    groups.get(row.artworkId).push({...row,series:series[row.seriesId] || row.series})
-  }
-  return [...groups.values()]
-}
 
 const loadSpace=cachePrintScenes('wall-space-v3',async id=>{
   const db=serviceClient()
@@ -109,22 +99,31 @@ export async function GET(request) {
       const visibleIds=publicRows.map(row=>row.id).sort()
       return Response.json({artworkPrintFormats:visibleIds.length ? await loadArtworkPrintFormats(visibleIds) : {}})
     }
-    const [data,catalog]=await Promise.all([id ? loadSpace(id) : {},loadWallCatalog()])
+    if(offset>1000000)return Response.json({error:'invalid_search'},{status:400})
+    const filters=Object.fromEntries(wallPrintFields.flatMap(field=>{
+      const value=searchParams.get(field)
+      return value ? [[field,value.slice(0,512)]] : []
+    }))
+    if(filters.frame && filters.frame!=='unframed'){
+      try{
+        filters.frame=JSON.parse(filters.frame)
+        if(!Array.isArray(filters.frame) || filters.frame.length!==4)throw new Error()
+      }catch{return Response.json({error:'invalid_search'},{status:400})}
+    }
+    const [data,page,series,reference]=await Promise.all([
+      id ? loadSpace(id) : {},readWallPage(serviceClient(),filters,referenceId,country,currency,offset),readSeries(),
+      referenceId && referenceId!==id ? loadSpace(referenceId) : null,
+    ])
     if(!data)return Response.json({error:'artwork_unavailable'},{status:404})
     const dataReady=performance.now()
-    const referenceGroup=catalog.find(group=>group[0].artworkId===referenceId)
-    const referenceProductIds=[...new Set(referenceGroup?.map(row=>row.productId).filter(Boolean))].sort()
-    const reference=referenceGroup?.[0] ||
-      {series:data.sourceSeries,seriesId:data.sourceSeriesId,lineage:data.root}
-    const {related,facets,nextOffset}=wallPrintPage(catalog,{reference,referenceId,country,currency,offset,searchParams})
-    const referenceScenes=referenceId!==id && referenceGroup
-      ? await loadReferenceScenes(referenceId,referenceProductIds).catch(error=>{
-        console.error('[print-space scenes]',error?.code || error?.message)
-        return null
-      }) : null
+    const {facets,nextOffset}=page
+    const related=page.variants.filter(row=>marketVariant(row,country,currency) && row.previewGeometry)
+      .map(row=>[{...row,series:series[row.seriesId] || row.series}])
+    const products=reference ? await sceneProductIds(referenceId) : null
+    const referenceScenes=products ? await loadReferenceScenes(referenceId,products).catch(()=>null) : null
     const lineage=Object.fromEntries(related.map(group=>[group[0].artworkId,group[0].lineage]))
     if(id)lineage[id]=data.root
-    if(referenceId)lineage[referenceId]=reference.lineage
+    if(reference)lineage[referenceId]=reference.root
     return Response.json({...data,related,lineage,referenceScenes,facets,nextOffset},{
       headers:{'Server-Timing':`print_data;dur=${(dataReady-started).toFixed(1)}, print_page;dur=${(performance.now()-dataReady).toFixed(1)}`},
     })
@@ -147,8 +146,16 @@ export async function POST(request) {
     const db=serviceClient()
     const user=await getRequestUser(request,db)
     if(!user)return Response.json({error:'sign_in_required'},{status:401})
-    const groups=await loadWallCatalog()
-    const byVariant=new Map(groups.flatMap(group=>group.map(row=>[row.id,{row,group}])))
+    const shipping=await loadShippingSettings(db)
+    const variantIds=[...new Set(requests.flatMap(r=>[r.variantId,r.referenceVariantId]))]
+    const selected=await loadFineArtVariants(db,shipping,{variantIds,listing:true})
+    const wanted=new Set(requests.map(r=>r.variantId))
+    const groups=new Map()
+    for(const artworkId of new Set(selected.filter(row=>wanted.has(row.id)).map(row=>row.artworkId))){
+      const options=await loadFineArtVariants(db,shipping,{artworkIds:[artworkId],listing:true})
+      groups.set(artworkId,options.filter(row=>row.previewGeometry))
+    }
+    const byVariant=new Map(selected.filter(row=>row.previewGeometry).map(row=>[row.id,{row,group:groups.get(row.artworkId)}]))
     const entries=requests.map(({variantId,referenceVariantId})=>({
       piece:byVariant.get(variantId),reference:byVariant.get(referenceVariantId)?.row,
     }))
