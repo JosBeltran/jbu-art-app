@@ -23,7 +23,7 @@ import { artworkPrintCoverage, PRINT_SIZE_CATALOG } from '@/lib/artworkPrintSize
 import ArtworkPrintMasterUpload from '@/components/admin/ArtworkPrintMasterUpload'
 import {printBorderLabel} from '@/lib/printPresentation'
 import PreviewRepair from './PreviewRepair'
-import {canPreparePreview,canRefreshPreview} from '@/lib/missingPrintPreview'
+import {canPreparePreview,hasPendingPrimaryPreview} from '@/lib/missingPrintPreview'
 import PrintVariantCounts from './PrintVariantCounts'
 import ArtworkPrintCoverage from './ArtworkPrintCoverage'
 
@@ -244,7 +244,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
     const searchable = [v.title, v.title_en, v.sku, parent?.title, parent?.title_en, parent?.sku].filter(Boolean).join(' ').toLowerCase()
     return searchable.includes(query.trim().toLowerCase()) && (!edition || v.edition_type === edition) &&
       (!size || v.size === size) && (!status || v.is_active === (status === 'active')) &&
-      (!previewFilter || canPreparePreview(v,parent)) &&
+      (!previewFilter || (previewFilter==='primary' ? hasPendingPrimaryPreview(v,parent) : canPreparePreview(v,parent))) &&
       (!parentFilter || v.artwork_id === parentFilter)
   })
   const { pageSize } = pagination
@@ -376,7 +376,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
   const previewDialog = repair && <PreviewRepair row={repair} title={byArtwork.get(repair.artwork_id)?.title} onClose={()=>setRepair(null)}
       onSaved={result=>{
         setData(previous=>({...previous,variants:previous.variants.map(row=>row.id===result.printId ?
-          {...row,preview_is_prepared:true,image_url:result.url,thumbnail:result.url,preview_width_px:result.width,preview_height_px:result.height}:row)}))
+          {...row,primary_preview_pending:false,preview_is_prepared:true,image_url:result.url,thumbnail:result.url,preview_width_px:result.width,preview_height_px:result.height}:row)}))
         setEditor(previous=>previous?.id===result.printId?{...previous,fields:{...previous.fields,image_key:"upload",image_url:result.url}}:previous)
         setRepair(null)
         setNotice({saved:true})
@@ -394,7 +394,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
     </div>
     <div id="print-editor-panel" role="tabpanel" aria-labelledby={'print-tab-'+tab} ref={editorAnchor} tabIndex={-1} className={styles.panel}>
       {tab==='details' && <PrintForm key={editor.id} editor={editor} setEditor={setEditor} artworks={data.artworks} byArtwork={byArtwork} onSave={action=>persist(editor,action)} onClose={()=>setEditor(null)} busy={busy} t={t} />}
-      {tab==='files' && canRefreshPreview(editedVariant,byArtwork.get(editor.fields.artwork_id)) &&
+      {tab==='files' && hasPendingPrimaryPreview(editedVariant,byArtwork.get(editor.fields.artwork_id)) &&
         <Button size="sm" kind="tertiary" disabled={busy} onClick={()=>setRepair(editedVariant)}>
           {t('Actualizar vista previa desde la imagen principal','Update preview from primary image')}
         </Button>}
@@ -435,6 +435,7 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
     <div className={styles.filters}>
       <Select id="print-filter-preview" labelText={t('Vista previa','Preview')} value={previewFilter} onChange={filter(setPreviewFilter)}>
         <SelectItem value="" text={t('Todas','All')}/>
+        <SelectItem value="primary" text={t('Imagen principal actualizada','Primary image changed')}/>
         <SelectItem value="pending" text={t('Borde pendiente','Border pending')}/>
       </Select>
       <Search id="print-search" labelText={t('Buscar prints', 'Search prints')}
@@ -477,11 +478,14 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
                 <Tag type={row.is_active ? 'green' : 'gray'}>{row.is_active ? t('Activo', 'Active') : t('Inactivo', 'Inactive')}</Tag>
                 {row.production && <Tag type="cool-gray">{printProductionLabel(row.production.production_status, t)} · {Math.round(row.production.effective_dpi)} DPI</Tag>}
                 <Tag type="purple">{row.edition_type === 'LIMITED' ? t('Limitada', 'Limited') : t('Abierta', 'Open')}</Tag>
+                {hasPendingPrimaryPreview(row,parent) && <Tag type="purple">{t('Imagen principal actualizada','Primary image changed')}</Tag>}
                 {canPreparePreview(row,parent) && <Tag type="warm-gray">{t('Borde pendiente','Border pending')}</Tag>}
                 <PrintVariantCounts counts={currentCounts?.counts?.[row.id]} />
               </div>
               <div className={styles.actions}>
-                {canRefreshPreview(row,parent) && <Button size="sm" disabled={busy} onClick={()=>setRepair(row)}>{t('Actualizar vista previa','Update preview')}</Button>}
+                {hasPendingPrimaryPreview(row,parent)
+                  ? <Button size="sm" disabled={busy} onClick={()=>setRepair(row)}>{t('Actualizar vista previa','Update preview')}</Button>
+                  : canPreparePreview(row,parent) && <Button size="sm" disabled={busy} onClick={()=>setRepair(row)}>{t('Preparar borde','Prepare border')}</Button>}
                 <Button kind="secondary" size="sm" disabled={busy} onClick={()=>open(row,false,'files')}>{t('Archivos','Files')}</Button>
                 <Button kind="ghost" size="sm" disabled={busy || (!editor?.create && editor?.id===row.id)} onClick={() => open(row)}>{t('Editar', 'Edit')}</Button>
                 <Button kind="ghost" size="sm" disabled={busy || Boolean(editor)} onClick={() => open(row, true)}>{t('Duplicar', 'Duplicate')}</Button>

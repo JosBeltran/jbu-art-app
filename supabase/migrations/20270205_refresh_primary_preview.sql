@@ -1,4 +1,22 @@
 begin;
+alter table public.artwork_prints add column primary_preview_pending boolean not null default false;
+
+-- A single indexed update for the exact artwork/version. No print-side trigger,
+-- file reads, rendering, or catalog scans. Never propagate to sibling versions.
+create function public.mark_primary_previews_pending() returns trigger
+language plpgsql security definer set search_path=pg_catalog,pg_temp as $$
+begin
+  update public.artwork_prints
+    set primary_preview_pending=true
+    where artwork_id=new.id and not primary_preview_pending
+      and print_gallery_image_id is null and print_provenance_image_id is null;
+  return new;
+end $$;
+revoke all on function public.mark_primary_previews_pending() from public,anon,authenticated;
+create trigger mark_primary_previews_pending after update of primary_image_url on public.artworks
+  for each row when (old.primary_image_url is distinct from new.primary_image_url)
+  execute function public.mark_primary_previews_pending();
+
 create function public.refresh_artwork_print_preview(
   _artwork uuid,_print uuid,_size text,_orientation text,_border numeric,_unit text,
   _source text,_expected text,_preview text,_width integer,_height integer,
@@ -29,7 +47,7 @@ begin
     update print_asset_generations set is_current=false where revision_id=g.revision_id;
   end if;
   update artwork_prints set image_url=_preview,preview_width_px=_width,preview_height_px=_height,
-    preview_is_prepared=true where id=p.id;
+    preview_is_prepared=true,primary_preview_pending=false where id=p.id;
   if _has_master then
     update print_asset_generations set is_current=true where revision_id=g.revision_id;
   elsif g.revision_id is not null then
