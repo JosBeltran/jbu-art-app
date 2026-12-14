@@ -8,7 +8,7 @@ import styles from '@/app/catalog/Catalog.module.css'
 export default function EditorialCard({ href, image, sku, title, status = null, previewNote = null, context = null, price = null, secondary = null, heading = 'h2', category = null, details = null, revealDetails = false, preview = null }) {
   const Heading = heading
   return <article className={revealDetails ? styles.imageFirstCard : styles.card}>
-    <Link href={href} className={styles.cardLink}>
+    <Link prefetch={revealDetails ? false : null} href={href} className={styles.cardLink}>
       <div className={styles.imageLink}>
         {preview || <ArtworkImage key={image || sku} title={title} primaryUrl={image} sku={sku} className={styles.image}
           sizes="(max-width: 600px) 94vw, (max-width: 1055px) 46vw, 30vw" />}
