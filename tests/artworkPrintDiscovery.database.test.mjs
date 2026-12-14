@@ -400,6 +400,16 @@ test('enable an additional Gelato market with an exact quote and preserve Mexico
     [actor,variant.product_id,target,us,quote,amount])
   await assert.rejects(save(expired),/market_quote_invalid_or_expired/)
   await assert.rejects(save(valid,neighbor.id),/market_quote_invalid_or_expired/)
+  // The deployed view does not expose shipping fields. Reproduce the previous failure.
+  await db.exec('alter view artworks_discoverable rename column allowed_shipping_countries to hidden_countries')
+  await db.exec('alter view artworks_discoverable rename column shipping_policy_ids to hidden_policies')
+  await assert.rejects(save(valid),error=>error.code==='42703')
+  await db.exec(await migration('20270131_studio_market_shipping_source.sql'))
+  await db.exec('begin')
+  try {
+    await db.query("update artworks set allowed_shipping_countries=array['MX'] where id=$1",[art])
+    await assert.rejects(save(valid),/market_shipping_not_configured/)
+  } finally {await db.exec('rollback')}
   assert.deepEqual((await one('select allowed_countries from product_variants where id=$1',[variant.id])).allowed_countries,['MX'])
   const {id:entry}=await save(valid)
   assert.equal((await save(valid)).id,entry)

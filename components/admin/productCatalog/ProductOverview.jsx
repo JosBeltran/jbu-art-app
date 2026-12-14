@@ -23,6 +23,7 @@ export default function ProductOverview({detail,books=[],families=[],requirement
   const [margin,setMargin]=useState('40')
   const [appliedMargin,setAppliedMargin]=useState(null)
   const [progress,setProgress]=useState(null)
+  const [saveReport,setSaveReport]=useState(null)
   const [marketError,setMarketError]=useState('')
   const [marketBusy,setMarketBusy]=useState(false)
   const [clock,setClock]=useState(()=>Date.now())
@@ -65,6 +66,7 @@ export default function ProductOverview({detail,books=[],families=[],requirement
     setMarketBusy(true)
     setMarketError('')
     setPublicationErrors({})
+    setSaveReport(null)
     setProgress([0,publishable.length])
     try {
       for(let i=0;i<publishable.length;i+=12){
@@ -100,13 +102,25 @@ export default function ProductOverview({detail,books=[],families=[],requirement
     const bookId=marketBook.id
     const productId=detail.product.id
     setMarketBusy(true);setMarketError('');setProgress([0,items.length])
-    let saved=false
+    setSaveReport(null)
+    let saved=0
+    const failures={}
     try {
       for(let i=0;i<items.length;i+=12) {
         const batch=items.slice(i,i+12)
         const results=await callCatalog(enable ? 'enableStudioMarket' : 'quoteStudioMarket',enable
           ? {productId,bookId,rows:batch,confirm:true} : {productId,bookId,variantIds:batch})
-        saved ||= results.some(row=>row.priceEntryId)
+        if(enable){
+          for(const item of batch){
+            const result=results.find(row=>row.variantId===item.variantId)
+            if(result?.priceEntryId) saved++
+            else {
+              const reason=result?.error || 'market_save_failed'
+              failures[reason]=(failures[reason] || 0)+1
+            }
+          }
+          setSaveReport({saved,total:items.length,failures:{...failures}})
+        }
         setMarketQuotes(previous=>{
           const market={...previous[bookId]}
           for(const row of results) market[row.variantId]=enable ? {...market[row.variantId],saveError:row.error} : row
@@ -123,6 +137,7 @@ export default function ProductOverview({detail,books=[],families=[],requirement
   }
   const errors={
     market_variant_unavailable:['La variante no está disponible.','Variant unavailable.'],
+    market_save_failed:['No se pudo guardar el precio.','Price could not be saved.'],
     market_quote_invalid_or_expired:['Cotización vencida o modificada. Vuelve a cotizar.','The quote expired or changed. Request a new quote.'],
     market_shipping_not_configured:['Configura el envío de JBU para este destino.','Configure JBU shipping for this destination.'],
     market_activate_book_separately:['Activa esta lista desde Libros de precios.','Activate this book from Price Books.'],
@@ -189,13 +204,13 @@ export default function ProductOverview({detail,books=[],families=[],requirement
     {issues.length>0 && <p role="alert">{t('La creación desde Studio tiene relaciones incompletas; requiere corregirlas antes de publicar.','Studio creation has incomplete relationships; repair is required before publication.')}</p>}
     {source && <p>{source.source_asset_id ? t('Archivo de producción seleccionado conservado.','Selected production file preserved.') : t('Vista previa conservada. Maestro pendiente de validar para producción; no impide publicar.','Preview preserved. Master validation is pending for production; publication is allowed.')}</p>}
     <h3 id="market-pricing">{t('Precios por país','Pricing by country')}</h3>
-    <Select id="product-overview-country" labelText={t('Destino para revisar precios','Destination for price review')} value={country} disabled={marketBusy} onChange={event=>{setCountry(event.target.value);setMarketBookId('');setAppliedMargin(null);setPublicationErrors({});setProgress(null);setMarketError('')}}>
+    <Select id="product-overview-country" labelText={t('Destino para revisar precios','Destination for price review')} value={country} disabled={marketBusy} onChange={event=>{setCountry(event.target.value);setMarketBookId('');setAppliedMargin(null);setPublicationErrors({});setProgress(null);setSaveReport(null);setMarketError('')}}>
       <SelectItem value="" text={t('Seleccionar destino','Select destination')} />{countries.map(code=><SelectItem key={code} value={code} text={names.of(code)} />)}
     </Select>
     {country && studioRows.length>0 && <div className={styles.row}>
       {marketBook ? <>
         {marketBooks.length>1 && <Select id="studio-market-book" labelText={t('Lista de precios','Price book')}
-          value={marketBook.id} disabled={marketBusy} onChange={event=>{setMarketBookId(event.target.value);setAppliedMargin(null);setProgress(null)}}>
+          value={marketBook.id} disabled={marketBusy} onChange={event=>{setMarketBookId(event.target.value);setAppliedMargin(null);setProgress(null);setSaveReport(null)}}>
           {marketBooks.map(book=><SelectItem key={book.id} value={book.id} text={book.name+' · '+book.currency} />)}
         </Select>}
         <p>{marketBook.currency} · {additional.length} {t('sin precio activo','without active prices')}</p>
@@ -219,7 +234,11 @@ export default function ProductOverview({detail,books=[],families=[],requirement
         </Button>}
       </> : <p>{t('Configura una lista de precios MXN o USD para este destino.','Configure an MXN or USD price book for this destination.')}</p>}
     </div>}
-    {progress && <p role="status">{progress.join(' / ')} {t('variantes procesadas','variants processed')}</p>}
+    {saveReport && <div role={Object.keys(saveReport.failures).length ? 'alert' : 'status'}>
+      <strong>{t('Precios guardados','Prices saved')} · {saveReport.saved} / {saveReport.total}</strong>
+      {Object.entries(saveReport.failures).map(([reason,count])=><p key={reason}>{count} · {errorLabel(reason)}</p>)}
+    </div>}
+    {!saveReport && progress && <p role="status">{progress.join(' / ')} {t('variantes procesadas','variants processed')}</p>}
     {marketError && <p role="alert">{errorLabel(marketError)}</p>}
     <div className={layout.table}><table><caption>{t('Variantes comerciales y requisitos','Commercial variants and requirements')}</caption><thead><tr>{[t('Configuración','Configuration'),'SKU',t('Proveedor','Provider'),t('Precio por destino','Destination price'),t('Producción','Production'),t('Publicación','Publication')].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
       <tbody>{rows.map(row=><tr key={row.id}><th scope="row">{row.title}</th><td>{row.sku}</td><td>{row.provider}</td><td>{row.price}{row.marketCost}</td><td>{row.production}</td><td>{row.readiness}</td></tr>)}</tbody></table></div>
