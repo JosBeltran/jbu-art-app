@@ -2,7 +2,7 @@
 import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 
 import PrintLoadError from './PrintLoadError'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { Search, Select, SelectItem } from '@carbon/react'
 import { useMarket } from '@/components/market/MarketProvider'
 import { browsingCountry } from '@/lib/market'
@@ -13,13 +13,13 @@ import { useI18n } from '@/components/I18nProvider'
 import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import EditorialCard from '@/components/catalog/EditorialCard'
 import CatalogReveal from '@/components/catalog/CatalogReveal'
-import {useCatalogReveal} from '@/components/catalog/useCatalogReveal'
+import {usePrintPages} from './usePrintPages'
+import {collectionQuery} from '@/lib/printPage'
 import PrintCatalogControls from './PrintCatalogControls'
 import { customerPrintLabel } from '@/lib/productCatalog/customerPrintConfiguration'
 import styles from '@/app/catalog/Catalog.module.css'
 
-export default function PrintCollection({ options, countries = [], partial = false }) {
-  const router = useRouter()
+export default function PrintCollection({ initial }) {
   const pathname = usePathname()
   const params = useSearchParams()
   const market = useMarket()
@@ -44,7 +44,7 @@ export default function PrintCollection({ options, countries = [], partial = fal
     if (key === 'country') {
       next.set(key, value || 'ALL')
       if (value) market.setCountry(value,{navigate:false})
-      router.push(pathname + '?' + next, { scroll: false })
+      window.history.pushState(null, '', pathname + '?' + next)
       return
     }
     if (key === 'framing' && value !== 'framed') next.delete('frameColor')
@@ -59,37 +59,17 @@ export default function PrintCollection({ options, countries = [], partial = fal
   }
 
   const filters = { size, edition, series, framing, frameColor, paper, border }
-  const hasVariantFilter = Object.values(filters).some(Boolean)
-  const published = options.filter(row=>row.commercial===true)
-  const purchasable = row => !country || row.prices[country]?.[chargeCurrency]>0
-  const searchable = published.filter(row=>[row.title,row.titleEn,row.artworkTitle,row.artworkTitleEn,row.size]
-    .filter(Boolean).join(' ').toLocaleLowerCase(locale).includes(phrase))
-  const matches = (row, except) => Object.entries(filters).every(([field,value])=>field===except || !value || row[field]===value)
-  const valuesFor = field => [...new Set(searchable.filter(row=>purchasable(row) && matches(row,field)).map(row=>row[field]).filter(Boolean))].sort()
-  const sizes = valuesFor('size')
-  const frameColors = valuesFor('frameColor')
-  const collections = valuesFor('series')
-  const groups = new Map()
-  for (const option of searchable) {
-    if (!matches(option) || (hasVariantFilter && !purchasable(option))) continue
-    const amount=country ? option.prices[country]?.[chargeCurrency] : null
-    const row = { ...option, price:amount==null ? null : amount / 100 }
-    if (!groups.has(row.artworkSku)) groups.set(row.artworkSku, [])
-    groups.get(row.artworkSku).push(row)
-  }
-  const records = [...groups.values()].map(rows => ({
-    ...(framing || frameColor || border || paper ? rows.find(row => !row.illustration) || rows[0] : rows[0]),
-    startingPrice: rows.filter(row=>row.price!=null).reduce((min,row)=>Math.min(min ?? Infinity,row.price),null),
-    editions: [...new Set(rows.map(row => row.edition))],
-    multiplePrices: rows.some(row => row.price !== rows[0].price),
-  }))
-  if (sort === 'price') records.sort((a, b) => (a.startingPrice ?? Infinity) - (b.startingPrice ?? Infinity))
-  if (sort === 'title') records.sort((a, b) => t(a.artworkTitle, a.artworkTitleEn).localeCompare(t(b.artworkTitle, b.artworkTitleEn), locale))
-  const reveal = useCatalogReveal(records.length,params.toString())
+  const key=collectionQuery(params,country,chargeCurrency,locale)
+  const {page,records,reveal,loading,failed,retry}=usePrintPages(initial,key)
+  const {countries,facets,partial,total}=page
+  const valuesFor=field=>facets[field] || []
+  const sizes=valuesFor('size')
+  const frameColors=valuesFor('frameColor')
+  const collections=valuesFor('series')
   const count = [phrase, ...Object.values(filters)].filter(Boolean).length
 
-  const resultCount = new Intl.NumberFormat(locale).format(records.length)
-  const resultLabel = records.length === 1 ? t('lámina', 'print') : t('láminas', 'prints')
+  const resultCount = new Intl.NumberFormat(locale).format(total)
+  const resultLabel = total === 1 ? t('lámina', 'print') : t('láminas', 'prints')
 
   return <>
     <PrintCatalogControls results={resultCount + ' ' + resultLabel}
@@ -141,9 +121,9 @@ export default function PrintCollection({ options, countries = [], partial = fal
       </Select>
     </PrintCatalogControls>
     {partial && <PrintLoadError partial />}
-    {!partial && !records.length && <p className={styles.empty}>{t('No hay láminas disponibles para esta selección.', 'No prints are available for this selection.')}</p>}
+    {!loading && !failed && !partial && !records.length && <p className={styles.empty}>{t('No hay láminas disponibles para esta selección.', 'No prints are available for this selection.')}</p>}
     <div className={styles.grid}>
-      {records.slice(0,reveal.shown).map(row => {
+      {records.map(row => {
         const title = t(row.artworkTitle, row.artworkTitleEn)
         const editions = row.editions.map(value => value === 'OPEN' ? t('Edición abierta', 'Open Edition') : t('Edición limitada', 'Limited Edition'))
         const href=artworkPrintHref(row.artworkSku,{variant:row.id,country:params.get('country') || country})
@@ -160,7 +140,8 @@ export default function PrintCollection({ options, countries = [], partial = fal
             : (row.multiplePrices ? t('Desde ', 'From ') : '') + catalogMoney(Math.round(row.startingPrice*100),chargeCurrency,locale)} />
       })}
     </div>
-    <CatalogReveal {...reveal} total={records.length} />
+    {loading && <p role="status">{t('Cargando láminas…','Loading prints…')}</p>}
+    {failed && <button type="button" onClick={retry}>{t('No se pudo cargar. Reintentar','Unable to load. Retry')}</button>}
+    <CatalogReveal {...reveal} />
   </>
 }
-
