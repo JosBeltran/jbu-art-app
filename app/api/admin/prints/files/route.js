@@ -40,7 +40,7 @@ export function GET(request) {
       return {url:data.signedUrl}
     }
     const job=await readMasterState(db,print.id,current)
-    const status={job,revisionId:current?.revision_id || null,hasMaster:Boolean(current?.production_file_path),
+    const status={job,externalWorker:process.env.PRINT_MASTER_EXTERNAL_WORKER==='true',revisionId:current?.revision_id || null,hasMaster:Boolean(current?.production_file_path),
       masterApproved:Boolean(current?.master_approved_at)}
     if(new URL(request.url).searchParams.has('status')) return status
     return {...status,print,hasPreview:Boolean(print.image_url),uploadPolicy:await printUploadPolicy(db)}

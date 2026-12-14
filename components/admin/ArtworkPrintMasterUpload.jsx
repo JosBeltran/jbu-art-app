@@ -24,6 +24,7 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
   const [data,setData]=useState(null),[file,setFile]=useState(null),[check,setCheck]=useState(null)
   const [previewFile,setPreviewFile]=useState(null)
   const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  const [primaryStep,setPrimaryStep]=useState('')
   const [progress,setProgress]=useState(null)
   const staged=useRef({}),locked=useRef(false)
   useEffect(()=>{
@@ -118,13 +119,16 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
       if(['source_unavailable','upload_incomplete'].includes(err.message))staged.current={}
     } finally {setBusy(false);setProgress(null);locked.current=false}
   }
-  async function generate(save=false) {
+  async function generate(save=false,force=false) {
     if(locked.current || !data?.print.size_code || data.hasMaster || (save && (!confirmed || !check?.fromPrimary || check.errors?.length)))return
     locked.current=true;setBusy(true);setError('')
+    setPrimaryStep(save?'queue':'inspect')
+    if(!save){setCheck(null);setConfirmed(false)}
     try {
-      const result=await requestMaster(printId,{action:save ? 'generate' : 'inspect_primary',
+      const result=await requestMaster(printId,{forceInspection:force || data.job?.error==='preview_changed',action:save ? 'generate' : 'inspect_primary',
         revisionId:data.revisionId,key:save ? check.key : undefined,confirm:save && confirmed})
       if(save && result.job && result.job.state!=='done') {
+        setCheck(null)
         setData(previous=>({...previous,job:result.job}))
         setConfirmed(false)
       } else if(save || result.production?.hasMaster) {
@@ -141,7 +145,7 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
         setData(previous=>({...previous,job:{state:'checking'}}))
       } else setError(err.message)
     }
-    finally {setBusy(false);locked.current=false}
+    finally {setPrimaryStep('');setBusy(false);locked.current=false}
   }
   async function approve() {
     if(locked.current || !confirmed || !data?.hasMaster || data.masterApproved)return
@@ -168,6 +172,9 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     <p>{t('El maestro se asocia a este mismo registro. Su ID y las referencias del discovery se conservan.','The master is attached to this same record. Its ID and discovery references are preserved.')}</p>
     {error && <InlineNotification kind="error" lowContrast title={messages[error] || t('No se pudo completar la operación. Vuelve a intentar.','The operation could not be completed. Try again.')} onClose={()=>setError('')} />}
     {!data && !error && <InlineLoading />}
+    {data && !data.hasMaster && <small>{data.externalWorker
+      ? t('Generación configurada en worker externo','Generation configured for external worker')
+      : t('Generación configurada en el servidor web','Generation configured on the web server')}</small>}
     {pending ? <div role="status" aria-live="polite">
       <InlineLoading description={data.job.state==='queued' ? t('Maestro en cola…','Master queued…')
         : data.job.state==='checking' ? t('Verificando el guardado…','Checking save status…')
@@ -207,20 +214,23 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
       <Button kind="secondary" size="sm" disabled={busy || (!file && !previewFile) || !data.print.size_code} onClick={()=>run()}>{t('Cargar y validar archivos','Upload and validate files')}</Button>
       {check && <>
         {/* eslint-disable-next-line @next/next/no-img-element -- Bounded authenticated thumbnail. */}
-        <img src={check.image} alt={t('Maestro propuesto','Proposed master')} className="max-h-64 max-w-full object-contain" />
+        <img key={check.key} src={check.image}
+          onLoad={()=>{if(check.savedPreview)setCheck(previous=>previous===check?{...previous,loaded:true}:previous)}}
+          onError={()=>{if(check.savedPreview)void generate(false,true)}} alt={t('Maestro propuesto','Proposed master')} className="max-h-64 max-w-full object-contain" />
         <p>{check.width} × {check.height} px · {check.fromPrimary ? Math.round(check.effectiveDpi)+' '+t('DPI efectivos de origen','effective source DPI') : check.dpi==null ? t('Maestro pendiente','Master pending') : Math.round(check.dpi)+' DPI'}</p>
         {check.marginsMm && <p>{t('Bordes blancos aproximados (mm):','Estimated white borders (mm):')} {Object.values(check.marginsMm).map(value=>Math.round(value*10)/10).join(' / ')}</p>}
         {check.errors?.map(code=><InlineNotification key={code} kind="warning" lowContrast hideCloseButton
           title={messages[code] || messages.invalid_layout} />)}
-        <Checkbox id={'confirm-master-'+printId} checked={confirmed} disabled={busy || Boolean(check.errors?.length)}
+        <Checkbox id={'confirm-master-'+printId} checked={confirmed} disabled={busy || (check.savedPreview && !check.loaded) || Boolean(check.errors?.length)}
           labelText={t('Confirmo que este es el archivo final correcto para este Artwork Print.','I confirm this is the correct final file for this Artwork Print.')}
           onChange={(_,value)=>setConfirmed(value.checked)} />
-        <Button size="sm" disabled={busy || !confirmed || Boolean(check.errors?.length)} onClick={()=>check.fromPrimary ? generate(true) : run(true)}>
+        <Button size="sm" disabled={busy || !confirmed || (check.savedPreview && !check.loaded) || Boolean(check.errors?.length)} onClick={()=>check.fromPrimary ? generate(true) : run(true)}>
           {check.fromPrimary ? t('Guardar maestro generado','Save generated master') : t('Guardar archivos en este Artwork Print','Save files on this Artwork Print')}
         </Button>
       </>}
     </>}
-    {busy && <InlineLoading description={t('Procesando archivo…','Processing file…')} />}
+    {busy && <InlineLoading description={primaryStep==='inspect' ? t('Preparando vista previa…','Preparing preview…')
+      : primaryStep==='queue' ? t('Encolando maestro…','Queuing master…') : t('Procesando archivo…','Processing file…')} />}
     {progress!==null && <div role="status" aria-live="polite"><progress max="100" value={progress} aria-label={t('Carga del maestro','Master upload')} /> {progress}%</div>}
   </Tile>
 }
