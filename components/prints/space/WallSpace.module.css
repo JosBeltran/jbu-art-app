@@ -653,3 +653,21 @@
 .summaryTile .ticketAmount {
   font-family:var(--font-plex-mono),'IBM Plex Mono',monospace;
 }
+
+.priceToggle:global(.cds--btn) { padding-inline:.75rem; min-inline-size:auto; }
+.scenePrice {
+  position:absolute;
+  pointer-events:none;
+  user-select:none;
+  transform:translateX(-50%);
+  padding:0 7px;
+  border-radius:4px;
+  background:rgb(255 255 255 / 95%);
+  color:#251637;
+  box-shadow:0 1px 5px #1e0d3433;
+  font-size:12px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  line-height:22px;
+  white-space:nowrap;
+}
