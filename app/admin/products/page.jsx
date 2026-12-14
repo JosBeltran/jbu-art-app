@@ -34,12 +34,34 @@ export default function Products() {
     setOffset(next)
   }
   async function open(productId) {
-    const next = await callCatalog('productDetails', { productId })
+    const next = await callCatalog('productDetails', { productId, deferChecks: true })
     setDetail(next)
     setPublication(next.readiness || {})
     setCustomerPreview(false)
     setMode('detail')
   }
+  useEffect(() => {
+    if (mode !== 'detail' || !detail?.checkIds?.length || detail.checkError) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const checkIds = detail.checkIds.slice(0, 6)
+    callCatalog('productDetails', { productId: detail.product.id, checkIds }, { signal }).then(result => {
+      if (signal.aborted) return
+      if (result.variants.length !== checkIds.length) throw new Error('variant_changed')
+      const updates = new Map(result.variants.map(row => [row.id, row]))
+      setDetail(previous => previous !== detail ? previous : {
+        ...previous,
+        checkIds: previous.checkIds.slice(checkIds.length),
+        variants: previous.variants.map(row => updates.has(row.id) ? { ...row, ...updates.get(row.id) } : row),
+        productionAssets: { ...previous.productionAssets, ...result.productionAssets },
+      })
+      setPublication(previous => ({ ...result.readiness, ...previous }))
+    }).catch(() => {
+      if (!signal.aborted) setDetail(previous => previous === detail ? { ...previous, checkError: true } : previous)
+    })
+    return () => controller.abort()
+  }, [detail, mode])
+
   useEffect(() => {
     run(async () => {
       await load(0)
@@ -215,6 +237,14 @@ export default function Products() {
     {mode === 'detail' && product && <section className={styles.section}>
       <h2>{lang === 'en' ? product.title_en || product.title_es : product.title_es}</h2>
       <p>{product.sku} · {product.family_code.replaceAll('_',' ')}</p>
+      {detail.checkError ? <p role="alert">
+        {t('Quedaron requisitos por revisar.','Some checks are pending.')}
+        <Button size="sm" kind="ghost" onClick={()=>setDetail(previous=>({...previous,checkError:false}))}>
+          {t('Reintentar revisión','Retry checks')}
+        </Button>
+      </p> : !!detail.checkIds?.length && <p role="status">
+        {t('Revisando variantes pendientes','Checking remaining variants')} · {detail.checkIds.length}
+      </p>}
       <ProductOverview key={product.id} detail={{...detail,readiness:publication}} onRequirement={openRequirement} onMarketEnabled={async()=>{await load();await open(product.id)}} books={list?.books || []} families={list?.families || []} requirementLabels={publicationLabels} />
       {product.legacy_source && <p>{t('La obra o el print original sigue controlando precios, disponibilidad y compra.', 'The original artwork or print record remains authoritative for pricing, availability and checkout.')}</p>}
       {detail.artworks.map(row => <Link key={row.artworks.id} href={'/admin/artworks/' + row.artworks.id + '/edit'}>
@@ -265,7 +295,7 @@ export default function Products() {
             setPublication(previous=>({ ...previous,[row.id]:problems }))
           })}>{t('Revisar requisitos','Check requirements')}</Button>
           {row.status !== 'active' && row.status !== 'archived' && ['approved','published','unpublished'].includes(product.status) &&
-            <Button size="sm" disabled={busy || Boolean(publication[row.id]?.length)} onClick={()=>lifecycle('publish',row.id)}>{t('Publicar variante','Publish variant')}</Button>}
+            <Button size="sm" disabled={busy || (detail.checkIds?.includes(row.id) && !publication[row.id]) || Boolean(publication[row.id]?.length)} onClick={()=>lifecycle('publish',row.id)}>{t('Publicar variante','Publish variant')}</Button>}
           {row.status === 'active' && <Button size="sm" kind="tertiary" disabled={busy} onClick={()=>lifecycle('unpublish',row.id)}>{t('Retirar variante','Unpublish variant')}</Button>}
         </div>}
         {publication[row.id] && (publication[row.id].length ? <ul>{publication[row.id].map(code=>
