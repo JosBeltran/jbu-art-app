@@ -309,13 +309,28 @@ export default function PrintManager({ initialArtwork, initialVariant, initialCo
     setBusy(true)
     setNotice(null)
     try {
-      const deactivating = action === 'deactivate' || action === 'activate'
+      if (action === 'deactivate' || action === 'activate') {
+        const updated = await requestPrints('', {
+          method: 'PATCH', body: JSON.stringify({ id: current.id, is_active: action === 'activate' }),
+        })
+        setData(previous => {
+          const print = previous.variants.find(row => row.id === updated.id)
+          if (!print) return previous
+          return {
+            ...previous,
+            variants: previous.variants.map(row => row.id === updated.id ? { ...row, is_active: updated.is_active } : row),
+            artworks: updated.is_active ? previous.artworks.map(row =>
+              row.id === print.artwork_id ? { ...row, allows_prints: true } : row) : previous.artworks,
+          }
+        })
+        setNotice({ saved: true })
+        return
+      }
       await requestPrints('', {
-        method: deactivating ? 'PATCH' : 'POST',
-        body: JSON.stringify(deactivating ? { id: current.id,is_active:action==='activate' } : { ...current.fields, id: current.id, create: current.create }),
+        method: 'POST', body: JSON.stringify({ ...current.fields, id: current.id, create: current.create }),
       })
       if(action==='files')setTab('files')
-      if (!deactivating) setEditor(action === 'files' ? {...current,create:false} : action === 'close' ? null : {
+      setEditor(action === 'files' ? {...current,create:false} : action === 'close' ? null : {
         id: crypto.randomUUID(), create: true, fields: nextPrintForm(current.fields, action === 'duplicate'),
       })
       setNotice({ saved: true })

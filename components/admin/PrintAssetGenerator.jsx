@@ -105,6 +105,8 @@ export default function PrintAssetGenerator({ artworkId }) {
       unsupported_source_location: t('Sube una copia de esta imagen para usarla como origen.', 'Upload a copy of this image to use it as the source.'),
       generation_conflict: t('La opción cambió o ya existe. Revisa la lista y confirma el reemplazo.', 'The option changed or already exists. Review the list and confirm replacement.'),
       storage_failed: t('No se pudo guardar o descargar el archivo en el almacenamiento.', 'The file could not be saved to or downloaded from storage.'),
+      print_parent_disabled: t('Se guardó el print. Habilita las impresiones de esta versión antes de activarlo.', 'Print saved. Enable prints for this version before activating it.'),
+      activation_failed: t('Print guardado. Revisa su estado y pulsa Activar si sigue inactivo.', 'Print saved. Check its status and select Activate if still inactive.'),
       generation_save_failed: t('No se pudo guardar la opción de impresión. Revisa la lista antes de volver a generar.', 'The print option could not be saved. Check the list before generating again.'),
       refresh_failed: t('Recarga la ficha para actualizar la lista de opciones.', 'Reload the artwork to refresh the option list.'),
     }[code] || t('No se pudo completar la operación.', 'The operation could not be completed.')
@@ -268,7 +270,8 @@ export default function PrintAssetGenerator({ artworkId }) {
     </fieldset>}
     {notice && <InlineNotification kind="error" lowContrast title={t('Revisa la operación', 'Check the operation')}
       subtitle={errorText(notice.code)} onClose={() => setNotice(null)} />}
-    {results.map(row => <InlineNotification key={row.size} kind={row.ok ? 'success' : 'error'} lowContrast
+    {results.map(row => <InlineNotification key={row.size} kind={row.activationWarning ? 'warning' : row.ok ? 'success' : 'error'}
+      subtitle={row.activationWarning ? errorText(row.activationWarning) : undefined} lowContrast
       title={row.ok ? row.size + ' · ' + printProductionLabel(row.productionStatus, t) : row.size + ' · ' + errorText(row.error)} />)}
     {busy && <InlineLoading description={busy === 'upload' ? t('Subiendo imagen de origen…', 'Uploading source image…') :
       busy === 'preview' ? t('Calculando vista previa…', 'Calculating preview…') :
@@ -282,7 +285,7 @@ export default function PrintAssetGenerator({ artworkId }) {
         <fieldset disabled={Boolean(busy)} className="grid gap-4">
           <h3>{t('Preparar archivos de impresión', 'Prepare print files')} · {sizes.join(' / ')}</h3>
           <p>{sizes.map(size => PRINT_ASSET_SIZES[size].label).join(' / ')}</p>
-          <p>{t('Los Artwork Prints nuevos se guardan como borrador.', 'New Artwork Prints are saved as drafts.')}</p>
+          <p>{options.mode === 'preset' ? t('Los nuevos Artwork Prints se activan para Discovery al guardar. Los existentes conservan su estado.', 'New Artwork Prints are activated for Discovery on save. Existing prints keep their status.') : t('Los Artwork Prints nuevos se guardan como borrador.', 'New Artwork Prints are saved as drafts.')}</p>
           <Select id="print-asset-deliverable" labelText={t('Qué guardar', 'What to save')} value={options.master ? 'both' : 'preview'}
             onChange={event => change('master', event.target.value === 'both')}>
             <SelectItem value="preview" text={t('Solo vista previa. Generar máster después', 'Preview only. Generate master later')} />
