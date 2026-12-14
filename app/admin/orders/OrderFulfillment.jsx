@@ -67,7 +67,10 @@ function GelatoGroup({lines,data,orderId,reload}) {
   const total=selected && quote.manufacturingMinor+selected.shippingMinor
   const paid=data.paidMinor
   const money=value=>value==null?'—':new Intl.NumberFormat(locale,{style:'currency',currency:data.currency || 'USD'}).format(value/100)
-  const prepared=lines.filter(line=>line.job).length
+  const canvas=lines.filter(line=>line.canvas)
+  const wrapLabels={pending:t('Por preparar','Pending'),unverified:t('Falta verificar la plantilla o revisión','Verify template or revision'),
+    queued:t('En cola','Queued'),running:t('Procesando','Processing'),ready:t('Listo','Ready'),failed:t('Falló','Failed')}
+  const prepared=lines.filter(line=>line.job && (!line.canvas || line.canvas.state==='ready')).length
   const units=lines.reduce((sum,line)=>sum+line.quantity,0)
   const locked=['creating','updating','submitted'].includes(group?.state)
   const draft=group?.state==='draft'
@@ -89,6 +92,17 @@ function GelatoGroup({lines,data,orderId,reload}) {
     <strong>{state} · {lines.length} {t('piezas','items')} · {units} {t('unidades','units')}</strong>
     <progress value={prepared} max={lines.length} aria-label={t('Preparación','Preparation')}/>
     <p>{prepared} {t('preparadas','prepared')} · {lines.length-prepared} {t('pendientes','pending')}</p>
+    {canvas.length>0 && <>
+      <strong>{t('Canvas · frente y archivo con laterales blancos','Canvas · front and file with white sides')}</strong>
+      {canvas.map(({id,sku,canvas:{plan,state,error}})=><p key={id}>{sku} · {plan &&
+        <>{plan.width} × {plan.height} → {plan.fileWidth} × {plan.fileHeight} mm · </>}
+        {wrapLabels[state]} {error}</p>)}
+      {!locked && canvas.some(line=>['pending','failed'].includes(line.canvas.state)) &&
+        <Button size="sm" disabled={busy || lines.some(line=>!line.job)} onClick={()=>act('wrap')}>
+          {t('Preparar archivos Canvas','Prepare Canvas files')}</Button>}
+      {canvas.some(line=>['queued','running'].includes(line.canvas.state)) &&
+        <p>{t('Pulsa Actualizar preparación para consultar el avance.','Click Refresh fulfillment to check progress.')}</p>}
+    </>}
     <p>{t('Referencia JBU','JBU reference')} · {orderId}</p>
     {!data.draftsEnabled && <p>{t('Borradores de Gelato deshabilitados.','Gelato drafts disabled.')}</p>}
     {group?.provider_order_id && <p><a href="https://dashboard.gelato.com/orders" target="_blank" rel="noreferrer">Gelato</a> · {group.provider_order_id}</p>}

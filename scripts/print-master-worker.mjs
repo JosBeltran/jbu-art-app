@@ -1,6 +1,7 @@
 import {setTimeout as sleep} from 'node:timers/promises'
 import sharp from 'sharp'
 import {serviceClient} from '../lib/certificates/adminAuth.server.js'
+import {runCanvasJob} from '../lib/canvasWorker.server.js'
 import {runMasterJob} from '../lib/printMasterJobs.server.js'
 
 const db=serviceClient()
@@ -18,7 +19,7 @@ while(!stopping) {
       console.error('[print-master] Worker timeout')
       process.exit(1)
     },11*60_000)
-    const worked=await runMasterJob(db,config).finally(()=>clearTimeout(watchdog))
+    const worked=await runMasterJob(db,config).then(done=>done || runCanvasJob(db)).finally(()=>clearTimeout(watchdog))
     if(worked) console.info('[print-master] Worker memory',{
       rssMiB:Math.round(process.memoryUsage.rss()/1048576),
       processPeakMiB:Math.round(process.resourceUsage().maxRSS/1024),
