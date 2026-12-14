@@ -375,6 +375,11 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
             }),
           })) }
       })
+      const unpriced=products.flatMap(product=>product.variants).filter(row=>!row.prices.some(price=>books.some(book=>book.id===price.bookId && book.country===destination))).length
+      if(unpriced && !window.confirm(unpriced+' · '+destination+' · '+t('variantes sin precio. Cancela para volver a Precios y aplicar el margen. ¿Guardar de todos modos?', 'variants without prices. Cancel to go back and apply a margin. Save anyway?'))){
+        navigate(5)
+        return
+      }
       const ids=await callCatalog('saveWallArtDrafts', { sessionId: session.id, products, requireArtworkPrint:true })
       setSaved(ids)
       setProgress(null)
@@ -481,6 +486,11 @@ export default function UnifiedStudio({ initialProvider = 'all', artistWorkspace
       {!!excluded.length && <p role="status">{t('Abre el producto para completar datos o mercados. Solo se crearán configuraciones nuevas.','Open the product to complete details or markets. Only new configurations can be created.')}
         <Button size="sm" kind="ghost" disabled={busy} onClick={()=>{removeSelection(excluded.map(item=>item.rowKey));setReview({})}}>
           {t('Omitir las marcadas','Skip flagged selections')} ({excluded.length})</Button></p>}
+      {!artistWorkspace && [...new Map(excluded.flatMap(item=>item.provider==='gelato' && ['existing','incomplete'].includes(review[item.rowKey].status)
+        ? review[item.rowKey].matches.filter(match=>match.missingPrice || match.missingMarket).map(match=>[match.productId,match.title]) : [])).entries()]
+        .map(([id,title])=><p key={id}><Link target="_blank" rel="noopener noreferrer" href={'/admin/products?id='+id+'&market='+encodeURIComponent(destination)+'#market-pricing'}>
+          {t('Cotizar y completar precios en lote','Quote and complete prices in bulk')} · {title} · {destination}
+        </Link></p>)}
       <ul className={styles.summary}>{selected.map(item=><li key={item.rowKey}>
         {review[item.rowKey] && <><strong>{reviewLabels[review[item.rowKey].status]} · </strong>
           {review[item.rowKey].matches.map(match=><p key={match.variantId}>

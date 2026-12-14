@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useRef } from 'react'
 import { authHeaders } from '@/lib/authHeaders'
 
 export async function callCatalog(operation, input = {}, { signal } = {}) {
-  const timeout = AbortSignal.timeout(['wallArtCosts','nativeDiscover','nativeConfigure','nativeMatrixPage','nativeMatrixSnapshot','saveWallArtDrafts','nativeResolve','addNativeCandidate'].includes(operation) ? 55000 : 25000)
+  const timeout = AbortSignal.timeout(['quoteStudioMarket','enableStudioMarket','publishStudioVariants','wallArtCosts','nativeDiscover','nativeConfigure','nativeMatrixPage','nativeMatrixSnapshot','saveWallArtDrafts','nativeResolve','addNativeCandidate'].includes(operation) ? 55000 : 25000)
   // Transport selection only. The artist endpoint independently verifies roles and every owned identifier.
   const endpoint = typeof window !== 'undefined' && window.location.pathname.startsWith('/studio/')
     ? '/api/artist/product-catalog' : '/api/admin/product-catalog'
