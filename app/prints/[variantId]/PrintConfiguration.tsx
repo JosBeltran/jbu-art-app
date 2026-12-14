@@ -48,7 +48,7 @@ export function PrintOptionField({ id, label, value, options, placeholder, onCha
   placeholder: string
   onChange: (value: string) => void
 }) {
-  if (options.length === 1) {
+  if (options.length === 1 && options[0].value === value) {
     return <div className={styles.fixedChoice}>
       <span>{label}</span>
       <span>{options[0].label}</span>

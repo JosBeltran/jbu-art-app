@@ -1,4 +1,5 @@
 'use client'
+import {printType,printTypeNames,printGroups,closestPrint} from '@/lib/productCatalog/printTypes'
 import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 
 import PrintPreviewGallery from './PrintPreviewGallery'
@@ -21,7 +22,7 @@ import {matchingRoomScenes,roomPrintPlacement,roomSceneScope} from '@/lib/produc
 import ArtworkImage from '@/components/ArtworkImage'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
-import { customerPrintChoices, customerPrintLabel, customerPrintOptions, printChoiceOrder, resolveCustomerPrint } from '@/lib/productCatalog/customerPrintConfiguration'
+import { detailChoices, customerPrintLabel, customerPrintOptions, printChoiceOrder, resolveCustomerPrint } from '@/lib/productCatalog/customerPrintConfiguration'
 import { catalogMoney, fineArtLineType, marketVariant, printMarketOptions } from '@/lib/productCatalog/commerce'
 import {outerSize} from '@/lib/productCatalog/physicalView'
 import {printDisplayWidth} from '@/lib/productCatalog/printDisplayScale'
@@ -30,8 +31,9 @@ import atmosphere from '@/components/prints/PrintWall.module.css'
 import { PrintCartToast, PrintConfiguration, PrintOptionField } from './PrintConfiguration'
 
 const formFields = ['size', 'paper', 'frame', 'border']
-const publicFields = ['size', 'frame', 'border']
+const publicFields = ['size','paper','depth','finish','frame','border']
 const labels = {
+  finish:['Acabado','Finish'],
   paper:['Papel o material','Paper or material'],
   frame:['Marco','Frame'],
   size:['Tamaño','Size'],
@@ -64,7 +66,11 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   if (!shown) return null
   const price = selected && marketVariant(selected,activeCountry,chargeCurrency)
   const displayPrice = price || (selected && alternateCurrency && marketVariant(selected,activeCountry,alternateCurrency))
-  const choices = customerPrintChoices(shown)
+  const groups=printGroups(available,shown)
+  const type=printType(shown)
+  const options=preview ? available : groups.get(type) || []
+  const choices = detailChoices(shown)
+  const depthLabel=type==='canvas'?t('Profundidad del bastidor','Stretcher depth'):t('Grosor','Thickness')
   const images = shown.gallery.flatMap((entry,index) => entry.illustration && shown.previewGeometry?.scenes?.includes('wall')
     ? [{...entry,key:index,scene:'gallery'},{...entry,key:'wall',scene:'wall'}]
     : [{...entry,key:index,scene:'gallery'}])
@@ -113,8 +119,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   const showRoom=()=> <RoomScene key={sceneKey} scene={scene} print={print} source={source} alt={artworkTitle}
     onImageError={()=>setFailedPreview(roomKey)} />
 
-  function select(field,value) {
-    const next = resolveCustomerPrint(available,shown,field,value)
+  function choose(next) {
     if (next) { setSelection({requested:initialId,id:next.id});setPhoto(null);setStatus(null) }
   }
 
@@ -135,6 +140,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
 
   const frameColor = choices.frame_color || choices.frame_material
   const configurationSummary = [
+    groups.size>1 && t(...printTypeNames[type]),
     choices.size && customerPrintLabel('size',choices.size,t),
     choices.frame && (frameColor ? customerPrintLabel('frame_part',frameColor,t) : customerPrintLabel('frame',choices.frame,t)),
     choices.border && customerPrintLabel('border',choices.border,t),
@@ -156,6 +162,14 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   </button>
 
   const configuration = <div className={`${editorial.identity} ${styles.options}`}>
+      {!preview && groups.size>1 && <div className={styles.typePicker}>
+        <span id={controlId+'-types'}>{t('Tipo de impresión','Print type')}</span>
+        <div role="group" aria-labelledby={controlId+'-types'}>
+          {Object.keys(printTypeNames).filter(key=>groups.has(key)).map(key=>
+            <button type="button" key={key} aria-pressed={key===type}
+              onClick={()=>choose(closestPrint(groups.get(key),shown))}>{t(...printTypeNames[key])}</button>)}
+        </div>
+      </div>}
       <header className={styles.heading}>
         {preview && <h1 className={editorial.title}>{artworkTitle}</h1>}
         <p className={editorial.meta}>{[historical && t('Versión anterior','Previous version'),t('Edición abierta','Open edition')].filter(Boolean).join(' · ')}</p>
@@ -166,11 +180,13 @@ export default function CommercialPresentations({ variants, title, titleEn, init
       </header>
       <div className={styles.choices}>
         {selected && (preview ? formFields : publicFields).map(field => {
-          const values = customerPrintOptions(available, selected, field)
+          const values = customerPrintOptions(options, selected, field,!preview)
+          if(!preview && field==='paper' && choices.paper && values.length<2)return null
+          if(!preview && field==='frame' && values.length===1 && values[0].value==='unframed')return null
           if (!values.length) return null
           return <PrintOptionField key={field} id={`${controlId}-${field}`}
-            label={t(...labels[field])} value={choices[field]} placeholder={t('Seleccionar','Select')}
-            onChange={value=>select(field,value)}
+            label={field==='depth'?depthLabel:t(...labels[field])} value={choices[field]} placeholder={t('Seleccionar','Select')}
+            onChange={value=>choose(resolveCustomerPrint(options,shown,field,value,!preview))}
             options={values.map(({value,compatible})=>({
               value,
               label:customerPrintLabel(field,value,t) + (values.length===1 || compatible ? '' : t(' · Ajusta opciones',' · Adjusts options')),
@@ -178,7 +194,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         })}
       </div>
       <div className={styles.summary}>
-        <p>{[commercialLabel(shown.commercialFamily,t),choices.paper && customerPrintLabel('paper',choices.paper,t)].filter(Boolean).join(' · ')}</p>
+        <p>{[...new Set([commercialLabel(shown.commercialFamily,t),choices.paper && customerPrintLabel('paper',choices.paper,t)].filter(Boolean))].join(' · ')}</p>
       </div>
       {preview && <Select id={`${controlId}-country`} labelText={t('País de entrega','Delivery country')} value={activeCountry || ''} disabled>
         <SelectItem value="" text={t('Seleccionar','Select')} />

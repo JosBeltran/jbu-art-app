@@ -274,3 +274,19 @@
   }
   .cartToast { inset-block-end:calc(var(--wall-bottom) + 10rem); }
 }
+
+.typePicker { min-width:0; font-size:.75rem; color:var(--cds-text-secondary); }
+.typePicker > div { display:flex; flex-wrap:wrap; gap:2px; margin-top:.45rem; }
+.typePicker button {
+  flex:1 0 auto;
+  min-height:2.25rem;
+  padding:.35rem .38rem;
+  border:1px solid var(--cds-border-subtle-01);
+  background:var(--cds-background);
+  color:var(--cds-text-primary);
+  font:inherit;
+  cursor:pointer;
+}
+.typePicker button:hover { border-color:var(--cds-interactive); }
+.typePicker button[aria-pressed="true"] { background:var(--cds-button-primary); color:var(--cds-text-on-color); }
+.typePicker button:focus-visible { outline:2px solid var(--cds-focus); outline-offset:1px; }
