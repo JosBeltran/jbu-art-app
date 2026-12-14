@@ -21,6 +21,7 @@ import {useCurrency} from '@/components/CurrencyProvider'
 import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,CenterToFit,Close,Copy,Cube,Grid,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,ShoppingCart,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import PhysicalSurface from '@/components/prints/PhysicalSurface'
+import {layoutScenePrices} from '@/lib/curation/scenePrices'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import {customerPrintChoices,customerPrintLabel,customerPrintOptions,printChoiceOrder,resolveCustomerPrint} from '@/lib/productCatalog/customerPrintConfiguration'
 import {resolveCartShipping} from '@/lib/shippingPolicies'
@@ -201,6 +202,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const [rectangle,setRectangle]=useState(restored?.rectangle || defaultRectangle)
   const [measurement,setMeasurement]=useState(null)
   const [panel,setPanel]=useState(initial ? 'piece' : 'prints')
+  const [showPrices,setShowPrices]=useState(true)
   const [showGuides,setShowGuides]=useState(true)
   const [revealedPrint,setRevealedPrint]=useState(null)
   const [candidate,setCandidate]=useState(null)
@@ -492,6 +494,17 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     const offer=pending ? null : quote.items[index].offer
     return {row,id:row.instanceId,title:name(row),pending,offer,price:offer?.price}
   })
+  const scenePieces=visibleResult.map(({row,projection})=>{
+    const target=drag?.positions[row.instanceId]
+    return {row,projection:target ? placeWallItem(scene,row.geometry,target).projection : projection}
+  })
+  const priceLabels=showPrices && !preparingPhoto && stage?.every(n=>n>0)
+    ? layoutScenePrices(scenePieces.map(({row,projection})=>{
+      const item=selection.find(entry=>entry.id===row.instanceId)
+      const text=priceLoading?'…':priceError?t('Sin precio','No price'):
+        item?.price ? priceLabel(item.price) : t('No disponible','Unavailable')
+      return {id:row.instanceId,projection,text,title:name(row)}
+    }),stage) : []
   const ready=selection.filter(item=>item.offer)
   const activePrice=ready.find(item=>item.id===active?.instanceId)?.price
   const purchasable=bundleWallPrints(ready.map(item=>({...item.row,variant:item.offer.variant})))
@@ -862,6 +875,10 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   </>
   const outsideArea=showPiecePanel && wall && result.find(item=>item.reason)
   const wallControls=<>
+    {wallItems.length>0 && !preparingPhoto && <Button type="button" size="sm" kind={showPrices?'secondary':'ghost'}
+      className={styles.priceToggle} aria-pressed={showPrices} onClick={()=>setShowPrices(value=>!value)}>
+      {t('Precios','Prices')}
+    </Button>}
     {outsideArea && <Button kind="ghost" size="sm" hasIconOnly renderIcon={WarningAlt}
       iconDescription={t('Hay piezas fuera del área. Ver opciones','Pieces are outside the area. See options')}
       onClick={()=>{setExpandedWall(false);setActiveInstanceId(outsideArea.row.instanceId);setPanel('piece')}} />}
@@ -1164,10 +1181,9 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
                   {sceneUrl && <StableSceneImage src={sceneUrl} className={styles.wallImage} alt={scene.name || t('Foto de la sala','Room photo')} />}
                   {mode==='photo' && !candidate && <PhotoCalibration rectangle={rectangle} onChange={setRectangle}
                     empty={preparingPhoto || !stage?.every(value=>value>0) || !hasVisiblePiece} />}
-                  {stage?.every(value=>value>0) && visibleResult.map(({row,projection})=>{
-                    const previewCenter=drag?.positions[row.instanceId]
+                  {stage?.every(value=>value>0) && scenePieces.map(({row,projection})=>{
                     return <Layer key={row.instanceId} row={row}
-                      projection={previewCenter ? placeWallItem(scene,row.geometry,previewCenter).projection : projection}
+                      projection={projection}
                       stage={stage} active={row.instanceId===active?.instanceId} disabled={Boolean(candidate) || preparingPhoto} label={name(row)}
                       onActive={()=>selectPiece(row.instanceId)}
                       onKeyDown={event=>{
@@ -1190,6 +1206,10 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
                         setDrag(null)
                       }} />
                   })}
+                  {priceLabels.map(({id,text,center,top,title})=><span key={id} data-piece-price={id}
+                    className={styles.scenePrice} style={{left:center,top}}>
+                    <span className="cds--visually-hidden">{title} · </span>{text}
+                  </span>)}
                   {stage?.every(value=>value>0) && candidateProjection && <Layer row={candidate.row}
                     projection={candidateProjection} stage={stage} preview active={false}
                     label={t('Mover previsualización','Move preview')+' · '+name(candidate.row)} onActive={()=>{}}

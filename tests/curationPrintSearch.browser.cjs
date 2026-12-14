@@ -25,7 +25,7 @@ const root=path.resolve(__dirname,'..')
  const purchasable={...companion,countries:['MX'],priceBooks:[{id:'book',status:'active',country:'MX',currency:'MXN',channel:'storefront'}],
    entries:[{id:'entry',price_book_id:'book',product_variant_id:'b',status:'active',amount_minor:100000}]};
  const alternative={...purchasable,id:'b-large',size:'50x70',previewGeometry:{widthMm:500,heightMm:700,borderMm:0},
-   entries:purchasable.entries.map(row=>({...row,product_variant_id:'b-large'}))};
+   entries:purchasable.entries.map(row=>({...row,product_variant_id:'b-large',amount_minor:150000}))};
  const us={...purchasable,id:'b-us',countries:['US'],priceBooks:[{id:'us',status:'active',country:'US',currency:'USD',channel:'storefront'}],
    entries:[{id:'entry-us',price_book_id:'us',product_variant_id:'b-us',status:'active',amount_minor:3250}]};
  const shared=location.pathname==='/curation/template';
@@ -47,7 +47,7 @@ const root=path.resolve(__dirname,'..')
    return {ok:true,json:async()=>({referenceScenes:[],artworkPrintFormats:{}})};
  };
  createRoot(document.getElementById('root')).render(shared?<CurationEntry template={template}/>:standalone?<CurationEntry/>:<WallSpace initial={{variant:first}} variants={[first]} roomScenes={{scenes:[scene]}} country="MX" onClose={()=>{}}/>);`
- await build({stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,outfile:path.join(dir,'bundle.js'),jsx:'automatic',alias:{'@':root},plugins:[{name:'fixture',setup(b){
+ await build({external:['/images/*'],stdin:{contents:entry,resolveDir:root,loader:'jsx'},bundle:true,outfile:path.join(dir,'bundle.js'),jsx:'automatic',alias:{'@':root},plugins:[{name:'fixture',setup(b){
  b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'mock'}:undefined)
  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}))
  }}]})
@@ -64,18 +64,43 @@ const root=path.resolve(__dirname,'..')
  let browser
  try {
  browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']})
+ {
+   for(const width of [390,1440]){
+   const shared=await browser.newPage({viewport:{width,height:844},isMobile:width===390,hasTouch:width===390})
+   shared.setDefaultTimeout(4000)
+   await shared.goto('http://127.0.0.1:'+server.address().port+'/curation/template')
+   const labels=shared.locator('[data-piece-price]')
+   const prices=shared.getByRole('button',{name:'Precios',exact:true})
+   await labels.nth(1).waitFor()
+   assert.deepEqual(await labels.allTextContents(),["Segundo print · $1,000.00","Segundo print · $1,500.00"])
+   assert.equal(await labels.count(),2)
+   assert.equal(await labels.first().evaluate(el=>getComputedStyle(el).pointerEvents),'none')
+   await prices.click()
+   assert.equal(await prices.getAttribute('aria-pressed'),'false')
+   assert.equal(await labels.count(),0)
+   await prices.click()
+   await labels.nth(1).waitFor()
+   await shared.getByText('México · MXN',{exact:true}).click()
+   await shared.getByLabel('País de entrega',{exact:true}).selectOption('US')
+   await labels.filter({hasText:'32.50'}).waitFor()
+   await labels.filter({hasText:'No disponible'}).waitFor()
+   await shared.close()
+   }
+   console.log('PASS: scene prices on mobile and desktop')
+   if(process.env.SCENE_PRICES_ONLY) return
+ }
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  page.setDefaultTimeout(5000)
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
  await page.goto('http://127.0.0.1:'+server.address().port)
- const browse=page.getByRole('button',{name:'Más prints',exact:true})
+ const browse=page.getByRole('button',{name:'Más láminas',exact:true})
  await browse.waitFor()
  assert.deepEqual(await page.evaluate(()=>searches.filter(query=>new URLSearchParams(query).has('offset'))),[],
    'opening Curaduría must not fetch the catalog before browsing')
  await browse.press('Enter')
  await page.getByText('Segundo print',{exact:true}).waitFor()
- await page.getByRole('button',{name:'Ver más prints',exact:true}).press('Enter')
+ await page.getByRole('button',{name:'Ver más láminas',exact:true}).press('Enter')
  await page.getByText('Tercer print',{exact:true}).waitFor()
  await page.getByRole('button',{name:'Agregar al muro',exact:true}).last().press('Enter')
  await page.getByRole('button',{name:'Listo',exact:true}).press('Enter')
@@ -114,8 +139,8 @@ const root=path.resolve(__dirname,'..')
    await direct.getByText('Tu copia se guardó en este dispositivo.',{exact:true}).waitFor()
    const snapshot=await direct.evaluate(()=>JSON.parse(localStorage.getItem('jbu_curate_copy:standalone')).composition)
    assert.deepEqual(snapshot.creationMarket,{country:'MX',currency:'MXN'})
-   assert.equal(snapshot.originalPricingSnapshot.totalMinor,100000)
-   assert.equal(snapshot.pricingSnapshot.items[0].amountMinor,100000)
+   assert.equal(snapshot.originalPricingSnapshot.totalMinor,150000)
+   assert.equal(snapshot.pricingSnapshot.items[0].amountMinor,150000)
    assert.equal(snapshot.items[0].variantId,'b-large')
    await direct.getByRole('button',{name:'Seguir editando',exact:true}).click()
    assert.equal(await deliveryCountry.isVisible(),false)
@@ -138,7 +163,7 @@ const root=path.resolve(__dirname,'..')
    assert.equal(await space.getAttribute('aria-selected'),'true')
    assert.equal(await summary.count(),0)
    await shared.getByText('Los precios se han actualizado para tu país.',{exact:true}).waitFor()
-   await shared.getByText('2 prints · México',{exact:true}).waitFor()
+   await shared.getByText('2 láminas · México',{exact:true}).waitFor()
    await viewSummary.click()
    await summary.getByText('Segundo print',{exact:true}).first().waitFor()
    assert.equal(await dialog.getByRole('button',{name:'Comprar esta selección',exact:true}).isEnabled(),true)
