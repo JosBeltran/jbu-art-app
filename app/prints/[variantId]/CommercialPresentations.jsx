@@ -162,13 +162,15 @@ export default function CommercialPresentations({ variants, title, titleEn, init
   </button>
 
   const configuration = <div className={`${editorial.identity} ${styles.options}`}>
-      {!preview && groups.size>1 && <div className={styles.typePicker}>
+      {!preview && groups.size>0 && <div className={styles.typePicker}>
         <span id={controlId+'-types'}>{t('Tipo de impresión','Print type')}</span>
-        <div role="group" aria-labelledby={controlId+'-types'}>
+        {groups.size===1
+          ? <strong className={styles.singleType}>{t(...printTypeNames[type])}</strong>
+          : <div role="group" aria-labelledby={controlId+'-types'}>
           {Object.keys(printTypeNames).filter(key=>groups.has(key)).map(key=>
             <button type="button" key={key} aria-pressed={key===type}
               onClick={()=>choose(closestPrint(groups.get(key),shown))}>{t(...printTypeNames[key])}</button>)}
-        </div>
+        </div>}
       </div>}
       <header className={styles.heading}>
         {preview && <h1 className={editorial.title}>{artworkTitle}</h1>}
