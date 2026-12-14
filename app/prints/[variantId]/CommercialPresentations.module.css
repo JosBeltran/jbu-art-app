@@ -290,3 +290,4 @@
 .typePicker button:hover { border-color:var(--cds-interactive); }
 .typePicker button[aria-pressed="true"] { background:var(--cds-button-primary); color:var(--cds-text-on-color); }
 .typePicker button:focus-visible { outline:2px solid var(--cds-focus); outline-offset:1px; }
+.singleType { display:block; margin-top:.35rem; color:var(--cds-text-primary); font-size:.875rem; font-weight:600; }
