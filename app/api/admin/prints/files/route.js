@@ -1,3 +1,4 @@
+import {queuedReviewKey} from '@/lib/masterApproval.server'
 import {after} from 'next/server'
 import {masterContext,readMasterState,runMasterJob} from '@/lib/printMasterJobs.server'
 import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
@@ -84,7 +85,7 @@ export function POST(request) {
       if(input.confirm!==true || typeof input.key!=='string' || !/^[a-f0-9]{64}$/.test(input.key))
         throw new HttpError(409,'preview_changed')
       const {data:state,error}=await db.rpc('enqueue_print_master',{
-        _print:print.id,_actor:admin,_revision:current?.revision_id || null,_key:input.key,
+        _print:print.id,_actor:admin,_revision:current?.revision_id || null,_key:queuedReviewKey(input.key,admin,input.acceptLowDpi),
       })
       if(error) throw error
       if(state==='queued' && process.env.PRINT_MASTER_EXTERNAL_WORKER!=='true') {
@@ -143,4 +144,3 @@ export function POST(request) {
     }
   })
 }
-

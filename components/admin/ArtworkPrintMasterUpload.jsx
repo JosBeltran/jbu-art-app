@@ -24,6 +24,8 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
   const [data,setData]=useState(null),[file,setFile]=useState(null),[check,setCheck]=useState(null)
   const [previewFile,setPreviewFile]=useState(null)
   const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  const low=check?.fromPrimary && check.allowResolutionReview!==false && check.effectiveDpi<150 && check.errors?.length===1 && check.errors[0]==='insufficient_resolution'
+  const blocked=low ? !check.acceptLowDpi : Boolean(check?.errors?.length)
   const [primaryStep,setPrimaryStep]=useState('')
   const [progress,setProgress]=useState(null)
   const staged=useRef({}),locked=useRef(false)
@@ -120,13 +122,13 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     } finally {setBusy(false);setProgress(null);locked.current=false}
   }
   async function generate(save=false,force=false) {
-    if(locked.current || !data?.print.size_code || data.hasMaster || (save && (!confirmed || !check?.fromPrimary || check.errors?.length)))return
+    if(locked.current || !data?.print.size_code || data.hasMaster || (save && (!confirmed || !check?.fromPrimary || blocked)))return
     locked.current=true;setBusy(true);setError('')
     setPrimaryStep(save?'queue':'inspect')
     if(!save){setCheck(null);setConfirmed(false)}
     try {
       const result=await requestMaster(printId,{forceInspection:force || data.job?.error==='preview_changed',action:save ? 'generate' : 'inspect_primary',
-        revisionId:data.revisionId,key:save ? check.key : undefined,confirm:save && confirmed})
+        revisionId:data.revisionId,key:save ? check.key : undefined,acceptLowDpi:Boolean(save && low && check.acceptLowDpi),confirm:save && confirmed})
       if(save && result.job && result.job.state!=='done') {
         setCheck(null)
         setData(previous=>({...previous,job:result.job}))
@@ -219,12 +221,24 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
           onError={()=>{if(check.savedPreview)void generate(false,true)}} alt={t('Maestro propuesto','Proposed master')} className="max-h-64 max-w-full object-contain" />
         <p>{check.width} × {check.height} px · {check.fromPrimary ? Math.round(check.effectiveDpi)+' '+t('DPI efectivos de origen','effective source DPI') : check.dpi==null ? t('Maestro pendiente','Master pending') : Math.round(check.dpi)+' DPI'}</p>
         {check.marginsMm && <p>{t('Bordes blancos aproximados (mm):','Estimated white borders (mm):')} {Object.values(check.marginsMm).map(value=>Math.round(value*10)/10).join(' / ')}</p>}
-        {check.errors?.map(code=><InlineNotification key={code} kind="warning" lowContrast hideCloseButton
+        {check.fromPrimary && <p>{check.effectiveDpi>=240 ? t('Calidad óptima','Optimal resolution') :
+          check.effectiveDpi>=150 ? t('Calidad aceptable','Acceptable resolution') :
+          check.effectiveDpi>=100 ? t('Resolución baja','Low resolution') : t('Resolución crítica','Critically low resolution')}</p>}
+        {low && <>
+          <InlineNotification kind={check.effectiveDpi<100?'error':'warning'} lowContrast hideCloseButton
+            title={t('Por debajo de 150 DPI. La impresión puede perder detalle o verse pixelada.',
+              'Below 150 DPI. The print may lose detail or look pixelated.')} />
+          <Checkbox id={'low-dpi-'+printId} checked={Boolean(check.acceptLowDpi)} disabled={busy || (check.savedPreview && !check.loaded)}
+            labelText={t('Revisé la calidad y autorizo generar este maestro con baja resolución.',
+              'I reviewed the quality and authorize generating this low-resolution master.')}
+            onChange={(_,value)=>{setConfirmed(false);setCheck({...check,acceptLowDpi:value.checked})}} />
+        </>}
+        {!low && check.errors?.map(code=><InlineNotification key={code} kind="warning" lowContrast hideCloseButton
           title={messages[code] || messages.invalid_layout} />)}
-        <Checkbox id={'confirm-master-'+printId} checked={confirmed} disabled={busy || (check.savedPreview && !check.loaded) || Boolean(check.errors?.length)}
+        <Checkbox id={'confirm-master-'+printId} checked={confirmed} disabled={busy || (check.savedPreview && !check.loaded) || blocked}
           labelText={t('Confirmo que este es el archivo final correcto para este Artwork Print.','I confirm this is the correct final file for this Artwork Print.')}
           onChange={(_,value)=>setConfirmed(value.checked)} />
-        <Button size="sm" disabled={busy || !confirmed || (check.savedPreview && !check.loaded) || Boolean(check.errors?.length)} onClick={()=>check.fromPrimary ? generate(true) : run(true)}>
+        <Button size="sm" disabled={busy || !confirmed || (check.savedPreview && !check.loaded) || blocked} onClick={()=>check.fromPrimary ? generate(true) : run(true)}>
           {check.fromPrimary ? t('Guardar maestro generado','Save generated master') : t('Guardar archivos en este Artwork Print','Save files on this Artwork Print')}
         </Button>
       </>}
@@ -234,4 +248,3 @@ export default function ArtworkPrintMasterUpload({printId,onChange}) {
     {progress!==null && <div role="status" aria-live="polite"><progress max="100" value={progress} aria-label={t('Carga del maestro','Master upload')} /> {progress}%</div>}
   </Tile>
 }
-
