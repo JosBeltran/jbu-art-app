@@ -156,7 +156,8 @@ export default function Products() {
         <strong>{job.provider_code} · {job.country} · {job.state}</strong>
         <p className={styles.mono}>{job.id}</p>
         {job.provider_order_id && <p>{job.provider_order_id} · {job.provider_status}</p>}
-        {['pending_review','approved'].includes(job.state) && <>
+        {job.provider_code==='gelato' && <Link href="/admin/orders">{t('Gestionar grupo en pedidos','Manage group in orders')}</Link>}
+        {job.provider_code!=='gelato' && ['pending_review','approved'].includes(job.state) && <>
           <CatalogAction title={t('Cotizar para la dirección del pedido', 'Quote for the paid order address')}
             prefix={'quote-' + job.id} busy={busy}
             fields={{ candidateId: t('ID del candidato del proveedor', 'Supplier candidate ID'), currency: t('Moneda de cotización (ISO)', 'Quote currency (ISO)') }}
@@ -166,12 +167,12 @@ export default function Products() {
             })} />
           {jobQuotes[job.id] && <JobQuote job={job} quote={jobQuotes[job.id]} busy={busy} changeJob={changeJob} />}
         </>}
-        {job.state === 'approved' && <Button size="sm" kind="danger" disabled={busy} onClick={() => {
+        {job.provider_code!=='gelato' && job.state === 'approved' && <Button size="sm" kind="danger" disabled={busy} onClick={() => {
           if (window.confirm(t('¿Enviar este pedido al fabricante ahora?', 'Send this order to the manufacturer now?'))) {
             changeJob('submitFulfillment', { jobId: job.id, confirm: true })
           }
         }}>{t('Enviar al fabricante', 'Send to manufacturer')}</Button>}
-        {job.state === 'submitted' && <Button size="sm" kind="ghost" disabled={busy}
+        {job.provider_code!=='gelato' && job.state === 'submitted' && <Button size="sm" kind="ghost" disabled={busy}
           onClick={() => changeJob('syncFulfillment', { jobId: job.id })}>{t('Consultar estado', 'Refresh status')}</Button>}
       </article>)}
     </section>}

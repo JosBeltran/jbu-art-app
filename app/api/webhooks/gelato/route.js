@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import {serviceClient} from '@/lib/offersAuth'
-import {fulfillmentService} from '@/lib/productCatalog/fulfillment'
+import {syncGelatoGroup} from '@/lib/productCatalog/gelatoGroup'
 import {providerAdapter} from '@/lib/productCatalog/providers'
 
 export async function POST(request) {
@@ -17,19 +17,20 @@ export async function POST(request) {
     if(typeof event.orderId!=='string' || !/^[a-f0-9-]{36}$/i.test(event.orderId))
       return Response.json({error:'invalid_event'},{status:400})
     const db=serviceClient()
-    const {data:job,error}=await db.from('catalog_fulfillment_jobs').select('id')
-      .eq('provider_code','gelato').eq('provider_order_id',event.orderId).eq('state','submitted').maybeSingle()
+    // The event is only a hint. Read the bound order with server credentials.
+    const byReference=/^[a-f0-9-]{36}$/i.test(event.orderReferenceId || '')
+    const {data:group,error}=await db.from('gelato_groups').select('order_id,provider_order_id,state')
+      .eq(byReference?'order_id':'provider_order_id',byReference?event.orderReferenceId:event.orderId).maybeSingle()
     if(error)throw error
-    // Provider callbacks only trigger a read of the already bound order. Their
-    // body is never used to write a status, a tracking URL, or customer data.
-    let jobId=job?.id
-    if(!jobId && /^[a-f0-9-]{36}$/i.test(event.orderReferenceId || '')) {
-      const {data,error:referenceError}=await db.from('catalog_fulfillment_jobs').select('id')
-        .eq('provider_code','gelato').eq('id',event.orderReferenceId).eq('state','submitted').maybeSingle()
-      if(referenceError)throw referenceError
-      jobId=data?.id
+    if(group?.provider_order_id){
+      const provider=providerAdapter('gelato')
+      const remote=await provider.getOrder(group.provider_order_id)
+      if(remote.id===group.provider_order_id && remote.orderReferenceId===group.order_id && remote.orderType==='order'){
+        const result=await db.from('gelato_groups').update({state:'submitted'}).eq('order_id',group.order_id).select('order_id').single()
+        if(result.error)throw result.error
+        await syncGelatoGroup(db,provider,group.order_id,group.provider_order_id)
+      }
     }
-    if(jobId)await fulfillmentService(db,null,providerAdapter).syncFulfillment({jobId})
     return Response.json({received:true})
   } catch {
     return Response.json({error:'tracking_sync_failed'},{status:503})

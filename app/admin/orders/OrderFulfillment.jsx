@@ -1,6 +1,6 @@
 'use client'
 
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import Link from 'next/link'
 import {Button, Checkbox, InlineLoading, InlineNotification, Select, SelectItem, Stack, Tile} from '@carbon/react'
 import {authHeaders} from '@/lib/authHeaders'
@@ -44,9 +44,84 @@ export default function OrderFulfillment({orderId}) {
     {data && !data.lines.length && <p>{t('Este pedido no contiene prints POD.','This order has no POD prints.')}</p>}
     {[...groups].map(([provider,lines])=><Stack key={provider} gap={3}>
       <h4>{provider==='gelato'?'Gelato':provider==='prodigi'?'Prodigi':t('Proveedor pendiente','Provider pending')}</h4>
+      {provider==='gelato' && <GelatoGroup key={data.gelato?.quote?.id || orderId} lines={lines} data={data} orderId={orderId} reload={load}/>}
       {lines.map(line=><FulfillmentLine key={line.id} line={line} data={data} reload={load}/>)}
     </Stack>)}
   </Stack>
+}
+
+function GelatoGroup({lines,data,orderId,reload}) {
+  const {t,locale}=useI18n()
+  const group=data.gelato
+  const quote=group?.quote
+  const [method,setMethod]=useState(group?.shipping_method || '')
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const [expired,setExpired]=useState(false)
+  useEffect(()=>{
+    if(!quote)return
+    const timer=setTimeout(()=>setExpired(true),Math.max(0,Date.parse(quote.expiresAt)-Date.now()))
+    return ()=>clearTimeout(timer)
+  },[quote])
+  const selected=quote?.options.find(option=>option.method===method) || quote?.options[0]
+  const total=selected && quote.manufacturingMinor+selected.shippingMinor
+  const paid=data.paidMinor
+  const money=value=>value==null?'—':new Intl.NumberFormat(locale,{style:'currency',currency:data.currency || 'USD'}).format(value/100)
+  const prepared=lines.filter(line=>line.job).length
+  const units=lines.reduce((sum,line)=>sum+line.quantity,0)
+  const locked=['creating','updating','submitted'].includes(group?.state)
+  const draft=group?.state==='draft'
+  const state=group?.state==='submitted'?t('En producción o envío','In fulfillment'):
+    locked?t('Verificar en Gelato','Check in Gelato'):draft?t('Borrador creado','Draft created'):
+      prepared===lines.length?t('Preparado','Prepared'):t('Preparación pendiente','Preparation pending')
+  async function act(action){
+    setBusy(true)
+    setError('')
+    try {
+      await request('gelatoGroup',{orderId,action,confirm:true,quoteId:quote?.id,method:selected?.method})
+      await reload()
+    } catch(err) {
+      setError(err.message)
+      if(['create','update'].includes(action))await reload()
+    } finally {setBusy(false)}
+  }
+  return <Tile><Stack gap={3}>
+    <strong>{state} · {lines.length} {t('piezas','items')} · {units} {t('unidades','units')}</strong>
+    <progress value={prepared} max={lines.length} aria-label={t('Preparación','Preparation')}/>
+    <p>{prepared} {t('preparadas','prepared')} · {lines.length-prepared} {t('pendientes','pending')}</p>
+    <p>{t('Referencia JBU','JBU reference')} · {orderId}</p>
+    {!data.draftsEnabled && <p>{t('Borradores de Gelato deshabilitados.','Gelato drafts disabled.')}</p>}
+    {group?.provider_order_id && <p><a href="https://dashboard.gelato.com/orders" target="_blank" rel="noreferrer">Gelato</a> · {group.provider_order_id}</p>}
+    <p>{t('Pagado por las piezas','Paid for items')} · {money(paid)} {data.allocated && t('(descuento prorrateado)','(prorated discount)')}</p>
+    {selected && <>
+      <Select id={'gelato-'+orderId} labelText={t('Envío','Shipping')} value={selected.method} disabled={locked || busy}
+        onChange={event=>setMethod(event.target.value)}>
+        {quote.options.map(option=><SelectItem key={option.method} value={option.method} text={option.method+' · '+money(option.shippingMinor)}/>)}
+      </Select>
+      <p>{t('Fabricación','Manufacturing')} {money(quote.manufacturingMinor)} · {t('Envío','Shipping')} {money(selected.shippingMinor)} · {t('Total proveedor','Supplier total')} {money(total)}</p>
+      <p>{t('Margen estimado antes de comisiones y otros costos','Estimated margin before fees and other costs')} · {money(paid==null?null:paid-total)}
+        {paid>0 && ' · '+((paid-total)*100/paid).toFixed(1)+'%'}</p>
+      <p>{expired?t('Cotización vencida','Quote expired'):t('Vence','Expires')} · {new Date(quote.expiresAt).toLocaleString(locale)}</p>
+    </>}
+    <div>
+      {!locked && <Button size="sm" kind="tertiary" disabled={busy} onClick={()=>act('quote')}>{t('Cotizar fabricación y envío','Quote manufacturing and shipping')}</Button>}
+      {!locked && <Button size="sm" disabled={busy || !data.draftsEnabled || prepared!==lines.length || !selected || expired}
+        onClick={()=>act(draft?'update':'create')}>{draft?t('Actualizar borrador en Gelato','Update Gelato draft'):t('Crear borrador en Gelato','Create Gelato draft')}</Button>}
+      {(draft || locked) && <Button size="sm" kind="ghost" disabled={busy} onClick={()=>act('check')}>{t('Buscar o consultar en Gelato','Find or check in Gelato')}</Button>}
+    </div>
+    {busy && <InlineLoading description={t('Procesando grupo…','Processing group…')}/>}
+    {error && <p role="alert">{({
+      fulfillment_reconciliation_required:t('Respuesta sin confirmar. Espera un minuto y busca el borrador en Gelato.','Unconfirmed response. Wait a minute and check in Gelato.'),
+      fulfillment_already_claimed:t('Acción en curso. Actualiza la preparación antes de continuar.','Operation in progress. Refresh fulfillment before continuing.'),
+      quote_expired_or_mismatched:t('Vuelve a cotizar el grupo.','Request a new group quote.'),
+      fulfillment_not_eligible:t('Revisa los maestros, las cantidades y la configuración de todas las piezas.','Check all masters, quantities and configurations.'),
+      gelato_reference_not_found:t('Todavía no se encontró el borrador. Revisa la referencia en Gelato.','Draft not found yet. Check the reference in Gelato.'),
+    })[error] || error}</p>}
+    {[...new Map(lines.flatMap(line=>line.job?.public_shipments || []).map(row=>[row.number || row.url,row])).values()].map((shipment,index)=><p key={index}>
+      {[shipment.carrier,shipment.number,shipment.estimate].filter(Boolean).join(' · ')}
+      {/^https:\/\//i.test(shipment.url || '') && <a href={shipment.url} target="_blank" rel="noreferrer"> {t('Rastrear','Track')}</a>}
+    </p>)}
+  </Stack></Tile>
 }
 
 function FulfillmentLine({line,data,reload}) {
@@ -105,10 +180,12 @@ function FulfillmentLine({line,data,reload}) {
     {line.historical ? <p>{t('Costo unitario de referencia al vender','Reference unit cost at sale')} · {t('Fabricación','Manufacturing')} {money(line.historical.manufacturing_minor,line.historical.currency)} · {t('Envío','Shipping')} {money(line.historical.shipping_minor,line.historical.currency)}</p>
       : <p>{t('Sin costo histórico registrado','No historical cost recorded')}</p>}
     {job && <>
-      <p>{job.provider_code} · {line.mappings.find(mapping=>mapping.provider===job.provider_code)?.uid} · {job.provider_status || job.state}</p>
-      {job.provider_order_id && <p>{job.provider_code==='gelato'
-        ? <a href="https://dashboard.gelato.com/orders" target="_blank" rel="noreferrer">Gelato</a>
-        : job.provider_code} · {job.provider_order_id}</p>}
+      <p>{job.provider_code} · {line.mappings.find(mapping=>mapping.id===job.mapping_id)?.uid} · {job.provider_status || (job.provider_code==='gelato'?t('Preparada','Prepared'):job.state)}</p>
+      {job.provider_code==='gelato' && line.artworkId && <Link href={'/admin/prints?artwork='+encodeURIComponent(line.artworkId)+(line.printId?'&variant='+encodeURIComponent(line.printId):'')} target="_blank">
+        {t('Revisar maestro en Artwork Prints','Review master in Artwork Prints')}
+      </Link>}
+      {job.provider_code!=='gelato' && <>
+      {job.provider_order_id && <p>{job.provider_code} · {job.provider_order_id}</p>}
       {approved && <p>{t('Costo cotizado','Quoted cost')} · {t('Fabricación','Manufacturing')} {money(approved.manufacturing_minor,approved.currency)} · {t('Envío','Shipping')} {money(approvedMethod?.shippingMinor,approved.currency)} · {t('Vence','Expires')} {new Date(approved.expires_at).toLocaleString(locale)}</p>}
       {landed!=null && line.amountMinor!=null && approved.currency===line.currency &&
         <p>{t('Margen estimado de producto antes de comisiones y otros costos','Estimated product margin before fees and other costs')} · {money(line.amountMinor*line.quantity-landed,line.currency)}</p>}
@@ -126,18 +203,7 @@ function FulfillmentLine({line,data,reload}) {
             {t('Guardar cotización y método','Save quote and method')}
           </Button></div>
         </>}
-        {job.state==='approved' && job.provider_code==='gelato' && !job.provider_order_id && !job.gelato_create_attempted_at &&
-          <div><Button size="sm" kind="secondary" disabled={busy || !data.draftsEnabled} onClick={()=>action('gelatoDraft',{...confirmedJob,create:true})}>
-            {t('Crear borrador en Gelato','Create Gelato draft')}
-          </Button></div>}
-        {job.state==='approved' && job.provider_status==='draft' && <div>
-          <Button size="sm" kind="tertiary" disabled={busy || !data.draftsEnabled}
-            onClick={()=>action('gelatoDraft',{...confirmedJob,refresh:true})}>
-            {t('Actualizar borrador en Gelato','Update Gelato draft')}
-          </Button>
-        </div>}
-        {job.state==='approved' && !data.test && data.submissionEnabled &&
-          (job.provider_code!=='gelato' || job.provider_status==='draft') && <>
+        {job.state==='approved' && !data.test && data.submissionEnabled && <>
           <Checkbox id={'pod-confirm-'+job.id} labelText={t('Autorizo el envío a fabricación','I authorize manufacturing')} checked={confirmed}
             onChange={(_,event)=>setConfirmed(event.checked)}/>
           <div><Button size="sm" kind="danger" disabled={busy || !confirmed} onClick={()=>action('submitFulfillment',confirmedJob)}>
@@ -145,14 +211,11 @@ function FulfillmentLine({line,data,reload}) {
           </Button></div>
         </>}
       </>}
-      {job.provider_code==='gelato' && ['approved','submitting','reconciliation_required'].includes(job.state) &&
-        <div><Button kind="ghost" size="sm" disabled={busy} onClick={()=>action('gelatoDraft',confirmedJob)}>
-          {t('Buscar o consultar en Gelato','Find or check in Gelato')}
-        </Button></div>}
-      {job.state==='submitted' && <div><Button kind="ghost" size="sm" disabled={busy} onClick={()=>action('syncFulfillment',{jobId:job.id})}>
+      </>}
+      {job.provider_code!=='gelato' && job.state==='submitted' && <div><Button kind="ghost" size="sm" disabled={busy} onClick={()=>action('syncFulfillment',{jobId:job.id})}>
         {t('Consultar envío','Check shipment')}
       </Button></div>}
-      {(job.public_shipments || []).map((shipment,index)=><p key={index}>{[shipment.carrier,shipment.number,shipment.estimate].filter(Boolean).join(' · ')}
+      {job.provider_code!=='gelato' && (job.public_shipments || []).map((shipment,index)=><p key={index}>{[shipment.carrier,shipment.number,shipment.estimate].filter(Boolean).join(' · ')}
         {/^https:\/\//i.test(shipment.url || '') && <> · <a href={shipment.url} target="_blank" rel="noreferrer">{t('Rastrear','Track')}</a></>}
       </p>)}
     </>}
