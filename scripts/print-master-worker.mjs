@@ -19,6 +19,10 @@ while(!stopping) {
       process.exit(1)
     },11*60_000)
     const worked=await runMasterJob(db,config).finally(()=>clearTimeout(watchdog))
+    if(worked) console.info('[print-master] Worker memory',{
+      rssMiB:Math.round(process.memoryUsage.rss()/1048576),
+      processPeakMiB:Math.round(process.resourceUsage().maxRSS/1024),
+    })
     if(!worked) await sleep(5000)
   } catch(error) {
     console.error('[print-master] Queue unavailable',error.code || error.name)
