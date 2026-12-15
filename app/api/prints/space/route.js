@@ -111,7 +111,7 @@ export async function GET(request) {
       }catch{return Response.json({error:'invalid_search'},{status:400})}
     }
     const [data,page,series,reference]=await Promise.all([
-      id ? loadSpace(id) : {},readWallPage(serviceClient(),filters,referenceId,country,currency,offset),readSeries(),
+      id ? loadSpace(id) : {},readWallPage(filters,referenceId,country,currency,offset),readSeries(),
       referenceId && referenceId!==id ? loadSpace(referenceId) : null,
     ])
     if(!data)return Response.json({error:'artwork_unavailable'},{status:404})
