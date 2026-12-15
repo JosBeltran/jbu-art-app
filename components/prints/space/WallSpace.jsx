@@ -2,6 +2,7 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react'
 import dynamic from 'next/dynamic'
 import {useRouter} from 'next/navigation'
+import {closestPrint,printGroups,printType,printTypeNames} from '@/lib/productCatalog/printTypes'
 import StableSceneImage from '@/components/prints/StableSceneImage'
 import useStageSize from '@/components/prints/useStageSize'
 import {supabase} from '@/lib/supabaseClient'
@@ -346,6 +347,9 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const insertionPosition=useMemo(()=>wallInsertionPosition(scene,wallItems,activeInstanceId),[scene,wallItems,activeInstanceId])
   const activeQuote=quote.items[wallItems.indexOf(active)]
   const selectedOptions=activeQuote?.options || emptyVariants
+  const activeType=active?.variant && printType(active.variant)
+  const types=activeType ? printGroups(selectedOptions,active.variant) : new Map()
+  const typeOptions=types.get(activeType) || emptyVariants
   const name=row=>t(row.title,row.titleEn || row.title)
   const priceLabel=price=>catalogMoney(price.amountMinor,price.currency,locale)
 
@@ -1001,13 +1005,22 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           {selectedOptions.map(row=><SelectItem key={row.id} value={row.id} text={printChoiceOrder.map(field=>
             customerPrintLabel(field,customerPrintChoices(row)[field],t)).join(' · ')} />)}
         </Select>}
+        {active.variant && activeQuote?.offer && types.size>0 && <div className={styles.printTypes}
+          role="group" aria-label={t('Tipo de impresión','Print type')}>
+          <span>{t('Tipo de impresión','Print type')}</span>
+          {Object.keys(printTypeNames).filter(key=>types.has(key)).map(key=>
+            <button key={key} type="button" aria-pressed={activeType===key} onClick={()=>{
+              const next=closestPrint(types.get(key),active.variant)
+              if(next && next.id!==active.variant.id)updateActive({...active,...printItem(next,selectedOptions,sources)})
+            }}>{t(...printTypeNames[key])}</button>)}
+        </div>}
         {active.variant && activeQuote?.offer && <div className={styles.section}>{(fullPage ? pieceFields : printChoiceOrder).map(field=>{
           const current=customerPrintChoices(active.variant)[field]
-          const options=customerPrintOptions(selectedOptions,active.variant,field)
+          const options=customerPrintOptions(typeOptions,active.variant,field)
           if(!options.length)return null
           return <Select key={field} id={control+'-'+field} size={fullPage ? 'sm' : undefined} labelText={t(...fields[field])} value={current || ''}
             onChange={event=>{
-              const next=resolveCustomerPrint(selectedOptions,active.variant,field,event.target.value)
+              const next=resolveCustomerPrint(typeOptions,active.variant,field,event.target.value)
               if(next)updateActive({...active,...printItem(next,selectedOptions,sources)})
             }}>
             {!current && <SelectItem value="" text={t('Seleccionar','Select')} />}
@@ -1098,7 +1111,11 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         title={t('No se pudo abrir el pago de la selección.','Checkout could not be opened for this selection.')}
         subtitle={t('Revisa la disponibilidad, el destino y la moneda del carrito.','Check availability, delivery country and cart currency.')} />}
   </>
+  const immersive=fullPage && mode==='room' && sceneUrl && !selectionOpen && !camera && !closeOpen
   return <Shell {...shellProps} data-mobile-curation-open="true">
+    {immersive && <div className={styles.roomBackdrop} aria-hidden="true">
+      <StableSceneImage src={sceneUrl} alt="" className={styles.roomFill} />
+    </div>}
     {fullPage ? <CurationHeader titleId={control+'-page-title'} title={t('Curaduría','Curate')}
       backLabel={t('Volver','Back')} closeLabel={t('Cerrar curaduría','Close curation')}
       saveLabel={t('Guardar curaduría','Save curation')} onExit={onExit}
