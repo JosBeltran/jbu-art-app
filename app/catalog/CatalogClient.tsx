@@ -83,7 +83,7 @@ function artworkPrice(artwork: Artwork) {
   return Number(artwork.base_price_mxn || artwork.calculated_price_mxn || 0)
 }
 
-export default function CatalogClient({ initialArtworks = [], seriesNames = [], printArtworkIds = [], printImageMap = {}, countryOptions = [], landingSeries = null, landingPrints = false }: { initialArtworks?: Artwork[]; seriesNames?: any[]; printArtworkIds?: string[]; countryOptions?: string[]; printImageMap?: Record<string, { general?: string | null; startingPriceMxn?: number | null }>; landingSeries?: string | null; landingPrints?: boolean }) {
+export default function CatalogClient({ initialArtworks = [], seriesNames = [], printArtworkIds = [], printImageMap = {}, countryOptions = [], landingSeries = null, landingPrints = false }: { initialArtworks?: Artwork[]; seriesNames?: { title?: string | null; name_es?: string | null; name_en?: string | null }[]; printArtworkIds?: string[]; countryOptions?: string[]; printImageMap?: Record<string, { general?: string | null; startingPriceMxn?: number | null }>; landingSeries?: string | null; landingPrints?: boolean }) {
   const { t, locale, lang } = useI18n()
   const router = useRouter()
   const pathname = usePathname()
@@ -188,9 +188,9 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
   return (
     <>
       <div className={styles.disciplines} role="group" aria-label={t('Disciplina', 'Discipline')}>
-        {['ALL', ...ARTWORK_KINDS].map(value => <button type="button" key={value} aria-pressed={kindFilter === value}
-          onClick={() => { if (kindFilter !== value) updateLocalFilter('kind', value === 'ALL' ? undefined : value) }}>
-          {value === 'ALL' ? t('Todas', 'All') : artworkKindLabel(value, t)}
+        {ARTWORK_KINDS.map(value => <button type="button" key={value} aria-pressed={kindFilter === value}
+          onClick={() => updateLocalFilter('kind', kindFilter === value ? undefined : value)}>
+          {artworkKindLabel(value, t)}
         </button>)}
       </div>
       <FilterToolbar label={t('Filtros', 'Filters')} count={activeFilterCount} primary={      <section className={styles.filterSection}>

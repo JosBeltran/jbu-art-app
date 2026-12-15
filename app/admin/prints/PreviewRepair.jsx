@@ -52,11 +52,14 @@ export default function PreviewRepair({row,title,onClose,onSaved}){
       t('No se pudo confirmar la vista previa. Recarga el listado antes de reintentar.','Could not confirm the preview. Reload the list before retrying.')} /> :
       !review ? <InlineLoading description={t('Preparando imagen…','Preparing image…')}/> :
       <div className={styles.previewCompare}>
-        <figure><figcaption>{t('Actual','Current')}</figcaption><img src={row.image_url} alt={title}/></figure>
-        <figure><figcaption>{t('Con borde','With border')}</figcaption><img src={review.image} alt={title}
+        <figure><figcaption>{t('Actual','Current')}</figcaption><img src={row.image_url || row.thumbnail} alt={title}/></figure>
+        <figure><figcaption>{t('Nueva vista previa','New preview')}</figcaption><img src={review.image} alt={title}
           onLoad={()=>setLoaded(true)} onError={()=>setError('invalid_preview')}/></figure>
       </div>}
     <p>{t('Se actualizará este Artwork Print y las vistas automáticas vinculadas que usan la imagen original. Se conservan el maestro, los SKU y los precios.','Updates this Artwork Print and linked automatic views using the original. The master, SKUs and prices stay unchanged.')}</p>
+    {review?.hasMaster && <InlineNotification kind="warning" hideCloseButton
+      title={t('El maestro existente seguirá en uso. Comprueba que coincida con la nueva imagen antes de fabricar.',
+        'The existing master stays in use. Check it matches the new image before production.')} />}
     {saving && <InlineLoading description={t('Guardando…','Saving…')}/>}
   </Modal>
 }

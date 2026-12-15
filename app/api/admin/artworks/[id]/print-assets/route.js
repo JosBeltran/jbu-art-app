@@ -94,7 +94,7 @@ export function POST(request, context) {
     const policy = printLayoutPolicy()
     const config = { supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, siteUrl: process.env.NEXT_PUBLIC_SITE_URL }
     if (['review_missing_preview','save_missing_preview'].includes(input?.action)) {
-      const result=await prepareMissingPreview(db,artwork,input,config,policy)
+      const result=await prepareMissingPreview(db,artwork,input,config,policy,{actor:adminId})
       if(input.action==='save_missing_preview')invalidatePrintDetail()
       return result
     }
@@ -113,4 +113,3 @@ export function POST(request, context) {
     return { results }
   })
 }
-
