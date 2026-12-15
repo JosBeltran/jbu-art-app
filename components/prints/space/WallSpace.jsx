@@ -212,6 +212,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const [formats,setFormats]=useState({})
   const [scenesByArtwork,setScenesByArtwork]=useState({})
   const [relatedError,setRelatedError]=useState(false)
+  const [retryPage,setRetryPage]=useState(0)
   const sceneChoice=restored?.sceneChoice
   const [pinnedScene,setPinnedScene]=useState(null)
   const [viewMode,setMode]=useState(['room','photo'].includes(restored?.viewMode) ? restored.viewMode : null)
@@ -386,31 +387,34 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   useEffect(()=>{
     if(!country || !chargeCurrency || !needsCatalog)return
     const request=new AbortController()
+    const timer=setTimeout(()=>request.abort('timeout'),20000)
+    let current=true
     fetch('/api/prints/space?'+searchKey+'&offset='+offset,{signal:request.signal})
       .then(response=>{if(!response.ok)throw new Error('space_unavailable');return response.json()})
       .then(data=>{
         if(request.signal.aborted)return
         if(!offset)setPage(null)
-        setSpace(previous=>({...data,key:searchKey,offset,
+        setSpace(previous=>({...data,key:searchKey,offset,emptyPage:!data.related.length,
           related:offset && previous?.key===searchKey ? [...previous.related,...data.related] : data.related,
           lineage:{...previous?.lineage,...data.lineage},
         }))
         setRelatedError(false)
       })
-      .catch(()=>{if(!request.signal.aborted)setRelatedError(searchKey+'|'+offset)})
-    return ()=>request.abort()
-  },[searchKey,offset,country,chargeCurrency,needsCatalog])
+      .catch(()=>{if(current)setRelatedError(searchKey+'|'+offset)})
+      .finally(()=>clearTimeout(timer))
+    return ()=>{current=false;clearTimeout(timer);request.abort()}
+  },[searchKey,offset,country,chargeCurrency,needsCatalog,retryPage])
 
   const moreRef=useRef(null)
   const nextOffset=currentSearch?.nextOffset
   useEffect(()=>{
-    if(!browse || nextOffset==null || loading || relatedError || !moreRef.current || !window.IntersectionObserver)return
+    if(!browse || currentSearch?.emptyPage || nextOffset==null || loading || relatedError || !moreRef.current || !window.IntersectionObserver)return
     const observer=new IntersectionObserver(entries=>{
       if(entries.some(entry=>entry.isIntersecting))setPage({key:searchKey,offset:nextOffset})
     },{rootMargin:'180px'})
     observer.observe(moreRef.current)
     return ()=>observer.disconnect()
-  },[browse,nextOffset,loading,relatedError,searchKey])
+  },[browse,currentSearch,nextOffset,loading,relatedError,searchKey])
 
   const marketGroups=useMemo(()=>(currentSearch?.related || []).map(options=>({
     options,
@@ -1030,7 +1034,10 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       </section>
   const catalogControls=<section className={styles.section} aria-label={catalogLabel}>
         {loading && <InlineLoading description={t('Buscando opciones…','Finding options…')} />}
-        {relatedError===searchKey+'|'+offset && <p role="status">{t('No se pudieron cargar las sugerencias. Puedes seguir usando la composición.','Suggestions could not be loaded. You can continue using the arrangement.')}</p>}
+        {relatedError===searchKey+'|'+offset && <><p role="status">{t('No se pudieron cargar las sugerencias. Puedes seguir usando la composición.','Suggestions could not be loaded. You can continue using the arrangement.')}</p>
+          <Button kind="tertiary" size="sm" onClick={()=>{setRelatedError(false);setRetryPage(value=>value+1)}}>
+            {t('Reintentar','Retry')}
+          </Button></>}
         {Boolean(space) && <details className={styles.printFilters}>
           <summary>{t('Filtros','Filters')}{hasFilters && ' · '+t('Activos','Active')}</summary>
           {target && <Toggle id={control+'-same'} labelText={t('Misma configuración actual','Same current configuration')}
@@ -1053,7 +1060,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           })}</div>
           {hasFilters && <Button kind="ghost" size="sm" onClick={clearFilters}>{t('Limpiar filtros','Clear filters')}</Button>}
         </details>}
-        {currentSearch && !related.length && !loading && <p role="status">{hasFilters
+        {currentSearch && !related.length && !loading && !relatedError && <p role="status">{hasFilters
           ? t('Ningún print coincide con estos filtros.','No prints match these filters.')
           : t('Sin sugerencias en el destino y la moneda actuales.','No suggestions for the current destination and currency.')}</p>}
         <div className={styles.related}>{[...(initial?.variant && space?.original && !hasFilters ? [space.original] : []),...related].map(row=>
@@ -1072,7 +1079,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
             {fullPage && active && <Button kind="ghost" size="sm" className={styles.replacePrint}
               onClick={()=>previewPrint(row,active)}>{t('Reemplazar activa','Replace active')}</Button>}
           </article>)}</div>
-        {currentSearch?.nextOffset!=null && <div ref={moreRef}><Button kind="tertiary" size="sm" disabled={loading}
+        {currentSearch?.nextOffset!=null && !relatedError && <div ref={moreRef}><Button kind="tertiary" size="sm" disabled={loading}
           onClick={()=>setPage({key:searchKey,offset:currentSearch.nextOffset})}>
           {t('Ver más láminas','See more prints')}
         </Button></div>}
