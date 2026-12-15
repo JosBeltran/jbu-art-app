@@ -1,4 +1,5 @@
 'use client'
+import {printTypeNames} from '@/lib/productCatalog/printTypes'
 import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 
 import PrintLoadError from './PrintLoadError'
@@ -27,6 +28,7 @@ export default function PrintCollection({ initial }) {
   const { t, locale } = useI18n()
   const { chargeCurrency } = useCurrency()
   const query = params.get('q') || ''
+  const type = params.get('type') || ''
   const size = params.get('size') || ''
   const edition = params.get('edition') || ''
   const series = params.get('series') || ''
@@ -53,12 +55,12 @@ export default function PrintCollection({ initial }) {
       if (value) next.set(key, value)
       else next.delete(key)
     } else {
-      for (const key of ['q', 'size', 'edition', 'series', 'sort', 'framing', 'frameColor', 'border', 'paper']) next.delete(key)
+      for (const key of ['q', 'type', 'size', 'edition', 'series', 'sort', 'framing', 'frameColor', 'border', 'paper']) next.delete(key)
     }
     window.history.replaceState(null, '', pathname + (next.size ? '?' + next : ''))
   }
 
-  const filters = { size, edition, series, framing, frameColor, paper, border }
+  const filters = { type, size, edition, series, framing, frameColor, paper, border }
   const key=collectionQuery(params,country,chargeCurrency,locale)
   const {page,records,reveal,loading,failed,retry}=usePrintPages(initial,key)
   const {countries,facets,partial,total}=page
@@ -72,6 +74,11 @@ export default function PrintCollection({ initial }) {
   const resultLabel = total === 1 ? t('lámina', 'print') : t('láminas', 'prints')
 
   return <>
+    <div className={styles.disciplines} role="group" aria-label={t('Tipo de impresión','Print type')}>
+      {Object.keys(printTypeNames).filter(value=>value===type || valuesFor('type').includes(value)).map(value=>
+        <button type="button" key={value} aria-pressed={type===value}
+          onClick={()=>update('type',type===value ? '' : value)}>{t(...printTypeNames[value])}</button>)}
+    </div>
     <PrintCatalogControls results={resultCount + ' ' + resultLabel}
       clearLabel={t('Limpiar filtros', 'Clear filters')} onClear={() => update()} label={t('Filtros', 'Filters')} count={count} canClear={count > 0 || Boolean(sort)} search={<Search size="sm" id="print-collection-search" labelText={t('Buscar láminas', 'Search prints')} placeholder={t('Buscar por título o tamaño', 'Search by title or size')}
         value={query} onChange={event => update('q', event.target.value)} onClear={() => update('q')} />} destination={
@@ -82,6 +89,7 @@ export default function PrintCollection({ initial }) {
     } sort={
       <Select size="sm" id="print-collection-sort" labelText={t('Ordenar', 'Sort')} value={sort} onChange={event => update('sort', event.target.value)}>
         <SelectItem value="" text={t('Selección del estudio', 'Studio selection')} />
+        <SelectItem value="recent" text={t('Más recientes','Most recent')} />
         <SelectItem value="price" text={t('Precio: menor a mayor', 'Price: low to high')} />
         <SelectItem value="title" text={t('Título A–Z', 'Title A–Z')} />
       </Select>
