@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useId,useMemo,useRef,useState} from 'react'
+import {useEffect,useId,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import dynamic from 'next/dynamic'
 import {useRouter} from 'next/navigation'
 import {closestPrint,printGroups,printType,printTypeNames} from '@/lib/productCatalog/printTypes'
@@ -10,7 +10,8 @@ import {ARTWORK_PLACEHOLDER} from '@/lib/artworkPlaceholder'
 import {marketCurrency} from '@/lib/market'
 import {authHeaders} from '@/lib/authHeaders'
 import {useShipping} from '@/components/shipping/ShippingProvider'
-import {curationConfiguration,curationCountry,curationCurrencies,quoteCuration} from '@/lib/curation/repricing'
+import {createMarketSession,fetchMarketRows} from '@/lib/curation/marketSession'
+import {curationConfiguration,curationCountry,curationCurrencies,indexMarket,createQuoteSelector} from '@/lib/curation/repricing'
 import {templatePath} from '@/lib/curation/template'
 import {renderScenePreview} from '@/lib/curation/scenePreview'
 import {roomPhotoData,saveSpace} from './savedSpace'
@@ -149,50 +150,31 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     })
   })
   const artworkKey=[...new Set(wallItems.map(row=>row.artworkId))].sort().join(',')
-  const initialQuote=useRef(savedSpace?.partial===false ? {key:artworkKey,attempt:0,variants} : null)
-  const previousMarket=useRef(null)
-  const [catalogResponse,setPriceCatalog]=useState(null)
-  const [priceRetry,setPriceRetry]=useState(0)
-  const priceCatalog=priceRetry===0 && initialQuote.current?.key===artworkKey ? initialQuote.current : catalogResponse
-  const priceCurrent=priceCatalog?.key===artworkKey && priceCatalog.attempt===priceRetry
-  const priceLoading=Boolean(artworkKey) && !priceCurrent
-  const priceError=Boolean(priceCurrent && priceCatalog.error)
+  const [marketSession]=useState(()=>createMarketSession(
+    savedSpace?.partial===false && artworkKey ? artworkKey.split(',') : [],variants,fetchMarketRows))
+  const catalog=useSyncExternalStore(marketSession.subscribe,marketSession.snapshot,marketSession.snapshot)
+  const artworkIds=useMemo(()=>artworkKey ? artworkKey.split(',') : [],[artworkKey])
+  useEffect(()=>{marketSession.select(artworkIds)},[marketSession,artworkIds])
+  useEffect(()=>()=>marketSession.stop(),[marketSession])
+  const priceLoading=artworkIds.some(id=>!catalog.has(id))
+  const priceError=artworkIds.some(id=>catalog.get(id)?.error)
+  const marketRows=useMemo(()=>artworkIds.flatMap(id=>catalog.get(id)?.rows || []),[catalog,artworkIds])
+  // Re-evaluate scheduled price windows without fetching the catalog on a drag.
+  const [priceClock,tickPrices]=useState(0)
   useEffect(()=>{
-    if(!artworkKey || (priceRetry===0 && initialQuote.current?.key===artworkKey))return
-    const request=new AbortController()
-    const ids=artworkKey.split(',')
-    const previous=previousMarket.current
-    const reuse=previous?.attempt===priceRetry && Date.now()-previous.at<60000
-    const missing=ids.filter(id=>!reuse || !previous.ids.includes(id))
-    const retained=reuse ? previous.variants.filter(row=>ids.includes(row.artworkId)) : []
-    async function refresh(){
-      try{
-        const fresh=[]
-        // Bound each response to one work. Reuse only pieces still on this wall.
-        for(const artwork of missing){
-          const response=await fetch('/api/curation/market?'+new URLSearchParams({artworks:artwork}),
-            {signal:request.signal,cache:'no-store'})
-          if(!response.ok)throw new Error('market_unavailable')
-          const data=await response.json()
-          fresh.push(...data.variants)
-        }
-        if(request.signal.aborted)return
-        const result={key:artworkKey,attempt:priceRetry,variants:[...retained,...fresh]}
-        previousMarket.current={...result,ids,at:reuse ? previous.at : Date.now()}
-        setPriceCatalog(result)
-      }catch{
-        if(!request.signal.aborted)setPriceCatalog({key:artworkKey,attempt:priceRetry,error:true})
-      }
-    }
-    void refresh()
-    return ()=>request.abort()
-  },[artworkKey,priceRetry])
-  const marketVariants=priceCurrent ? priceCatalog.variants || emptyVariants : emptyVariants
-  const currencies=curationCurrencies(marketVariants,country)
+    if(!marketRows.length)return
+    const timer=setInterval(()=>tickPrices(Date.now()),60000)
+    return ()=>clearInterval(timer)
+  },[marketRows])
+  const marketVariants=useMemo(()=>marketRows.filter(row=>row.previewGeometry &&
+    row.entries.some(entry=>!entry.valid_to || Date.parse(entry.valid_to)>priceClock)),[marketRows,priceClock])
+  const currencies=useMemo(()=>curationCurrencies(marketVariants,country),[marketVariants,country])
   const preferredCurrency=marketCurrencyChoice?.country===country ? marketCurrencyChoice.currency
     : origin===country ? restored?.pricingSnapshot?.currency || currency || preference.chargeCurrency : currency || preference.chargeCurrency
   const chargeCurrency=currencies.includes(preferredCurrency) ? preferredCurrency : currencies[0]
-  const quote=useMemo(()=>quoteCuration(wallItems,marketVariants,country,chargeCurrency),[wallItems,marketVariants,country,chargeCurrency])
+  const offers=useMemo(()=>indexMarket(marketVariants,country,chargeCurrency),[marketVariants,country,chargeCurrency])
+  const selectQuote=useMemo(()=>createQuoteSelector(offers),[offers])
+  const quote=selectQuote(wallItems)
   const [confirmedPartial,setConfirmedPartial]=useState(null)
   const [activeInstanceId,setActiveInstanceId]=useState('piece-'+(restored?.activeIndex || 0))
   const [saveName,setSaveName]=useState(savedSpace?.saved.name || '')
@@ -348,8 +330,9 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const insertionPosition=useMemo(()=>wallInsertionPosition(scene,wallItems,activeInstanceId),[scene,wallItems,activeInstanceId])
   const activeQuote=quote.items[wallItems.indexOf(active)]
   const selectedOptions=activeQuote?.options || emptyVariants
-  const activeType=active?.variant && printType(active.variant)
-  const types=activeType ? printGroups(selectedOptions,active.variant) : new Map()
+  const activeVariant=active?.variant
+  const activeType=activeVariant && printType(activeVariant)
+  const types=useMemo(()=>activeVariant ? printGroups(selectedOptions,activeVariant) : new Map(),[selectedOptions,activeVariant])
   const typeOptions=types.get(activeType) || emptyVariants
   const name=row=>t(row.title,row.titleEn || row.title)
   const priceLabel=price=>catalogMoney(price.amountMinor,price.currency,locale)
@@ -368,7 +351,6 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
 
   const seedImage=active?.image
   const seedId=active?.artworkId
-  const activeVariant=active?.variant
   const activeGeometry=active?.geometry
   const target=useMemo(()=>wallPrintSpecification(activeVariant),[activeVariant])
   const matchingActive=Boolean(sameSpecification && target)
@@ -533,7 +515,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     const outcome=currentResult?.outcomes[row.instanceId]
     const pending=outcome?.status==='pending' && outcome.variantId===row.variant?.id ? outcome : null
     const offer=pending ? null : quote.items[index].offer
-    return {row,id:row.instanceId,title:name(row),pending,offer,price:offer?.price}
+    return {row,id:row.instanceId,title:name(row),pending,offer,price:offer?.price,
+      pricing:!catalog.has(row.artworkId),priceError:Boolean(catalog.get(row.artworkId)?.error)}
   })
   const scenePieces=visibleResult.map(({row,projection})=>{
     const target=drag?.positions[row.instanceId]
@@ -542,7 +525,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const priceLabels=showPrices && !preparingPhoto && stage?.every(n=>n>0)
     ? layoutScenePrices(scenePieces.map(({row,projection})=>{
       const item=selection.find(entry=>entry.id===row.instanceId)
-      const text=priceLoading?'…':priceError?t('Sin precio','No price'):
+      const text=item?.pricing?'…':item?.priceError?t('Sin precio','No price'):
         item?.price ? priceLabel(item.price) : t('No disponible','Unavailable')
       return {id:row.instanceId,projection,text,title:name(row)}
     }),stage) : []
@@ -551,7 +534,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const purchasable=bundleWallPrints(ready.map(item=>({...item.row,variant:item.offer.variant})))
   const expectedAmounts=Object.fromEntries(ready.map(({offer})=>[offer.variant.id,offer.price.amountMinor]))
   const total=ready.length===wallItems.length ? quote.total : null
-  const partial=ready.length>0 && total===null
+  const partial=!priceLoading && !priceError && ready.length>0 && total===null
   const availableTotal=ready.reduce((sum,item)=>sum+item.price.amountMinor,0)
   const partialKey=partial ? JSON.stringify([country,chargeCurrency,purchasable,expectedAmounts,selection.filter(item=>!item.offer).map(item=>item.id)]) : null
   const partialConfirmed=!partial || confirmedPartial===partialKey
@@ -1163,7 +1146,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           ? t('Guárdala en tu perfil para retomarla después.','Save it to your profile to continue later.')
           : t('Los cambios se perderán al cerrar.','Your changes will be lost when you close.')}</p>
         {priceLoading && <InlineLoading description={t('Actualizando precios…','Updating prices…')} />}
-        {priceError && <Button kind="ghost" size="sm" onClick={()=>setPriceRetry(attempt=>attempt+1)}>
+        {priceError && <Button kind="ghost" size="sm" onClick={marketSession.retry}>
           {t('Reintentar precios','Retry prices')}</Button>}
         {wallItems.length>0 && <>
           <TextInput id={control+'-space-name'} labelText={t('Nombre del espacio','Space name')}
@@ -1385,7 +1368,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         </span>}
         <strong className={styles.footerPrice}>
         {priceLoading ? <InlineLoading description={t('Actualizando precios…','Updating prices…')} />
-          : priceError ? <Button kind="ghost" size="sm" onClick={()=>setPriceRetry(attempt=>attempt+1)}>
+          : priceError ? <Button kind="ghost" size="sm" onClick={marketSession.retry}>
             {t('Reintentar precios','Retry prices')}</Button>
           : (shoppingTemplate ? shoppingTotal : total)===null
             ? t('Selección no disponible completa','Full selection unavailable')
