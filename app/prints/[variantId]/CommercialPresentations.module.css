@@ -110,7 +110,7 @@
 
 /* The stage stays in place while the purchase controls open over the wall. */
 .wallDetail {
-  --wall-header:calc(3rem + var(--jbu-announcement-height,0px));
+  --wall-header:calc(4rem + var(--jbu-announcement-height,0px));
   --wall-margin:clamp(.75rem,2vw,2rem);
   --wall-bottom:calc(var(--wall-margin) + env(safe-area-inset-bottom,0px));
   --cds-button-tertiary:var(--jbu-purple);
@@ -120,7 +120,7 @@
   isolation:isolate;
   width:100%;
   max-width:none;
-  min-height:max(28rem,calc(100dvh - 3rem - var(--jbu-announcement-height,0px)));
+  min-height:max(28rem,calc(100dvh - var(--wall-header)));
   margin:0;
   padding:2rem var(--wall-margin) 6rem;
   grid-template-columns:minmax(0,1fr);

@@ -2,8 +2,9 @@
 
 import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button } from '@carbon/react'
-import { Filter, Reset } from '@carbon/icons-react'
+import { useI18n } from '@/components/I18nProvider'
+import { Button, ComposedModal, ModalHeader, ModalBody, ModalFooter } from '@carbon/react'
+import { Add, Reset } from '@carbon/icons-react'
 import styles from './PrintCatalog.module.css'
 
 type Props = {
@@ -23,18 +24,29 @@ export default function PrintCatalogControls({ search, destination, sort, result
   const panelId = useId()
   const [open, setOpen] = useState(false)
 
+  const { t } = useI18n()
   return <section className={styles.controls} aria-label={label}>
-    <div className={styles.search}>{search}</div>
-    <div className={styles.destination}>{destination}</div>
+    <Button kind="ghost" size="sm" renderIcon={Add} aria-expanded={open}
+      aria-haspopup="dialog" aria-controls={open ? panelId : undefined} onClick={() => setOpen(true)}>
+      {label}{count > 0 && ` (${count})`}
+    </Button>
     <div className={styles.sort}>{sort}</div>
-    <div className={styles.actions}>
-      <Button kind="tertiary" size="sm" renderIcon={Filter} aria-expanded={open}
-        aria-controls={panelId} onClick={() => setOpen(value => !value)}>
-        {label}{count > 0 && ` (${count})`}
-      </Button>
-      {canClear && <Button kind="ghost" size="sm" renderIcon={Reset} onClick={onClear}>{clearLabel}</Button>}
-    </div>
     <p className={styles.results} role="status">{results}</p>
-    <div id={panelId} className={styles.filters} hidden={!open}>{children}</div>
+    <ComposedModal open={open} onClose={() => setOpen(false)} className={styles.drawer}
+      aria-label={t('Filtros de láminas','Print filters')}>
+      <ModalHeader title={t('Filtros de láminas','Print filters')} closeModal={() => setOpen(false)}
+        iconDescription={t('Cerrar','Close')} />
+      <ModalBody>
+        <div id={panelId} className={styles.filters}>
+          {search}
+          {destination}
+          {children}
+        </div>
+      </ModalBody>
+      <ModalFooter>
+        <Button kind="secondary" renderIcon={Reset} disabled={!canClear} onClick={onClear}>{clearLabel}</Button>
+        <Button kind="primary" onClick={() => setOpen(false)}>{t('Ver','View')} {results}</Button>
+      </ModalFooter>
+    </ComposedModal>
   </section>
 }

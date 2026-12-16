@@ -21,7 +21,7 @@ function ThemedShell({ children }) {
   const { dark } = useAppTheme();
   const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/reset-password' || pathname === '/consent';
   const isAdminPage = pathname.startsWith('/admin');
-  const isStorefront = ['/', '/landing', '/catalog', '/prints', '/collectors-gallery', '/about'].includes(pathname);
+  const isStorefront = pathname.startsWith('/prints/') || ['/', '/landing', '/catalog', '/prints', '/collectors-gallery', '/about'].includes(pathname);
   // El certificado se muestra limpio, sin navegación global (solo sus propias acciones).
   const isVerifyPage = pathname.startsWith('/verify');
   // El espacio del coleccionista tiene su propia cabecera y barra inferior.

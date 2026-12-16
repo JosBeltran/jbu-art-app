@@ -23,8 +23,8 @@
 }
 .catalogBrand > span { display:flex; }
 .catalogLogo {
-  inline-size:clamp(3.75rem, 6vw, 4.25rem);
-  block-size:auto;
+  inline-size:36px;
+  block-size:36px;
 }
 
 .searchSlot {
@@ -90,7 +90,6 @@
 
 @media (max-width:47.99rem) {
   .storefront { position:relative; top:auto; border-block-end:1px solid var(--cds-border-subtle); }
-  .catalogLogo { inline-size:3.5rem; }
   .links { overflow-x:auto; scrollbar-width:none; }
   .links a { flex:none; min-height:3rem; white-space:nowrap; }
 }
@@ -120,3 +119,22 @@
 .preferences { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; }
 
 .catalogHeader.noSearch :global(.cds--header__global) { margin-inline-start:auto; }
+
+.storefront > .catalogHeader {
+  min-block-size:4rem;
+  border-block-end:1px solid var(--cds-border-subtle);
+}
+.storefront > .catalogHeader.noSearch { display:flex; align-items:center; gap:.5rem; }
+.catalogHeader .inlineLinks {
+  align-self:stretch;
+  padding:0;
+  border:0;
+}
+.inlineLinks a { white-space:nowrap; padding-inline:clamp(.75rem,1.6vw,1.5rem); }
+@media (max-width:63.99rem) {
+  .catalogHeader .inlineLinks { display:none; }
+  .catalogHeader.noSearch :global(.cds--header__global) { min-inline-size:0; }
+}
+@media (max-width:47.99rem) {
+  .storefront:has(> .catalogHeader.noSearch) { position:sticky; top:var(--jbu-announcement-height,0px); border:0; }
+}

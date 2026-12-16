@@ -119,3 +119,15 @@
 
 .catalogReveal { display:grid; justify-items:center; margin-block-start:1.25rem; }
 .catalogReveal:has(> p:only-child) { margin-block-start:0; }
+
+.galleryPrint { min-inline-size:0; }
+.galleryPrint .imageLink { background:transparent; padding:0; }
+.galleryPrint .caption { padding-top:1rem; }
+.galleryPrint .cardTitle { font-size:.875rem; font-weight:400; line-height:1.45; }
+.galleryPrint .printPrice {
+  margin:.2rem 0 0;
+  color:var(--cds-text-secondary);
+  font-size:.8125rem;
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+}

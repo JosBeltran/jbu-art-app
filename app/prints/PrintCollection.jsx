@@ -4,7 +4,8 @@ import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 
 import PrintLoadError from './PrintLoadError'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Search, Select, SelectItem } from '@carbon/react'
+import printStyles from './PrintCatalog.module.css'
+import { Button, Search, Select, SelectItem } from '@carbon/react'
 import { useMarket } from '@/components/market/MarketProvider'
 import { browsingCountry } from '@/lib/market'
 import { artworkPrintHref } from '@/lib/printRoutes'
@@ -74,13 +75,8 @@ export default function PrintCollection({ initial }) {
   const resultLabel = total === 1 ? t('lámina', 'print') : t('láminas', 'prints')
 
   return <>
-    <div className={styles.disciplines} role="group" aria-label={t('Tipo de impresión','Print type')}>
-      {Object.keys(printTypeNames).filter(value=>value===type || valuesFor('type').includes(value)).map(value=>
-        <button type="button" key={value} aria-pressed={type===value}
-          onClick={()=>update('type',type===value ? '' : value)}>{t(...printTypeNames[value])}</button>)}
-    </div>
     <PrintCatalogControls results={resultCount + ' ' + resultLabel}
-      clearLabel={t('Limpiar filtros', 'Clear filters')} onClear={() => update()} label={t('Filtros', 'Filters')} count={count} canClear={count > 0 || Boolean(sort)} search={<Search size="sm" id="print-collection-search" labelText={t('Buscar láminas', 'Search prints')} placeholder={t('Buscar por título o tamaño', 'Search by title or size')}
+      clearLabel={t('Limpiar filtros', 'Clear filters')} onClear={() => update()} label={t('Filtrar', 'Filter')} count={count} canClear={count > 0 || Boolean(sort)} search={<Search size="sm" id="print-collection-search" labelText={t('Buscar láminas', 'Search prints')} placeholder={t('Buscar por título o tamaño', 'Search by title or size')}
         value={query} onChange={event => update('q', event.target.value)} onClear={() => update('q')} />} destination={
       <Select size="sm" id="print-collection-country" labelText={t('País de entrega', 'Delivery country')} value={country || ''} onChange={event => update('country', event.target.value)}>
         <SelectItem value="" text={t('Todos los países', 'All Countries')} />
@@ -94,6 +90,12 @@ export default function PrintCollection({ initial }) {
         <SelectItem value="title" text={t('Título A–Z', 'Title A–Z')} />
       </Select>
     }>
+    <div className={printStyles.types} role="group" aria-label={t('Tipo de impresión','Print type')}>
+      <span>{t('Tipo de impresión','Print type')}</span>
+      {Object.keys(printTypeNames).filter(value=>value===type || valuesFor('type').includes(value)).map(value=>
+        <Button size="sm" kind={type===value ? 'primary' : 'tertiary'} type="button" key={value} aria-pressed={type===value}
+          onClick={()=>update('type',type===value ? '' : value)}>{t(...printTypeNames[value])}</Button>)}
+    </div>
       <Select size="sm" id="print-collection-framing" labelText={t('Marco', 'Framing')} value={framing} onChange={event => update('framing', event.target.value)}>
         <SelectItem value="" text={t('Todos', 'All')} />
         <SelectItem value="framed" text={t('Con marco', 'Framed')} />
@@ -130,7 +132,7 @@ export default function PrintCollection({ initial }) {
     </PrintCatalogControls>
     {partial && <PrintLoadError partial />}
     {!loading && !failed && !partial && !records.length && <p className={styles.empty}>{t('No hay láminas disponibles para esta selección.', 'No prints are available for this selection.')}</p>}
-    <div className={styles.grid}>
+    <div className={`${styles.grid} ${printStyles.grid}`}>
       {records.map(row => {
         const title = t(row.artworkTitle, row.artworkTitleEn)
         const editions = row.editions.map(value => value === 'OPEN' ? t('Edición abierta', 'Open Edition') : t('Edición limitada', 'Limited Edition'))
@@ -143,13 +145,13 @@ export default function PrintCollection({ initial }) {
               fit={geometry.fit} borderMm={geometry.borderMm} framed={row.framing === 'framed'}
               galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
           : null
-        return <EditorialCard revealDetails preview={preview} previewNote={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category={commercialLabel(row.commercialFamily,t)}
+        return <EditorialCard galleryPrint revealDetails preview={preview} previewNote={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title} category={commercialLabel(row.commercialFamily,t)}
           context={[size, border && customerPrintLabel('border',border,t), ...editions].filter(Boolean).join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
             : (row.multiplePrices ? t('Desde ', 'From ') : '') + catalogMoney(Math.round(row.startingPrice*100),chargeCurrency,locale)} />
       })}
     </div>
     {loading && <p role="status">{t('Cargando láminas…','Loading prints…')}</p>}
-    {failed && <button type="button" onClick={retry}>{t('No se pudo cargar. Reintentar','Unable to load. Retry')}</button>}
+    {failed && <Button kind="ghost" type="button" onClick={retry}>{t('No se pudo cargar. Reintentar','Unable to load. Retry')}</Button>}
     <CatalogReveal {...reveal} />
   </>
 }
