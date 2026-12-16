@@ -166,8 +166,8 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         <span id={controlId+'-types'}>{t('Tipo de impresión','Print type')}</span>
         <div role="group" aria-labelledby={controlId+'-types'}>
           {Object.keys(printTypeNames).filter(key=>groups.has(key)).map(key=>
-            <button type="button" key={key} aria-pressed={key===type}
-              onClick={()=>choose(closestPrint(groups.get(key),shown))}>{t(...printTypeNames[key])}</button>)}
+            <Button type="button" size="sm" kind={key===type ? 'primary' : 'tertiary'} key={key} aria-pressed={key===type}
+              onClick={()=>choose(closestPrint(groups.get(key),shown))}>{t(...printTypeNames[key])}</Button>)}
         </div>
       </div>}
       <header className={styles.heading}>
@@ -247,10 +247,10 @@ export default function CommercialPresentations({ variants, title, titleEn, init
             {choices.border && choices.border!=='0' && ` · ${t('Borde','Margin')} ${customerPrintLabel('border',choices.border,t)}`}
           </p>}
         </div>
-        {wallRoom && <Button className={styles.wallPrevious} kind="tertiary" hasIconOnly renderIcon={ChevronLeft}
-          iconDescription={t('Vista anterior','Previous view')} onClick={()=>setWallSceneId(wallRooms[wallRoomIndex-1]?.id || null)} />}
-        {nextWallRoom && <Button className={styles.wallNext} kind="tertiary" hasIconOnly renderIcon={ChevronRight}
-          iconDescription={t('Vista siguiente','Next view')} onClick={()=>setWallSceneId(nextWallRoom.id)} />}
+        {wallRoom && <span className={styles.slotPrevious}><Button className={styles.wallPrevious} kind="tertiary" hasIconOnly renderIcon={ChevronLeft}
+          iconDescription={t('Vista anterior','Previous view')} onClick={()=>setWallSceneId(wallRooms[wallRoomIndex-1]?.id || null)} /></span>}
+        {nextWallRoom && <span className={styles.slotNext}><Button className={styles.wallNext} kind="tertiary" hasIconOnly renderIcon={ChevronRight}
+          iconDescription={t('Vista siguiente','Next view')} onClick={()=>setWallSceneId(nextWallRoom.id)} /></span>}
         {wallRooms.length>0 && <div className={styles.wallPagination} role="group" aria-label={t('Vistas de la l\u00e1mina','Print views')}>
           {[{id:null,name:neutralLabel},...wallRooms].map((room,index)=>
             <Button key={room.id || 'neutral'} kind="ghost" size="sm" className={styles.viewIndicator}
@@ -301,24 +301,26 @@ export default function CommercialPresentations({ variants, title, titleEn, init
           : <span className={styles.productStage}><OptimizedImg src={neutralImage} alt={artworkTitle} sizes="85vw"
             style={displayWidth ? {width:displayWidth+'%',aspectRatio:appearance.widthMm/appearance.heightMm} : undefined} /></span>} />}
     </div>
-    {preview ? configuration : <PrintConfiguration name={artworkTitle} price={priceText}
-      summary={configurationSummary}>{configuration}</PrintConfiguration>}
     {!preview && (feedback==='added' || feedback==='failed') && <PrintCartToast
       kind={feedback==='added' ? 'success' : 'error'}
       title={feedback==='added' ? t('Agregado al carrito','Added to cart') : t('No se pudo agregar la l\u00e1mina.','Could not add the print.')}
       closeLabel={t('Cerrar notificaci\u00f3n','Close notification')} onClose={()=>setStatus(null)} />}
-    {!preview && <div className={styles.wallActions}>
-      {canCurate && <Button kind="tertiary" size="md" renderIcon={Image} as={Link} href={curationHref}>
-        {t('Ver en tu espacio','View in your space')}
-      </Button>}
-      <div className={styles.wallBuy}>
-        {price && <ShippingBenefit
-          item={{id:selected.id,type:fineArtLineType,allowed_shipping_countries:[activeCountry],
-            artwork:{allowed_shipping_countries:selected.countries,shipping_policy_ids:selected.shippingPolicyIds}}}
-          destination={activeCountry} artwork={{id:selected.artworkId,sku:selected.artworkSku,title:artworkTitle}} />}
-        <Button kind="primary" size="md" renderIcon={ShoppingCart} disabled={!price || feedback==='adding'} onClick={add}>
-          {feedback==='adding' ? t('Agregando…','Adding…') : t('Agregar al carrito','Add to Cart')}
-        </Button>
+    {preview ? configuration : <div className={styles.purchasePanel} data-mobile-purchase-actions="true" data-in-flow="true">
+      <PrintConfiguration name={artworkTitle} price={priceText}
+        summary={configurationSummary}>{configuration}</PrintConfiguration>
+      <div className={styles.wallActions}>
+        {canCurate && <Button kind="tertiary" size="md" renderIcon={Image} as={Link} href={curationHref}>
+          {t('Ver en tu espacio','View in your space')}
+        </Button>}
+        <div className={styles.wallBuy}>
+          {price && <ShippingBenefit
+            item={{id:selected.id,type:fineArtLineType,allowed_shipping_countries:[activeCountry],
+              artwork:{allowed_shipping_countries:selected.countries,shipping_policy_ids:selected.shippingPolicyIds}}}
+            destination={activeCountry} artwork={{id:selected.artworkId,sku:selected.artworkSku,title:artworkTitle}} />}
+          <Button kind="primary" size="md" renderIcon={ShoppingCart} disabled={!price || feedback==='adding'} onClick={add}>
+            {feedback==='adding' ? t('Agregando…','Adding…') : t('Agregar al carrito','Add to Cart')}
+          </Button>
+        </div>
       </div>
     </div>}
   </section>
