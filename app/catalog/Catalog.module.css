@@ -33,7 +33,7 @@
 .seriesMore p { line-height: 1.6; white-space: pre-line; }
 
 /* Tarjetas sin contenedores innecesarios: imagen, título, contexto y precio siempre visibles. */
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.75rem 1.5rem; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem 2rem; }
 .card { min-width: 0; padding-bottom: 1rem; border-bottom: 1px solid var(--cds-border-subtle); }
 .cardCategory { margin: 1rem 0 .35rem; color: var(--jbu-purple); font-family: var(--font-plex-mono), monospace; font-size: .6875rem; line-height: 1.5; text-transform: uppercase; }
 .cardDetails { line-height: 1.5; }
@@ -83,16 +83,18 @@
 
 @media (prefers-reduced-motion: no-preference) { .image { transition: transform 240ms ease; } .cardLink:hover .image { transform: scale(1.025); } }
 
-.disciplines { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: 1rem; }
-.disciplines button {
+.disciplines { display: flex; flex-wrap: nowrap; overflow-x:auto; gap: .5rem; margin-block: 0 1rem; }
+.disciplines button:global(.cds--btn) {
   min-height: 2.75rem;
+  flex:none;
+  white-space:nowrap;
   padding: .5rem .9rem;
-  border: 1px solid var(--cds-border-subtle);
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
   background: var(--cds-background);
   color: var(--cds-text-primary);
   cursor: pointer;
 }
-.disciplines button[aria-pressed='true'] { background: var(--jbu-accent-soft); border-color: var(--jbu-purple); }
+.disciplines button:global(.cds--btn)[aria-pressed='true'] { background: var(--jbu-accent-soft); border-color: var(--jbu-purple); }
 .disciplines button:focus-visible { outline: 2px solid var(--cds-focus); outline-offset: 2px; }
 
 .imageFirstCard { composes: card; position: relative; }
@@ -121,13 +123,23 @@
 .catalogReveal:has(> p:only-child) { margin-block-start:0; }
 
 .galleryPrint { min-inline-size:0; }
-.galleryPrint .imageLink { background:transparent; padding:0; }
-.galleryPrint .caption { padding-top:1rem; }
-.galleryPrint .cardTitle { font-size:.875rem; font-weight:400; line-height:1.45; }
+.galleryPrint .imageLink { box-sizing:border-box; background:var(--cds-layer-01,#f4f4f4); padding:clamp(1.25rem,3vw,2.75rem); }
+.galleryPrint .caption { padding-top:.875rem; flex-wrap:nowrap; }
+.galleryPrint .cardTitle { font-size:.9375rem; font-weight:400; line-height:1.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .galleryPrint .printPrice {
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
   margin:.2rem 0 0;
   color:var(--cds-text-secondary);
   font-size:.8125rem;
   line-height:1.5;
   font-variant-numeric:tabular-nums;
+}
+
+.disciplines button:global(.cds--btn):hover { background:var(--cds-layer-hover-01); }
+@media(max-width:47.99rem) {
+  .grid { gap:2.5rem 1.25rem; }
+  .disciplines { flex-wrap:nowrap; overflow-x:auto; padding:2px; margin-inline:-2px; }
+  .disciplines button:global(.cds--btn) { flex:none; white-space:nowrap; }
 }

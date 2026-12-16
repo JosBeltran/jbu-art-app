@@ -8,24 +8,19 @@ import { selectedCountry, itemAvailableInCountry } from '@/lib/countryAvailabili
 import { sameSeries, uniqueArtworkSeries, resolveSeriesValue, matchesSeriesFilter } from '@/lib/catalogSeries'
 
 import { useCallback, useMemo } from 'react'
-import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   Button,
-  DismissibleTag,
   Dropdown,
-  Search,
   Select,
   SelectItem,
 } from '@carbon/react'
 import { editionAvailability, editionDesignation, isPhysicalEdition } from '@/lib/physicalEdition'
-import { Reset } from '@carbon/icons-react'
-import { artworkPrintHref } from '@/lib/printRoutes'
 import { originalArtworkImage } from '@/lib/artworkMedia'
 import CatalogReveal from '@/components/catalog/CatalogReveal'
 import {useCatalogReveal} from '@/components/catalog/useCatalogReveal'
 import EditorialCard from '@/components/catalog/EditorialCard'
-import FilterToolbar from '@/components/catalog/FilterToolbar'
+import CatalogControls from '@/app/prints/PrintCatalogControls'
 import styles from './Catalog.module.css'
 import { useI18n, useLocalized } from '@/components/I18nProvider'
 import { useCurrency } from '@/components/CurrencyProvider'
@@ -172,14 +167,12 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     else window.history.replaceState(null, '', href)
   }
 
-  const hasActiveFilters = Boolean(searchQuery.trim() || selectedSeries !== 'ALL' || statusFilter !== 'ALL' || printsOnly || selectedCountryCode || artworkType !== 'ALL' || kindFilter !== 'ALL' || sortOrder !== 'RECENT')
-  const activeFilterCount = Number(Boolean(searchQuery.trim())) + Number(selectedSeries !== 'ALL') + Number(statusFilter !== 'ALL') + Number(Boolean(selectedCountryCode)) + Number(sortOrder !== 'RECENT') + Number(artworkType !== 'ALL') + Number(kindFilter !== 'ALL')
+  const activeFilterCount = Number(Boolean(searchQuery.trim())) + Number(selectedSeries !== 'ALL') + Number(statusFilter !== 'ALL') + Number(searchParams.has('country') && Boolean(selectedCountryCode)) + Number(printsOnly) + Number(artworkType !== 'ALL') + Number(kindFilter !== 'ALL')
   const selectedSeriesOption = seriesOptions.find((option) => matchesSeriesFilter(option.id, selectedSeries, seriesNames, lang) || (option.id === 'ALL' && selectedSeries === 'ALL')) || seriesOptions[0]
   const seriesRow = selectedSeries !== 'ALL'
     ? seriesNames.find((s) => sameSeries(s.title, selectedSeries))
     : null
   const seriesContent = getLocalizedSeriesContent(seriesRow, lang)
-  const selectedSortOption = SORT_OPTIONS.find((option) => option.id === sortOrder) || SORT_OPTIONS[0]
 
   function clearFilters() {
     updateCatalogQuery({ series: 'ALL', prints: false, country: 'ALL', artworkType: 'ALL', clear: true })
@@ -188,25 +181,19 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
   return (
     <>
       <div className={styles.disciplines} role="group" aria-label={t('Disciplina', 'Discipline')}>
-        {ARTWORK_KINDS.map(value => <button type="button" key={value} aria-pressed={kindFilter === value}
+        {ARTWORK_KINDS.map(value => <Button kind="tertiary" size="sm" type="button" key={value} aria-pressed={kindFilter === value}
           onClick={() => updateLocalFilter('kind', kindFilter === value ? undefined : value)}>
           {artworkKindLabel(value, t)}
-        </button>)}
+        </Button>)}
       </div>
-      <FilterToolbar label={t('Filtros', 'Filters')} count={activeFilterCount} primary={      <section className={styles.filterSection}>
-        <span className={styles.filterLabel}>{t('Buscar', 'Search')}</span>
-        <Search
-          id="artwork-search"
-          size="md"
-          labelText={t('Buscar', 'Search')}
-          placeholder={t('Título, técnica, serie o SKU', 'Title, technique, series or SKU')}
-          value={searchQuery}
-          onChange={(event) => updateLocalFilter('q', event.target.value)}
-          onClear={() => updateLocalFilter('q')}
-          closeButtonLabelText={t('Limpiar búsqueda', 'Clear search')}
-        />
-      </section>
-} destination={<Dropdown
+      <CatalogControls label={t('Filtrar','Filter')} count={activeFilterCount}
+        canClear={activeFilterCount>0} clearLabel={t('Restablecer','Reset')} onClear={clearFilters}
+        results={filteredArtworks.length+' '+(filteredArtworks.length===1 ? t('obra','artwork') : t('obras','artworks'))}
+        sort={<Select id="catalog-sort" size="sm" labelText={t('Ordenar','Sort')} value={sortOrder}
+          onChange={event=>updateLocalFilter('sort',event.target.value==='RECENT' ? undefined : event.target.value)}>
+          {SORT_OPTIONS.map(option=><SelectItem key={option.id} value={option.id} text={option.text} />)}
+        </Select>}
+        destination={<Dropdown
           id="country-filter"
           titleText={t('País de entrega', 'Delivery country')}
           label={t('Todos los países', 'All Countries')}
@@ -245,31 +232,9 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
         </Select>
       </section>
 
-      <section className={styles.filterSection}><Dropdown
-                id="catalog-sort"
-                titleText={t('Ordenar', 'Sort')}
-                label={t('Ordenar', 'Sort')}
-                items={SORT_OPTIONS}
-                itemToString={(item) => item?.text || ''}
-                selectedItem={selectedSortOption}
-                onChange={({ selectedItem }) => updateLocalFilter('sort', selectedItem?.id === 'RECENT' ? undefined : selectedItem?.id)}
-                size="sm"
-              /></section>
-      {hasActiveFilters && (
-        <div className={styles.filterActions}>
-          <Button kind="ghost" size="sm" renderIcon={Reset} onClick={clearFilters}>{t('Limpiar filtros', 'Clear filters')}</Button>
-        </div>
-      )}
-      </FilterToolbar>
-      {hasActiveFilters && <div className={styles.activeFilters} aria-label={t('Filtros activos', 'Active filters')}>
-        {kindFilter !== 'ALL' && <DismissibleTag type="purple" title={t('Quitar disciplina', 'Remove discipline')} text={artworkKindLabel(kindFilter, t)} onClose={() => updateLocalFilter('kind')} />}
-        {selectedSeries !== 'ALL' && <DismissibleTag type="gray" title={t('Quitar serie', 'Remove series')} text={selectedSeriesOption?.text} onClose={() => updateCatalogQuery({series: 'ALL'})} />}
-        {statusFilter !== 'ALL' && <DismissibleTag type="gray" title={t('Quitar disponibilidad', 'Remove availability')} text={STATUS_OPTIONS.find(option => option.id === statusFilter)?.text} onClose={() => updateLocalFilter('status')} />}
-        {artworkType !== 'ALL' && <DismissibleTag type="gray" title={t('Quitar tipo', 'Remove type')} text={artworkTypeOptions.find(option => option.id === artworkType)?.text} onClose={() => updateCatalogQuery({artworkType: 'ALL'})} />}
-        <Button kind="ghost" size="sm" renderIcon={Reset} onClick={clearFilters}>{t('Restablecer', 'Reset')}</Button>
-      </div>}
+      </CatalogControls>
         <section className={styles.results} aria-live="polite">
-          <header className={styles.resultHeader}>
+          {seriesRow && <header className={styles.resultHeader}>
             <div>
               <p className={styles.kicker}>{t('Obras', 'Artworks')}</p>
               <h2 className={styles.resultTitle}>{seriesRow ? seriesContent.name || selectedSeriesOption?.text : kindFilter !== 'ALL' ? artworkKindLabel(kindFilter, t) : t('Todas las obras', 'All artworks')}</h2>
@@ -282,8 +247,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
                 </details>}
               </div>}
             </div>
-            <span className={styles.count}>{filteredArtworks.length} {t('obras', 'artworks')}</span>
-          </header>
+          </header>}
 
           {filteredArtworks.length === 0 ? (
             <div className={styles.empty}>
@@ -294,26 +258,18 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
           ) : (
             <div className={styles.grid}>
               {displayedArtworks.map((artwork) => {
-                const status = artworkStatus(artwork)
                 const printInfo = printImageMap[artwork.id]
                 const title = L(artwork, 'title') || artwork.sku || ''
                 const edition = isPhysicalEdition(artwork)
                 const country = searchParams.get('country') || selectedCountryCode || undefined
-                const printsHref = artworkPrintHref(artwork.sku || '', { country })
                 const originalHref = '/artwork/' + encodeURIComponent(artwork.sku || '') +
                   (country ? '?' + new URLSearchParams({ country }) : '')
-                return <EditorialCard revealDetails key={artwork.id} heading="h3" title={title} sku={artwork.sku}
-                  href={originalHref}
-                  image={printsOnly ? printInfo?.general : originalArtworkImage(artwork)}
-                  category={artworkKindLabel(artwork.artwork_kind, t)}
-                  details={[L(artwork, 'medium'), artwork.dimensions].filter(Boolean).join(' · ')}
-                  status={edition ? editionDesignation(artwork.physical_edition_size, t)
-                    : status === 'SOLD' ? t('Vendida', 'Sold') : null}
-                  context={[seriesLabel(artwork.series), artwork.year, !edition && status !== 'SOLD' && publicStatusLabel(artwork, t)].filter(Boolean).join(' · ')}
-                  price={printsOnly && printInfo?.startingPriceMxn ? t('Prints desde ', 'Prints from ') + displayPrice(printInfo.startingPriceMxn).text
-                    : null}
-                  secondary={hasPrints.has(artwork.id) ?
-                    <Link href={printsHref}>{t('Explorar Fine Art Prints', 'Explore Fine Art Prints')}</Link> : null} />
+                const availability=publicStatusLabel(artwork,t)
+                return <EditorialCard galleryPrint revealDetails key={artwork.id} heading="h2" title={title} sku={artwork.sku}
+                  href={originalHref} image={printsOnly ? printInfo?.general : originalArtworkImage(artwork)}
+                  price={printsOnly && printInfo?.startingPriceMxn ? t('Desde ', 'From ') + displayPrice(printInfo.startingPriceMxn).text
+                    : availability || artworkKindLabel(artwork.artwork_kind,t)}
+                  context={L(artwork,'medium') || (edition ? editionDesignation(artwork.physical_edition_size,t) : artworkKindLabel(artwork.artwork_kind,t))} />
               })}
             </div>
           )}

@@ -17,10 +17,10 @@ export default function EditorialCard({ href, image, sku, title, status = null, 
       <div className={styles.caption}>
         <Heading className={styles.cardTitle}>{title}</Heading>
         {status && <span className={styles.cardStatus}>{status}</span>}
-        {!galleryPrint && <ArrowUpRight size={16} aria-hidden="true" />}
+        <ArrowUpRight size={16} aria-hidden="true" />
       </div>
-      {galleryPrint && price && <p className={styles.printPrice}>{price}</p>}
-      {previewNote && <p className={styles.cardPreviewNote}>{previewNote}</p>}
+      {galleryPrint && price && <p className={styles.printPrice}>{price}{context && ' · ' + context}</p>}
+      {previewNote && <p className={galleryPrint ? 'cds--visually-hidden' : styles.cardPreviewNote}>{previewNote}</p>}
     </Link>
     {!galleryPrint && ((revealDetails && category) || context || details || price || secondary) && <div className={styles.cardContext}>
       {revealDetails && category && <p className={styles.cardCategory}>{category}</p>}
