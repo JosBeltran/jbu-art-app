@@ -176,7 +176,7 @@ function FulfillmentLine({line,data,reload}) {
       {line.mappings.length===0 && <p>{t('Falta una configuración de proveedor que coincida con la compra.','A provider configuration matching the purchase is required.')}</p>}
       {line.mappings.map(mapping=><Stack key={mapping.id} gap={2}>
         <p>{mapping.provider} · {mapping.uid}</p>
-        <p>{mapping.linkedMaster?t('Maestro vinculado','Master linked'):t('Archivo maestro pendiente','Awaiting master file')}</p>
+        <p>{mapping.linkedMaster?t('Maestro vinculado','Master linked'):t('Maestro sin vincular a esta configuración','Master not linked to this configuration')}</p>
         {!mapping.eligible && <p>{t('Configuración del proveedor pendiente de validación','Provider configuration requires validation')}</p>}
         {mapping.eligible && mapping.linkedMaster ? <div><Button size="sm" kind="tertiary" disabled={busy}
           onClick={()=>action('prepareFulfillment',{orderItemId:line.id,mappingId:mapping.id,confirm:true})}>
@@ -242,7 +242,11 @@ function FulfillmentLine({line,data,reload}) {
       orientation:t('La orientación del maestro no coincide con la compra.','The master orientation does not match the purchase.'),
       canvas_aspect:t('La proporción en píxeles del maestro no coincide con el papel.','The master pixel aspect ratio does not match the paper.'),
       resolution:t('La resolución del maestro es inferior a la requerida por Gelato.','The master resolution is below Gelato’s requirement.'),
-      supplier_areas:t('Esta configuración de Gelato requiere varias áreas de impresión.','This Gelato configuration requires multiple print areas.'),
+      supplier_areas:line.family==='framed_canvas' || line.mappings?.some(mapping=>/^framed[_-]canvas/.test(mapping.uid))
+        ? t('No se pudo confirmar una única área de impresión con medidas para Gelato. Revisa la plantilla del lienzo enmarcado y los márgenes de envoltura. El tamaño frontal y el marco exterior no determinan el tamaño del archivo.',
+          'A single dimensioned Gelato print area could not be confirmed. Check the framed canvas template and wrap allowances. The front and outer frame sizes do not determine the file size.')
+        : t('No se pudo validar una única área de impresión de Gelato. Revisa si faltan áreas o medidas, o si hay varias áreas obligatorias.',
+          'Could not validate a single Gelato print area. Check for missing areas or dimensions, or multiple required areas.'),
       supplier_area_geometry:t('El maestro no coincide con el área de impresión de Gelato.','The master does not match Gelato’s print area.'),
       derived_border:t('El borde incorporado al maestro no coincide con la configuración comprada.','The master’s embedded border does not match the purchased configuration.'),
       derived_fit:t('El encuadre del maestro no coincide con la configuración comprada.','The master fit does not match the purchased configuration.'),
