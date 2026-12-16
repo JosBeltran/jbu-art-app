@@ -11,7 +11,7 @@ export default function CatalogHeaderSearch({ revealOnInteraction = false }) {
   const pathname = usePathname()
   const params = useSearchParams()
   const currentQuery = params.get('q') || ''
-  const initialCatalog = pathname === '/prints' ? '/prints' : '/catalog'
+  const initialCatalog = pathname.startsWith('/prints') ? '/prints' : '/catalog'
 
   return <SearchForm key={pathname + '|' + currentQuery} pathname={pathname}
     params={params} initialCatalog={initialCatalog} initialQuery={currentQuery} revealOnInteraction={revealOnInteraction} />
@@ -25,9 +25,7 @@ function SearchForm({ pathname, params, initialCatalog, initialQuery, revealOnIn
   const [query, setQuery] = useState(initialQuery)
   const size = revealOnInteraction ? 'md' : 'sm'
   const label = catalog === '/prints' ? t('Buscar prints', 'Search prints') : t('Buscar originales', 'Search originals')
-  const placeholder = catalog === '/prints'
-    ? t('Título o tamaño', 'Title or size')
-    : t('Título, técnica o serie', 'Title, technique or series')
+  const placeholder = t('Título, técnica o serie', 'Title, technique or series')
 
   function search(event) {
     event.preventDefault()
@@ -39,9 +37,16 @@ function SearchForm({ pathname, params, initialCatalog, initialQuery, revealOnIn
   }
 
   return <form className={`${styles.searchForm} ${revealOnInteraction ? styles.compactSearch : ''}`}
-    data-has-query={Boolean(query.trim())} onSubmit={search}>
+    data-has-query={Boolean(query.trim())} onSubmit={search} onKeyDown={event=>{if(event.key==='Escape')event.target.blur()}}>
     <Search id={id} size={size} labelText={label} placeholder={placeholder} value={query}
-      onChange={event => setQuery(event.target.value)} onClear={() => setQuery('')} />
+      onChange={event => setQuery(event.target.value)} onClear={() => {
+        setQuery('')
+        if(pathname!==catalog || !params.has('q'))return
+        const next=new URLSearchParams(params)
+        next.delete('q')
+        next.delete('page')
+        router.replace(pathname+(next.size?'?'+next:''),{scroll:false})
+      }} />
     <Select id={id + '-catalog'} size={size} hideLabel labelText={t('Buscar en', 'Search in')}
       value={catalog} onChange={event => setCatalog(event.target.value)}>
       <SelectItem value="/catalog" text={t('Originales', 'Originals')} />

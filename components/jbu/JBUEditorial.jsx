@@ -6,9 +6,9 @@ export function JBUEditorialLabel({ children, plain = false, as: Tag = 'p', clas
 }
 
 /** Encabezado de página con superficie lavanda, igual que el catálogo. */
-export function JBUPageHeader({ label, title, intro, children }) {
+export function JBUPageHeader({ label, title, intro, children = null, compact = false }) {
   return (
-    <header className={styles.pageHeader}>
+    <header className={compact ? `${styles.pageHeader} ${styles.compact}` : styles.pageHeader}>
       <div className={styles.pageHeaderInner}>
         <div>
           {label && <JBUEditorialLabel>{label}</JBUEditorialLabel>}

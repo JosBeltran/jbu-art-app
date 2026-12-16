@@ -72,8 +72,7 @@ export default function Navbar({ storefront = false } = {}) {
   const pathname = usePathname()
   const printDetail = pathname.startsWith('/prints/')
   const access = useAccountAccess(user?.id)
-  const catalogHeader = usesCatalogHeader(pathname)
-  const inlinePrintSearch = pathname === '/prints'
+  const catalogHeader = usesCatalogHeader(pathname) || printDetail || pathname.startsWith('/artwork/')
 
   const itemCount = cart.reduce(
     (acc: number, item: { quantity?: number }) => acc + (item.quantity || 1),
@@ -261,7 +260,7 @@ export default function Navbar({ storefront = false } = {}) {
             PRIMARY CARBON HEADER
             =================================================== */}
 
-        <Header aria-label="JBU Art" className={catalogHeader ? [styles.catalogHeader, inlinePrintSearch && styles.noSearch].filter(Boolean).join(' ') : undefined}>
+        <Header aria-label="JBU Art" className={catalogHeader ? styles.catalogHeader : undefined}>
 
           {/* Mobile menu button */}
           <div className="lg:hidden">
@@ -288,16 +287,21 @@ export default function Navbar({ storefront = false } = {}) {
             className={catalogHeader ? styles.catalogBrand : undefined}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center' }}>
-              <LogoJBU variant={catalogHeader ? "primary" : "neutral"} size={catalogHeader ? 96 : 22} title="JBU"
+              <LogoJBU variant={catalogHeader ? "primary" : "neutral"} size={catalogHeader ? 36 : 22} title="JBU"
                 className={catalogHeader ? styles.catalogLogo : undefined} />
             </span>
           </HeaderName>
+        {storefront && catalogHeader && <nav className={`${styles.links} ${styles.inlineLinks}`} aria-label={t('Navegación principal', 'Main navigation')}>
+          {publicNavigation.map(item => (
+            <CollectionNavLink key={item.href} item={item} mode="storefront" />
+          ))}
+        </nav>}
 
           {/* =================================================
               DESKTOP NAVIGATION
               ================================================= */}
 
-          {storefront ? !inlinePrintSearch && <div className={styles.searchSlot}>
+          {storefront ? <div className={styles.searchSlot}>
             <Suspense><CatalogHeaderSearch revealOnInteraction={catalogHeader} /></Suspense>
           </div> : <HeaderNavigation
             aria-label={t('Navegación principal', 'Main navigation')}
@@ -426,7 +430,7 @@ export default function Navbar({ storefront = false } = {}) {
             </div>
           </HeaderGlobalBar>
         </Header>
-        {storefront && <nav className={styles.links} aria-label={t('Navegación principal', 'Main navigation')}>
+        {storefront && !catalogHeader && <nav className={styles.links} aria-label={t('Navegación principal', 'Main navigation')}>
           {publicNavigation.map(item => (
             <CollectionNavLink key={item.href} item={item} mode="storefront" />
           ))}
