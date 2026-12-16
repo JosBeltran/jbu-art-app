@@ -258,21 +258,105 @@
   }
   .wallDetail .cartToast { z-index:21; }
 }
+.purchasePanel,.slotPrevious,.slotNext { display:contents; }
 @media (max-width:47.99rem) {
   .wallDetail {
-    min-height:max(22rem,calc(100dvh - 7rem - var(--jbu-announcement-height,0px) - env(safe-area-inset-bottom,0px)));
-    --wall-bottom:calc(4rem + var(--wall-margin) + env(safe-area-inset-bottom,0px));
-    padding:1rem var(--wall-margin) 10rem;
+    --wall-bottom:calc(4rem + env(safe-area-inset-bottom,0px));
+    box-sizing:border-box;
+    min-height:calc(100dvh - var(--wall-header) - var(--wall-bottom));
+    padding:0;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:0;
   }
+  .wallDetail .gallery {
+    flex:1 0 auto;
+    box-sizing:border-box;
+    grid-template-columns:2.75rem minmax(0,1fr) 2.75rem;
+    align-content:center;
+    align-items:center;
+    gap:.5rem 0;
+    padding:1rem var(--wall-margin);
+  }
+  .wallArtwork,.wallRoom,.wallThumbnails {
+    grid-column:1 / -1;
+    min-width:0;
+    max-width:100%;
+  }
+  .wallArtwork,.wallRoom { grid-row:1; }
   .wallArtwork { --paper-scale:.9px; }
-  .wallBuy { display:grid; justify-items:end; }
   .wallRoom { width:100%; }
-  .wallDetail :is(.wallPrevious,.wallNext) { position:absolute; inset-block-start:45%; }
-  .wallDock { inset-inline:var(--wall-margin); inset-block-start:auto; inset-block-end:calc(var(--wall-bottom) + 4.75rem); width:auto; }
-  .wallDock :global(.cds--accordion__item--active) :global(.cds--accordion__content) {
-    max-block-size:max(5rem,calc(100dvh - var(--wall-header) - var(--wall-bottom) - 11rem));
+  .wallMeasure { overflow-wrap:anywhere; }
+  .wallDetail :is(.wallPrevious,.wallNext) {
+    position:static;
+    translate:none;
+    grid-row:2;
+    inline-size:2.75rem;
+    block-size:2.75rem;
+    display:grid;
+    place-items:center;
+    padding:0;
   }
-  .cartToast { inset-block-end:calc(var(--wall-bottom) + 10rem); }
+  .slotPrevious,.slotNext { display:block; grid-row:2; }
+  .slotPrevious { grid-column:1; }
+  .slotNext { grid-column:3; }
+  .wallPagination { grid-area:2 / 2; min-width:0; }
+  .wallPagination .viewIndicator { min-inline-size:2rem; min-block-size:2.75rem; justify-content:center; }
+  .wallThumbnails { grid-row:3; }
+  .purchasePanel {
+    position:sticky;
+    inset-block-end:var(--wall-bottom);
+    z-index:2;
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    max-block-size:calc(100dvh - var(--wall-header) - var(--wall-bottom));
+    overflow:auto;
+    background:var(--cds-layer-01);
+    border-block-start:1px solid var(--cds-border-subtle-01);
+  }
+  .wallDetail .wallDock,.wallDetail .wallActions {
+    position:static;
+    box-sizing:border-box;
+    inline-size:100%;
+    min-inline-size:0;
+    border:0;
+  }
+  .wallDock :global(.cds--accordion__heading) {
+    block-size:auto;
+    padding-block:.5rem;
+  }
+  .wallDock :global(.cds--accordion__title) { flex:1; }
+  .wallToggleText { grid-template-columns:minmax(0,1fr); }
+  .wallDock :global(.cds--accordion__item--active) :global(.cds--accordion__content) {
+    max-block-size:max(5rem,calc(100dvh - var(--wall-header) - var(--wall-bottom) - 12rem));
+  }
+  .wallDetail .wallActions {
+    padding:.5rem var(--wall-margin) .75rem;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:.375rem .5rem;
+    pointer-events:auto;
+  }
+  .wallBuy { display:contents; }
+  .wallBuy > :not(button) { grid-column:1 / -1; grid-row:1; text-align:end; }
+  .wallActions > :global(.cds--btn),.wallBuy > :global(.cds--btn) {
+    grid-row:2;
+    width:100%;
+    min-width:0;
+    max-width:none;
+    min-height:2.75rem;
+    height:auto;
+    align-self:stretch;
+    padding-inline:.625rem 2rem;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .wallActions :global(.cds--btn__icon) { inset-inline-end:.5rem; }
+  .wallActions > a { grid-column:1; }
+  .wallBuy > button { grid-column:2; }
+  .wallBuy:only-child > button { grid-column:1 / -1; }
+  .cartToast { inset-block-end:calc(var(--wall-bottom) + 12rem); }
 }
 
 .typePicker { min-width:0; font-size:.75rem; color:var(--cds-text-secondary); }
