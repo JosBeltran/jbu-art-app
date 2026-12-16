@@ -176,12 +176,20 @@ function FulfillmentLine({line,data,reload}) {
       {line.mappings.length===0 && <p>{t('Falta una configuración de proveedor que coincida con la compra.','A provider configuration matching the purchase is required.')}</p>}
       {line.mappings.map(mapping=><Stack key={mapping.id} gap={2}>
         <p>{mapping.provider} · {mapping.uid}</p>
+        {mapping.framedPlan===null && <p role="status">{t(
+          'Falta confirmar la envoltura para este perfil y bastidor. No regeneres el maestro por este aviso.',
+          'Wrap allowance for this frame and stretcher is unconfirmed. This warning does not require a new master.')}</p>}
+        {mapping.framedPlan && <p>
+          {t('Frente','Front')} {mapping.framedPlan.width} × {mapping.framedPlan.height} mm ·
+          {' '}{t('Archivo','File')} {mapping.framedPlan.fileWidth} × {mapping.framedPlan.fileHeight} mm ·
+          {' '}{mapping.framedPlan.minSourceDpi} DPI {t('mínimos de origen','minimum source')}
+        </p>}
         <p>{mapping.linkedMaster?t('Maestro vinculado','Master linked'):t('Maestro sin vincular a esta configuración','Master not linked to this configuration')}</p>
         {!mapping.eligible && <p>{t('Configuración del proveedor pendiente de validación','Provider configuration requires validation')}</p>}
-        {mapping.eligible && mapping.linkedMaster ? <div><Button size="sm" kind="tertiary" disabled={busy}
+        {mapping.eligible && mapping.linkedMaster ? <div><Button size="sm" kind="tertiary" disabled={busy || mapping.framedPlan===null}
           onClick={()=>action('prepareFulfillment',{orderItemId:line.id,mappingId:mapping.id,confirm:true})}>
           {t('Preparar pieza','Prepare item')}
-        </Button></div> : !line.legacy && mapping.provider==='gelato' && <div><Button size="sm" kind="tertiary" disabled={busy}
+        </Button></div> : !line.legacy && mapping.provider==='gelato' && <div><Button size="sm" kind="tertiary" disabled={busy || mapping.framedPlan===null}
           onClick={()=>action('linkPaidMaster',{orderItemId:line.id,mappingId:mapping.id,confirm:true})}>
           {t('Validar maestro y preparar pieza','Validate master and prepare item')}
         </Button></div>}
