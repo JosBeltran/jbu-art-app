@@ -17,7 +17,7 @@ export default function CompositionSummary({ items, pricing=false, priceError=fa
           <th scope="col">{t('Configuración','Configuration')}</th>
         </tr></thead>
         <tbody>
-          {items.map(({ id, row, title, pending, price })=>{
+          {items.map(({ id, row, title, pending, price, pricing:loading=pricing, priceError:failed=priceError })=>{
             const choices=row.savedConfiguration || (row.variant ? customerPrintChoices(row.variant) : null)
             const dimensions=wallItemDimensions(row.geometry).map(value=>measurement.format(value)).join(' × ')+' cm'
             const fields={size:t('Tamaño','Size'),paper:t('Papel','Paper'),frame:t('Marco','Frame'),border:t('Borde','Border')}
@@ -38,8 +38,8 @@ export default function CompositionSummary({ items, pricing=false, priceError=fa
                 {shopping ? <dl className={styles.ticketSpecs}>{detail.map(({field,label,value})=>
                   <div key={field}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
                   : detail.length>0 && <small>{detail.map(item=>item.value).join(' · ')}</small>}
-                <div className={styles.ticketAmount}>{pricing ? t('Actualizando precio…','Updating price…')
-                  : priceError ? t('Precio sin confirmar','Price unconfirmed') : price ? catalogMoney(price.amountMinor,price.currency,locale)
+                <div className={styles.ticketAmount}>{loading ? t('Actualizando precio…','Updating price…')
+                  : failed ? t('Precio sin confirmar','Price unconfirmed') : price ? catalogMoney(price.amountMinor,price.currency,locale)
                     : pending ? t('En solicitud','Requested') : t('No disponible para este mercado','Unavailable in this market')}</div>
               </th>
             </tr>
