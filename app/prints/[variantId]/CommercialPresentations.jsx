@@ -166,8 +166,8 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         <span id={controlId+'-types'}>{t('Tipo de impresión','Print type')}</span>
         <div role="group" aria-labelledby={controlId+'-types'}>
           {Object.keys(printTypeNames).filter(key=>groups.has(key)).map(key=>
-            <button type="button" key={key} aria-pressed={key===type}
-              onClick={()=>choose(closestPrint(groups.get(key),shown))}>{t(...printTypeNames[key])}</button>)}
+            <Button type="button" size="sm" kind={key===type ? 'primary' : 'tertiary'} key={key} aria-pressed={key===type}
+              onClick={()=>choose(closestPrint(groups.get(key),shown))}>{t(...printTypeNames[key])}</Button>)}
         </div>
       </div>}
       <header className={styles.heading}>
@@ -305,7 +305,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
       kind={feedback==='added' ? 'success' : 'error'}
       title={feedback==='added' ? t('Agregado al carrito','Added to cart') : t('No se pudo agregar la l\u00e1mina.','Could not add the print.')}
       closeLabel={t('Cerrar notificaci\u00f3n','Close notification')} onClose={()=>setStatus(null)} />}
-    {preview ? configuration : <div className={styles.purchasePanel}>
+    {preview ? configuration : <div className={styles.purchasePanel} data-mobile-purchase-actions="true" data-in-flow="true">
       <PrintConfiguration name={artworkTitle} price={priceText}
         summary={configurationSummary}>{configuration}</PrintConfiguration>
       <div className={styles.wallActions}>

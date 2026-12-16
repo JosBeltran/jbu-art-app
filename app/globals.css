@@ -271,9 +271,10 @@ body {
   }
   [data-mobile-purchase-actions="true"] > div { flex: 1 1 100%; }
   [data-mobile-purchase-actions="true"] > .cds--btn { max-width: 100%; }
-  body:has([data-mobile-purchase-actions="true"]) .jbu-above-bottom-nav {
+  body:has([data-mobile-purchase-actions="true"]:not([data-in-flow="true"])) .jbu-above-bottom-nav {
     padding-bottom: calc(10rem + env(safe-area-inset-bottom, 0px));
   }
+  body:has([data-mobile-purchase-actions="true"][data-in-flow="true"]) .jbu-above-bottom-nav { padding-bottom: 0; }
   /* Carbon portals own the footer while curation is open. */
   body:has([data-mobile-curation-open="true"]) [data-mobile-purchase-actions="true"] {
     visibility: hidden;
