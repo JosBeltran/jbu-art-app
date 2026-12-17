@@ -1,16 +1,16 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Accordion, AccordionItem, Button, Theme, Tile } from '@carbon/react'
+import { Accordion, AccordionItem, Button, Tile } from '@carbon/react'
 import { ArrowLeft, Close, Grid, Save, ZoomFit, ZoomReset } from '@carbon/icons-react'
 import styles from './WallSpace.module.css'
 import atmosphere from '../PrintWall.module.css'
 
 export function CurationLayout({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
-  return <Theme theme="g100" className={`jbu-dark ${atmosphere.wall} ${styles.fullPage}`}
+  return <section className={`${atmosphere.wall} ${styles.fullPage}`}
     aria-labelledby={labelledBy} data-mobile-curation-open="true">
     {children}
-  </Theme>
+  </section>
 }
 
 type HeaderProps = {

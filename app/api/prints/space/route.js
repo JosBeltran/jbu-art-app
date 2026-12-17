@@ -1,3 +1,4 @@
+import {printError} from '@/lib/printRead'
 import {createHash} from 'node:crypto'
 import {resolveMediaUrl} from '@/lib/artworkMedia'
 import {getRequestUser,serviceClient} from '@/lib/offersAuth'
@@ -128,7 +129,7 @@ export async function GET(request) {
       headers:{'Server-Timing':`print_data;dur=${(dataReady-started).toFixed(1)}, print_page;dur=${(performance.now()-dataReady).toFixed(1)}`},
     })
   } catch(error) {
-    console.error('[print-space]',error?.code || error?.message)
+    console.error('[print-space]',JSON.stringify(printError(error)))
     return Response.json({error:'space_unavailable'},{status:503})
   }
 }

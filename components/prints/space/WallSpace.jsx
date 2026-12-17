@@ -11,13 +11,13 @@ import {marketCurrency} from '@/lib/market'
 import {authHeaders} from '@/lib/authHeaders'
 import {useShipping} from '@/components/shipping/ShippingProvider'
 import {createMarketSession,fetchMarketRows} from '@/lib/curation/marketSession'
-import {curationConfiguration,curationCountry,curationCurrencies,indexMarket,createQuoteSelector} from '@/lib/curation/repricing'
+import {catalogCardOffer,curationConfiguration,curationCountry,curationCurrencies,indexMarket,createQuoteSelector} from '@/lib/curation/repricing'
 import {templatePath} from '@/lib/curation/template'
 import {renderScenePreview} from '@/lib/curation/scenePreview'
 import {roomPhotoData,saveSpace} from './savedSpace'
 import PhotoCalibration from './PhotoCalibration'
 import CompositionSummary from './CompositionSummary'
-import {Button,Checkbox,ComposedModal,FileUploaderButton,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Tile,Toggle} from '@carbon/react'
+import {Button,Checkbox,ComposedModal,FileUploaderButton,Loading,InlineLoading,InlineNotification,ModalBody,ModalFooter,ModalHeader,Select,SelectItem,Tab,TabList,TabPanel,TabPanels,Tabs,TextInput,Tile,Toggle} from '@carbon/react'
 import {useI18n} from '@/components/I18nProvider'
 import {useCurrency} from '@/components/CurrencyProvider'
 import {Add,AlignHorizontalCenter,ArrowLeft,Camera as CameraIcon,CenterToFit,Close,Copy,Cube,Grid,Home,Image,Maximize,Minimize,PaintBrush,Receipt,Ruler,SettingsAdjust,ShoppingCart,TrashCan,Undo,Upload,WarningAlt} from '@carbon/icons-react'
@@ -62,19 +62,25 @@ function relativePoint(node,event) {
   return [clamp((event.clientX-rect.left)/rect.width),clamp((event.clientY-rect.top)/rect.height)]
 }
 
-function Layer({row,projection,stage,active,preview=false,disabled=false,label,onActive,onMove,onEnd,onKeyDown}) {
+function PieceAction({icon:Icon,label,disabled,onClick}) {
+  return <button type="button" title={label} aria-label={label} disabled={disabled} onClick={onClick}>
+    <Icon size={16} />
+  </button>
+}
+
+function Layer({row,projection,stage,active,preview=false,disabled=false,busy=false,label,onActive,onMove,onEnd,onKeyDown}) {
   const pointer=useRef(null)
   const frame=row.geometry.visual ? 0 : visualFrameWidth(row.geometry)
   const [width,height]=wallItemDimensions(row.geometry)
   const appearance=mockupAppearance(row.geometry,row.geometry.borderMm,row.geometry.framed)
   const insetX=10*frame/width,insetY=10*frame/height
   const h=100*height/width
-  return <button type="button" className={`${styles.layer} ${active ? styles.layerActive : ''} ${preview ? styles.layerPreview : ''}`} disabled={disabled} aria-label={label} aria-keyshortcuts={onKeyDown ? "ArrowLeft ArrowRight ArrowUp ArrowDown" : undefined} aria-pressed={preview ? undefined : active}
+  return <button type="button" className={`${styles.layer} ${active ? styles.layerActive : ''} ${preview ? styles.layerPreview : ''}`} disabled={disabled} aria-busy={busy} aria-label={label} aria-keyshortcuts={onKeyDown ? "ArrowLeft ArrowRight ArrowUp ArrowDown" : undefined} aria-pressed={preview ? undefined : active}
     style={{width:100,height:h,overflow:row.geometry.visual ? "visible" : undefined,border:0,background:appearance?.frameColor || 'white',touchAction:'none',
       visibility:projection ? undefined : 'hidden',
       transform:projection ? roomPrintMatrix(projection.corners,...stage,100,h) : undefined}}
-    onClick={onActive} onKeyDown={onKeyDown} onPointerDown={event=>{
-      if(event.button!==0 || pointer.current)return
+    onClick={onActive} onKeyDown={busy ? undefined : onKeyDown} onPointerDown={event=>{
+      if(disabled || busy || event.button!==0 || pointer.current)return
       pointer.current={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false}
       event.currentTarget.setPointerCapture(event.pointerId)
     }}
@@ -94,6 +100,7 @@ function Layer({row,projection,stage,active,preview=false,disabled=false,label,o
       </span>
     </span>
     </PhysicalSurface>
+    {busy && <span className={styles.pieceBusy} aria-hidden="true"><Loading small withOverlay={false} /></span>}
   </button>
 }
 
@@ -156,7 +163,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const artworkIds=useMemo(()=>artworkKey ? artworkKey.split(',') : [],[artworkKey])
   useEffect(()=>{marketSession.select(artworkIds)},[marketSession,artworkIds])
   useEffect(()=>()=>marketSession.stop(),[marketSession])
-  const priceLoading=artworkIds.some(id=>!catalog.has(id))
+  const optionsLoading=artworkIds.some(id=>!catalog.has(id))
   const priceError=artworkIds.some(id=>catalog.get(id)?.error)
   const marketRows=useMemo(()=>artworkIds.flatMap(id=>catalog.get(id)?.rows || []),[catalog,artworkIds])
   // Re-evaluate scheduled price windows without fetching the catalog on a drag.
@@ -464,11 +471,32 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
 
   // Technical formats are only needed when a placed piece has no purchasable
   // variant matching the specification to apply.
-  const formatIds=!priceLoading && !priceError && target && (showConfiguration || (panel==='piece' && showPiecePanel)) && country && chargeCurrency
+  const [actionId,setActionId]=useState(null)
+  const hideActions=useRef(null)
+  useEffect(()=>()=>clearTimeout(hideActions.current),[])
+  function revealActions(id){
+    clearTimeout(hideActions.current)
+    setActionId(id)
+  }
+  function leaveActions(id){
+    clearTimeout(hideActions.current)
+    hideActions.current=setTimeout(()=>setActionId(current=>current===id ? null : current),180)
+  }
+  useEffect(()=>{
+    if(!actionId)return
+    function dismiss(event){
+      if(!event.target.closest?.('[data-piece-tools]'))revealActions(null)
+    }
+    document.addEventListener('pointerdown',dismiss,true)
+    return ()=>document.removeEventListener('pointerdown',dismiss,true)
+  },[actionId])
+  const actionPiece=wallItems.find(row=>row.instanceId===actionId)
+  const actionTarget=wallPrintSpecification(actionPiece?.variant)
+  const formatIds=!optionsLoading && !priceError && actionTarget && actionPiece && country && chargeCurrency
     ? [...new Set(wallItems.flatMap((row,index)=>{
-      if(!row.variant || row.instanceId===active.instanceId || row.artworkId in formats)return []
+      if(!row.variant || row.instanceId===actionPiece.instanceId || row.artworkId in formats)return []
       const result=resolveWallPrintSpecification(quote.items[index].options.filter(option=>option.previewGeometry),
-        row.variant,target,active.variant.previewGeometry,null,country,chargeCurrency)
+        row.variant,actionTarget,actionPiece.variant.previewGeometry,null,country,chargeCurrency)
       return result.variant ? [] : [row.artworkId]
     }))].sort().join(',') : ''
   useEffect(()=>{
@@ -490,15 +518,15 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   },[formatIds,sourceArtworkId,country,chargeCurrency])
 
   function applySpecification() {
-    if(!target)return
+    if(!actionTarget || optionsLoading || priceError || formatIds)return
     const outcomes={}
     let applied=0
     const next=wallItems.map((row,index)=>{
-      if(!row.variant || row.instanceId===active.instanceId)return row
+      if(!row.variant || row.instanceId===actionPiece.instanceId)return row
       const options=quote.items[index].options.filter(option=>option.previewGeometry)
-      const result=resolveWallPrintSpecification(options,row.variant,target,active.variant.previewGeometry,formats[row.artworkId],country,chargeCurrency)
+      const result=resolveWallPrintSpecification(options,row.variant,actionTarget,actionPiece.variant.previewGeometry,formats[row.artworkId],country,chargeCurrency)
       if(!result.variant) {
-        outcomes[row.instanceId]={variantId:row.variant.id,status:result.status,referenceVariantId:active.variant.id}
+        outcomes[row.instanceId]={variantId:row.variant.id,status:result.status,referenceVariantId:actionPiece.variant.id}
         return row
       }
       applied++
@@ -514,10 +542,13 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const selection=wallItems.map((row,index)=>{
     const outcome=currentResult?.outcomes[row.instanceId]
     const pending=outcome?.status==='pending' && outcome.variantId===row.variant?.id ? outcome : null
-    const offer=pending ? null : quote.items[index].offer
+    const loading=!catalog.has(row.artworkId)
+    const offer=pending ? null : loading ? catalogCardOffer(row,country,chargeCurrency) : quote.items[index].offer
     return {row,id:row.instanceId,title:name(row),pending,offer,price:offer?.price,
-      pricing:!catalog.has(row.artworkId),priceError:Boolean(catalog.get(row.artworkId)?.error)}
+      pricing:loading && !offer,priceError:Boolean(catalog.get(row.artworkId)?.error)}
   })
+  const activeLoading=Boolean(active && !catalog.has(active.artworkId))
+  const priceLoading=optionsLoading && selection.some(item=>!item.offer)
   const scenePieces=visibleResult.map(({row,projection})=>{
     const target=drag?.positions[row.instanceId]
     return {row,projection:target ? placeWallItem(scene,row.geometry,target).projection : projection}
@@ -533,13 +564,13 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const activePrice=ready.find(item=>item.id===active?.instanceId)?.price
   const purchasable=bundleWallPrints(ready.map(item=>({...item.row,variant:item.offer.variant})))
   const expectedAmounts=Object.fromEntries(ready.map(({offer})=>[offer.variant.id,offer.price.amountMinor]))
-  const total=ready.length===wallItems.length ? quote.total : null
-  const partial=!priceLoading && !priceError && ready.length>0 && total===null
   const availableTotal=ready.reduce((sum,item)=>sum+item.price.amountMinor,0)
+  const total=ready.length===wallItems.length ? availableTotal : null
+  const partial=!optionsLoading && !priceError && ready.length>0 && total===null
   const partialKey=partial ? JSON.stringify([country,chargeCurrency,purchasable,expectedAmounts,selection.filter(item=>!item.offer).map(item=>item.id)]) : null
   const partialConfirmed=!partial || confirmedPartial===partialKey
   let shippingIncluded=false
-  if(fullPage && shipping.loaded && !shipping.error && !priceLoading && !priceError &&
+  if(fullPage && shipping.loaded && !shipping.error && !optionsLoading && !priceError &&
     ready.length && (total!==null || (selectionOpen && partial && partialConfirmed))) {
     try {
       const {options}=resolveCartShipping({
@@ -619,11 +650,11 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       return {...previous,outcomes}
     })
   }
-  function discard() {
-    if(!active)return
-    setWallItems(previous=>previous.filter(row=>row.instanceId!==active.instanceId))
-    setActiveInstanceId(wallItems.find(row=>row.instanceId!==active.instanceId)?.instanceId || '')
-    clearOutcome(active.instanceId)
+  function discard(piece) {
+    revealActions(null)
+    setWallItems(previous=>previous.filter(row=>row.instanceId!==piece.instanceId))
+    if(active?.instanceId===piece.instanceId)setActiveInstanceId(wallItems.find(row=>row.instanceId!==piece.instanceId)?.instanceId || '')
+    clearOutcome(piece.instanceId)
     setCartStatus('')
   }
   function pointerCenter(event) {
@@ -643,6 +674,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     return point.map((value,index)=>clamp(center[index]+value-origin[index]))
   }
   function applyPositions(positions,kind='move') {
+    if(wallItems.some(row=>row.instanceId in positions && !catalog.has(row.artworkId)))return
     const centers=Object.fromEntries(wallItems.filter(row=>row.instanceId in positions)
       .map(row=>[row.instanceId,row.center]))
     setPreviousPositions({kind,centers})
@@ -681,7 +713,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     setArrangeMessage('')
     setDrag(null)
     setCamera(false)
-    setCandidate({row,center,replaceId:replacing?.instanceId})
+    const cardMarket={country,currency:chargeCurrency,variantId:row.variant?.id}
+    setCandidate({row:{...row,cardMarket},center,replaceId:replacing?.instanceId})
   }
   function selectPiece(id) {
     if(mode==='room')setPinnedScene(chosen)
@@ -768,7 +801,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
 
   async function persistSpace(event) {
     event.preventDefault()
-    if(saving.current || priceLoading || priceError || !saveName.trim() || !wallItems.length)return
+    if(saving.current || optionsLoading || priceError || !saveName.trim() || !wallItems.length)return
     saving.current=true
     setSaveStatus('saving')
     let savedPrivately=false
@@ -918,11 +951,11 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         : t('Ampliar muro','Expand wall')} onClick={()=>setExpandedWall(!expandedWall)} />}
     {(showPiecePanel || fullPage) && wall && wallItems.length>1 &&
       <Button kind="ghost" size="sm" hasIconOnly renderIcon={AlignHorizontalCenter}
-        iconDescription={t('Alinear en fila','Align in a row')} onClick={arrangeRow} />}
+        iconDescription={t('Alinear en fila','Align in a row')} disabled={optionsLoading} onClick={arrangeRow} />}
     {(showPiecePanel || fullPage) && wall && previousPositions &&
       <Button kind="ghost" size="sm" hasIconOnly renderIcon={Undo}
         iconDescription={previousPositions.kind==='align' ? t('Deshacer alineación','Undo alignment')
-          : t('Deshacer movimiento','Undo move')} onClick={undoPositions} />}
+          : t('Deshacer movimiento','Undo move')} disabled={optionsLoading} onClick={undoPositions} />}
   </>
   const calibrationControls=photo && <div className={styles.section}>
     <p>{t('Ajusta las esquinas a tu zona de referencia. Ingresa solo el ancho o el alto real del área marcada en cm. Calcularemos la otra medida según la proporción del área y ajustaremos la escala de los prints.',
@@ -967,22 +1000,9 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         <Select id={control+'-piece'} labelText={t('Pieza activa','Active piece')} value={active.instanceId} onChange={event=>selectPiece(event.target.value)}>
           {wallItems.map((row,index)=><SelectItem key={row.instanceId} value={row.instanceId} text={(index+1)+'. '+name(row)} />)}
         </Select>
-        <div className={styles.actions}>
-          {target && wallItems.some(row=>row.variant && row.instanceId!==active.instanceId) &&
-            <Button kind="tertiary" size="sm" hasIconOnly renderIcon={PaintBrush} tooltipPosition="bottom"
-              iconDescription={t('Aplicar especificación a las demás piezas','Apply specification to other pieces')}
-              disabled={priceLoading || priceError || Boolean(formatIds)} onClick={applySpecification} />}
-          {active.variant && <Button kind="ghost" size="sm" hasIconOnly renderIcon={Copy} tooltipPosition="bottom"
-            iconDescription={t('Duplicar print','Duplicate print')} disabled={wallItems.length>=maxWallItems} onClick={()=>insert(active)} />}
-          {fullPage && wall && <Button kind="ghost" size="sm" hasIconOnly renderIcon={CenterToFit}
-            iconDescription={t('Centrar pieza','Center piece')}
-            disabled={!placeWallItem(scene,active.geometry,wall.center).projection}
-            onClick={()=>applyPositions({[active.instanceId]:wall.center})} />}
-          <Button kind="ghost" size="sm" hasIconOnly renderIcon={TrashCan} tooltipPosition="bottom"
-            iconDescription={t('Quitar pieza','Remove piece')} onClick={discard} />
-        </div>
         <p className={fullPage ? styles.pieceMeasure : undefined}>{wallItemDimensions(active.geometry).map(cm=>new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(cm)).join(' × ')} cm{activePrice && ' · '+priceLabel(activePrice)}</p>
-        {!priceLoading && !priceError && !activeQuote?.offer && <p role="status">{t('Esta configuración no está disponible para el mercado seleccionado.','This configuration is unavailable in the selected market.')}</p>}
+        {activeLoading && <InlineLoading description={t('Cargando opciones del print…','Loading print options…')} />}
+        {!optionsLoading && !priceError && !activeQuote?.offer && <p role="status">{t('Esta configuración no está disponible para el mercado seleccionado.','This configuration is unavailable in the selected market.')}</p>}
         {!activeQuote?.offer && selectedOptions.length>0 && <Select id={control+'-alternatives'} value=""
           labelText={t('Configuraciones alternativas','Alternative configurations')} onChange={event=>{
             const next=selectedOptions.find(row=>row.id===event.target.value)
@@ -1011,7 +1031,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
               if(next)updateActive({...active,...printItem(next,selectedOptions,sources)})
             }}>
             {!current && <SelectItem value="" text={t('Seleccionar','Select')} />}
-            {options.map(({value})=><SelectItem key={value} value={value} text={customerPrintLabel(field,value,t)} />)}
+            {options.map(({value,compatible})=><SelectItem key={value} value={value} text={customerPrintLabel(field,value,t)+(options.length===1 || compatible ? '' : t(' \u00b7 Ajusta opciones',' \u00b7 Adjusts options'))} />)}
           </Select>
         })}</div>}
       </section>
@@ -1060,7 +1080,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
                 disabled={wallItems.length>=maxWallItems} onClick={()=>{setRevealedPrint(null);previewPrint(row)}} />
             </div>
             {fullPage && active && <Button kind="ghost" size="sm" className={styles.replacePrint}
-              onClick={()=>previewPrint(row,active)}>{t('Reemplazar activa','Replace active')}</Button>}
+              disabled={activeLoading} onClick={()=>previewPrint(row,active)}>{t('Reemplazar activa','Replace active')}</Button>}
           </article>)}</div>
         {currentSearch?.nextOffset!=null && !relatedError && <div ref={moreRef}><Button kind="tertiary" size="sm" disabled={loading}
           onClick={()=>setPage({key:searchKey,offset:currentSearch.nextOffset})}>
@@ -1094,7 +1114,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       {wallItems.some(row=>row.unavailableVariantId) && <InlineNotification kind="warning" lowContrast hideCloseButton
         title={t('Algunas presentaciones guardadas ya no están disponibles.','Some saved presentations are no longer available.')}
         subtitle={t('Puedes reemplazarlas por prints del catálogo.','You can replace them with prints from the catalog.')} />}
-      {!priceLoading && !priceError && total===null && <p role="status">
+      {!optionsLoading && !priceError && total===null && <p role="status">
         {t('Los prints sin precio para tu destino o moneda siguen en la visualización.','Prints without a price for your destination or currency stay in the arrangement.')}
       </p>}
       {cartStatus==='error' && <InlineNotification lowContrast kind="error" hideCloseButton
@@ -1131,7 +1151,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           </Select>
         </div>
       </details>
-      <small role="status">{origin && country!==origin && !priceLoading && !priceError && ready.length>0
+      <small role="status">{origin && country!==origin && !optionsLoading && !priceError && ready.length>0
         ? t('Los precios se han actualizado para tu país.','Prices have been updated for your country.') : ''}</small></div>}
       {savedSpace?.isTemplate && !shoppingTemplate && <p role="status">{t('Estás editando una copia. La plantilla original no cambiará.','You are editing a copy. The original template will not change.')}</p>}
       <div ref={xrOverlay} style={ar==='running'?{position:'fixed',bottom:'1rem',left:'1rem',right:'1rem',background:'var(--cds-layer)',padding:'1rem'}:{display:'none'}}>
@@ -1145,7 +1165,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         <p>{wallItems.length
           ? t('Guárdala en tu perfil para retomarla después.','Save it to your profile to continue later.')
           : t('Los cambios se perderán al cerrar.','Your changes will be lost when you close.')}</p>
-        {priceLoading && <InlineLoading description={t('Actualizando precios…','Updating prices…')} />}
+        {optionsLoading && <InlineLoading description={t('Cargando opciones del print…','Loading print options…')} />}
         {priceError && <Button kind="ghost" size="sm" onClick={marketSession.retry}>
           {t('Reintentar precios','Retry prices')}</Button>}
         {wallItems.length>0 && <>
@@ -1181,7 +1201,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
         {saveStatus==='local-saved' && <InlineNotification kind="success" lowContrast hideCloseButton
           title={t('Tu copia se guardó en este dispositivo.','Your copy was saved on this device.')} />}
         <div className={styles.actions}>
-          {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||priceLoading||priceError||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>
+          {wallItems.length>0 && <Button type="submit" size="sm" disabled={saveStatus==='saving'||optionsLoading||priceError||!saveName.trim()||(publishTemplate && photo && !confirmPhoto)}>
             {saveStatus==='saving' ? t('Guardando…','Saving…') : publishTemplate ? t('Guardar y publicar plantilla','Save and publish template') : t('Guardar y cerrar','Save and close')}
           </Button>}
           <Button type="button" size="sm" kind="secondary" disabled={saveStatus==='saving'} onClick={fullPage ? onExit : onClose}>
@@ -1222,7 +1242,20 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
                   {mode==='photo' && !candidate && <PhotoCalibration rectangle={rectangle} onChange={setRectangle}
                     empty={preparingPhoto || !stage?.every(value=>value>0) || !hasVisiblePiece} />}
                   {stage?.every(value=>value>0) && scenePieces.map(({row,projection})=>{
-                    return <Layer key={row.instanceId} row={row}
+                    if(!projection?.corners)return null
+                    const id=row.instanceId
+                    const busy=!catalog.has(row.artworkId)
+                    const [left,right]=projection.corners
+                    const x=(left[0]+right[0])*stage[0]/2
+                    const y=Math.min(left[1],right[1])*stage[1]
+                    return <div key={id} data-piece-tools={id} className={styles.pieceGroup}
+                      onPointerEnter={event=>{if(event.pointerType!=='touch')revealActions(id)}}
+                      onPointerDown={()=>revealActions(id)}
+                      onPointerLeave={event=>{if(event.pointerType!=='touch')leaveActions(id)}}
+                      onFocus={()=>revealActions(id)}
+                      onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))leaveActions(id)}}
+                      onKeyDown={event=>{if(event.key==='Escape')revealActions(null)}}>
+                    <Layer row={row} busy={busy}
                       projection={projection}
                       stage={stage} active={row.instanceId===active?.instanceId} disabled={Boolean(candidate) || preparingPhoto} label={name(row)}
                       onActive={()=>selectPiece(row.instanceId)}
@@ -1245,6 +1278,20 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
                         }
                         setDrag(null)
                       }} />
+                    {actionId===id && !drag && !candidate && !preparingPhoto &&
+                      <div className={styles.pieceActions} role="group" aria-label={name(row)}
+                        style={{left:`clamp(5.25rem, ${x}px, 100% - 5.25rem)`,top:`max(2.75rem, ${y-3}px)`}}>
+                        <PieceAction icon={PaintBrush} label={t('Aplicar estilo a las dem\u00e1s piezas','Apply style to other pieces')}
+                          disabled={!actionTarget || optionsLoading || priceError || Boolean(formatIds) || !wallItems.some(other=>other.variant && other.instanceId!==id)}
+                          onClick={applySpecification} />
+                        <PieceAction icon={Copy} label={t('Duplicar print','Duplicate print')}
+                          disabled={busy || !row.variant || wallItems.length>=maxWallItems} onClick={()=>insert(row)} />
+                        <PieceAction icon={CenterToFit} label={t('Centrar pieza','Center piece')}
+                          disabled={busy || !wall || !placeWallItem(scene,row.geometry,wall.center).projection}
+                          onClick={()=>applyPositions({[id]:wall.center})} />
+                        <PieceAction icon={TrashCan} label={t('Quitar pieza','Remove piece')} onClick={()=>discard(row)} />
+                      </div>}
+                    </div>
                   })}
                   {priceLabels.map(({id,text,center,top,title})=><span key={id} data-piece-price={id}
                     className={styles.scenePrice} style={{left:center,top}}>
