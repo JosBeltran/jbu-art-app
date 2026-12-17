@@ -1,8 +1,4 @@
 .wall {
-  background:
-    radial-gradient(ellipse at 0% 106%,light-dark(
-      color-mix(in srgb,var(--jbu-accent) 30%,transparent),
-      color-mix(in srgb,var(--jbu-action) 45%,transparent)
-    ),transparent 58%),
-    var(--cds-background);
+  background: var(--cds-background);
+  color: var(--cds-text-primary);
 }

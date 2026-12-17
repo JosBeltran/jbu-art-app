@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     '192.168.68.102:3000',
     '192.168.68.106:3000',
     '192.168.68.106',
+    '192.168.1.148',
   ],
   images: {
     // Los originales se conservan intactos en Supabase; aquí solo se generan

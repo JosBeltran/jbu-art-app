@@ -132,9 +132,9 @@
   --color-jbu-accent: var(--jbu-accent);
 
   /* Utilidades font-sans/font-serif/font-mono → variables IBM Plex cargadas en app/layout.tsx */
-  --font-sans: var(--font-plex-sans);
+  --font-sans: var(--font-plex-sans), "IBM Plex Sans", sans-serif;
   --font-serif: var(--font-plex-serif);
-  --font-mono: var(--font-plex-mono);
+  --font-mono: var(--font-plex-mono), "IBM Plex Mono", monospace;
 }
 
 body {

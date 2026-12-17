@@ -1,3 +1,4 @@
+import {printError} from '@/lib/printRead'
 import {getPublicPrintCollection} from '@/lib/publicPrintDiscovery.server'
 import {pageSize} from '@/lib/printPage'
 
@@ -10,7 +11,7 @@ export async function GET(request){
     const page=await getPublicPrintCollection(params,params.get('currency'),params.get('lang'),offset)
     return Response.json(page,{headers:{'Cache-Control':'private, no-store'}})
   }catch(error){
-    console.error('[prints] Page failed',error.code || error.name)
+    console.error('[prints] Page failed',printError(error))
     return Response.json({error:'collection_unavailable'},{status:503})
   }
 }
