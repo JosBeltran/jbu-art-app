@@ -164,8 +164,8 @@ export default function AdminMerchantPage() {
           {!loading && !failed && (
             <>
               <p>
-                <Tag type="green">{t(`Productos elegibles: ${eligible.length}`, `Eligible products: ${eligible.length}`)}</Tag>{' '}
-                <Tag type="red">{t(`Productos excluidos: ${excluded.length}`, `Excluded products: ${excluded.length}`)}</Tag>
+                <Tag type="green">{t(`Originales elegibles: ${eligible.length}`, `Eligible originals: ${eligible.length}`)}</Tag>{' '}
+                <Tag type="red">{t(`Originales excluidos: ${excluded.length}`, `Excluded originals: ${excluded.length}`)}</Tag>
               </p>
               {excluded.length > 0 && (
                 <StructuredListWrapper>
@@ -208,6 +208,10 @@ export default function AdminMerchantPage() {
                 <Tag type="green">{t(`Variantes elegibles: ${prints.eligible}`, `Eligible variants: ${prints.eligible}`)}</Tag>{' '}
                 <Tag type="red">{t(`Variantes excluidas: ${prints.excluded.length}`, `Excluded variants: ${prints.excluded.length}`)}</Tag>
               </p>
+              {!loading && !failed && !prints.incomplete && (
+                <p>{t(`Total elegible (originales y láminas): ${eligible.length + prints.eligible}`,
+                  `Total eligible (originals and prints): ${eligible.length + prints.eligible}`)}</p>
+              )}
               {prints.excluded.length > 0 && (
                 <StructuredListWrapper>
                   <StructuredListHead>
