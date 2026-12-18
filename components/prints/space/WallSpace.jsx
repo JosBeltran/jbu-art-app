@@ -40,6 +40,16 @@ const pieceFields=['size','frame','border','paper']
 const emptySources={}
 const blankWall={id:'blank-wall',width:1200,height:800,
   placement:{corners:[[0,0],[1,0],[1,1],[0,1]],center:[.5,.5],widthCm:300,heightCm:200}}
+const compactQuery='(max-width: 53.99rem)'
+function subscribeCompact(notify) {
+  if (!window.matchMedia) return ()=>{}
+  const media=window.matchMedia(compactQuery)
+  media.addEventListener('change',notify)
+  return ()=>media.removeEventListener('change',notify)
+}
+const isCompact=()=>Boolean(window.matchMedia?.(compactQuery).matches)
+const serverCompact=()=>false
+
 const views=[['space','Espacio','Space',Image],['selection','Selección','Selection',Receipt]]
 const fullPhoto=[0,0,1,1]
 const defaultRectangle=[.18,.15,.82,.78]
@@ -118,6 +128,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const preference=useCurrency()
   const shipping=useShipping()
   const {globalCountries}=shipping
+  const compactPage=useSyncExternalStore(subscribeCompact,isCompact,serverCompact) && fullPage
   const [market,setMarket]=useState(null)
   const [marketCurrencyChoice,setMarketCurrencyChoice]=useState(null)
   const control=useId()
@@ -215,7 +226,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const [rectangle,setRectangle]=useState(restored?.rectangle || defaultRectangle)
   const [measurement,setMeasurement]=useState(null)
   const [panel,setPanel]=useState(initial ? 'piece' : 'prints')
-  const [showPrices,setShowPrices]=useState(true)
+  const [pricePreference,setPricePreference]=useState(null)
+  const showPrices=pricePreference ?? !compactPage
   const [showGuides,setShowGuides]=useState(true)
   const [revealedPrint,setRevealedPrint]=useState(null)
   const [candidate,setCandidate]=useState(null)
@@ -933,7 +945,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const outsideArea=showPiecePanel && wall && result.find(item=>item.reason)
   const wallControls=<>
     {wallItems.length>0 && !preparingPhoto && <Button type="button" size="sm" kind={showPrices?'secondary':'ghost'}
-      className={styles.priceToggle} aria-pressed={showPrices} onClick={()=>setShowPrices(value=>!value)}>
+      className={styles.priceToggle} aria-pressed={showPrices} onClick={()=>setPricePreference(!showPrices)}>
       {t('Precios','Prices')}
     </Button>}
     {outsideArea && <Button kind="ghost" size="sm" hasIconOnly renderIcon={WarningAlt}
@@ -993,6 +1005,9 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const shellProps = fullPage
     ? {labelledBy:control+'-page-title'}
     : {open:true,size:'lg',className:styles.modal,onClose:requestClose,preventCloseOnClickOutside:true}
+  const singleSummaryPrice=compactPage && showConfiguration && !catalogOpen && wallItems.length===1 &&
+    !shoppingTemplate && !partial && !priceLoading && !priceError && activePrice && total===activePrice.amountMinor
+  const compactChoices=compactPage && active?.variant ? customerPrintChoices(active.variant) : {}
   const catalogLabel=t('Más láminas','More prints')
   const catalogId=control+'-catalog'
   const toggleCatalog=()=>setPanel(catalogOpen ? 'piece' : 'prints')
@@ -1368,7 +1383,13 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       </>}
       {fullPage && panelStatus}
       </div>
-      {showConfiguration && <CurationPiecePanel label={t('Configuración','Configuration')}>
+      {showConfiguration && <CurationPiecePanel label={t('Configuración','Configuration')}
+        summary={compactPage ? <span className={styles.pieceSummary}>
+          <strong>{name(active)}</strong>
+          {activePrice && !priceLoading && !priceError && <strong>{priceLabel(activePrice)}</strong>}
+          <span>{['size','frame','border'].filter(field=>compactChoices[field]!=null && compactChoices[field]!=='')
+            .map(field=>customerPrintLabel(field,compactChoices[field],t)).join(' · ') || t('Configuración','Configuration')}</span>
+        </span> : undefined}>
         {pieceControls}{pieceWarnings}{pieceOutcomes}
       </CurationPiecePanel>}
       {catalogOpen && <aside id={catalogId} className={styles.catalogDrawer} aria-label={catalogLabel}>
@@ -1398,7 +1419,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       </div>}
       </div>
     </Body>
-    {!closeOpen && <Footer className={styles.footer} data-shopping={shoppingTemplate}>
+    {!closeOpen && <Footer className={styles.footer} data-room={mode==='room'} data-shopping={shoppingTemplate}>
       {fullPage && <div className={styles.spaceFooter}>
         {mode==='room' ? <Button className={styles.uploadWallButton} kind="tertiary" size="md" renderIcon={Upload} disabled={Boolean(candidate)}
           onClick={()=>{setSelectionOpen(false);changeSpace('photo')}}>{t('Subir mi pared','Upload my wall')}</Button>
@@ -1407,26 +1428,26 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
             <span className={styles.extraPhotoActions}>{photoControls}{arControl}</span></> : <>{photoControls}{arControl}</>}
       </div>}
       <div className={styles.footerInfo} aria-live="polite" aria-atomic="true">
-        {fullPage && !shoppingTemplate && <span className={styles.footerCaption}>{t('Total','Total')}</span>}
+        {fullPage && !shoppingTemplate && !singleSummaryPrice && <span className={styles.footerCaption}>{t('Total','Total')}</span>}
         {shoppingTemplate && <span className={styles.footerCaption}>
           {selectionOpen
             ? (partial && partialConfirmed ? t('Total de piezas disponibles','Total for available prints') : t('Total','Total'))
             : (wallItems.length===1 ? t('1 lámina','1 print') : wallItems.length+' '+t('láminas','prints'))+' · '+marketName}
         </span>}
-        <strong className={styles.footerPrice}>
+        {!singleSummaryPrice && <strong className={styles.footerPrice}>
         {priceLoading ? <InlineLoading description={t('Actualizando precios…','Updating prices…')} />
           : priceError ? <Button kind="ghost" size="sm" onClick={marketSession.retry}>
             {t('Reintentar precios','Retry prices')}</Button>
           : (shoppingTemplate ? shoppingTotal : total)===null
             ? t('Selección no disponible completa','Full selection unavailable')
             : catalogMoney(shoppingTemplate ? shoppingTotal : total,chargeCurrency,locale)}
-        </strong>
+        </strong>}
         {shippingIncluded && <span className={styles.footerCaption}>{t('Envío incluido','Shipping included')}</span>}
       </div>
       {(shoppingTemplate || partial) && !selectionOpen ? <Button kind="primary" size="md" onClick={()=>setSelectionOpen(true)}>
         {t('Ver resumen','View summary')}
       </Button> : <Button kind="primary" size="md" renderIcon={fullPage ? ShoppingCart : undefined} disabled={priceLoading || priceError || !partialConfirmed || (!purchasable.length&&!requests.length)||cartStatus==='loading'} onClick={buySelection}>
-        {purchasable.length || !requests.length ? (shoppingTemplate ? t('Comprar esta selección','Buy this selection') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
+        {purchasable.length || !requests.length ? (shoppingTemplate && !compactPage ? t('Comprar esta selección','Buy this selection') : t('Comprar','Buy')) : t('Enviar solicitudes','Submit requests')}
       </Button>}
     </Footer>}
   </Shell>
