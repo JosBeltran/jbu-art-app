@@ -47,10 +47,10 @@ export function CurationHeader({ titleId, title, backLabel, closeLabel, saveLabe
   </header>
 }
 
-export function CurationPiecePanel({ label, children }: { label: string; children: ReactNode }) {
+export function CurationPiecePanel({ label, summary, children }: { label: string; summary?: ReactNode; children: ReactNode }) {
   return <aside className={styles.pieceDock} aria-label={label}>
     <Accordion>
-      <AccordionItem title={label} open>{children}</AccordionItem>
+      <AccordionItem key={summary ? 'compact' : 'wide'} title={summary ?? label} open={!summary}>{children}</AccordionItem>
     </Accordion>
   </aside>
 }
