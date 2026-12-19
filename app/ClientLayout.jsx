@@ -7,6 +7,7 @@ import ShippingProvider from '@/components/shipping/ShippingProvider'
 import { CartProvider } from '@/context/CartContext';
 import Navbar from "@/components/Navbar";
 import AnnouncementBanner from '@/components/AnnouncementBanner';
+import GoogleOneTap from '@/components/auth/GoogleOneTap';
 import OAuthReturnHandler from '@/components/auth/OAuthReturnHandler';
 import { AppThemeProvider, useAppTheme } from '@/components/AppThemeProvider';
 import { I18nProvider } from '@/components/I18nProvider';
@@ -37,6 +38,7 @@ function ThemedShell({ children }) {
       <CookieConsent><CartProvider>
         {/* Termina el acceso con Google si el proveedor devuelve al usuario a otra pantalla. */}
         <OAuthReturnHandler />
+        {isStorefront && <GoogleOneTap />}
         <WelcomePromoClaimer />
 
         {showPublicHeader && <AnnouncementBanner />}
