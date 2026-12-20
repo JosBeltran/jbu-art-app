@@ -34,7 +34,7 @@ function ThemedShell({ children }) {
 
   return (
     // El tema cambia entre 'g10' (claro) y 'g100' (oscuro) según la preferencia del usuario.
-    <Theme theme={dark ? 'g10' : 'white'} className={`min-h-screen flex flex-col ${isStorefront ? 'jbu-storefront-shell' : ''} ${usesCatalogHeader(pathname) ? 'jbu-catalog-header-shell' : ''}`} style={{ backgroundColor: 'var(--cds-background)', color: 'var(--cds-text-primary)' }}>
+    <Theme theme={dark ? 'g10' : 'g100'} className={`min-h-screen flex flex-col ${isStorefront ? 'jbu-storefront-shell' : ''} ${usesCatalogHeader(pathname) ? 'jbu-catalog-header-shell' : ''}`} style={{ backgroundColor: 'var(--cds-background)', color: 'var(--cds-text-primary)' }}>
       <CookieConsent><CartProvider>
         {/* Termina el acceso con Google si el proveedor devuelve al usuario a otra pantalla. */}
         <OAuthReturnHandler />
