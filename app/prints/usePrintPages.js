@@ -19,6 +19,7 @@ export function usePrintPages(initial,key){
       try{
         const {country,currency,filters}=JSON.parse(key)
         const params=new URLSearchParams({...filters,country:country || 'ALL',currency,offset:String(offset)})
+        if(!Object.keys(filters).length)params.set('view','all')
         const response=await fetch('/api/prints/collection?'+params,{signal:controller.signal})
         if(!response.ok)throw new Error('collection_unavailable')
         const result=await response.json()
@@ -45,3 +46,4 @@ export function usePrintPages(initial,key){
     reveal:{shown:page.records.length,total:page.total,hasMore:next!==null && !loading && !failed,
       sentinel,reveal:()=>setPending(next)},retry:()=>setError(null)}
 }
+
