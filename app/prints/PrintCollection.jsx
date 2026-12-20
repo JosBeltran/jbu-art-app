@@ -1,4 +1,5 @@
 'use client'
+import {useEffect,useRef,useState} from 'react'
 import {printTypeNames} from '@/lib/productCatalog/printTypes'
 
 import PrintLoadError from './PrintLoadError'
@@ -41,6 +42,20 @@ export default function PrintCollection({ initial, cleared=false }) {
   if(cleared)request.set('view','all')
   const key=collectionQuery(request,country,chargeCurrency,locale)
   const {page,records,reveal,loading,failed,retry}=usePrintPages(initial,key)
+  const grid=useRef(null)
+  const [visible,setVisible]=useState(6)
+  // Reserve the card footprint, mounting physical previews only near the viewport.
+  useEffect(()=>{
+    if(!window.IntersectionObserver)return setVisible(Infinity)
+    const nodes=Array.from(grid.current.children)
+    if(nodes.length<=visible)return
+    const observer=new IntersectionObserver(entries=>{
+      const approaching=entries.filter(entry=>entry.isIntersecting)
+      if(approaching.length)setVisible(previous=>Math.max(previous,...approaching.map(entry=>nodes.indexOf(entry.target)+1)))
+    },{rootMargin:'480px 0px'})
+    nodes.slice(visible).forEach(node=>observer.observe(node))
+    return ()=>observer.disconnect()
+  },[records,visible])
   const {countries,facets,partial,total}=page
   const valuesFor=field=>facets[field] || []
   const choices=valuesFor('choices').flatMap(([family,kind,color,margins])=>
@@ -141,8 +156,8 @@ export default function PrintCollection({ initial, cleared=false }) {
     </PrintCatalogControls>
     {partial && <PrintLoadError partial />}
     {!loading && !failed && !partial && !records.length && <p className={styles.empty}>{t('No hay láminas disponibles para esta selección.', 'No prints are available for this selection.')}</p>}
-    <div className={styles.grid}>
-      {records.map(row => {
+    <div ref={grid} className={styles.grid}>
+      {records.map((row,index) => {
         const title = t(row.artworkTitle, row.artworkTitleEn)
         const editions = row.editions.map(value => value === 'OPEN' ? t('Edición abierta', 'Open Edition') : t('Edición limitada', 'Limited Edition'))
         const href=artworkPrintHref(row.artworkSku,{variant:row.id,country:params.get('country') || country})
@@ -150,7 +165,7 @@ export default function PrintCollection({ initial, cleared=false }) {
         const frameLabel = row.frame ? customerPrintLabel('frame',row.frame,t) : customerPrintLabel('framing',row.framing,t)
         const geometry = row.previewGeometry
         const preview = filteredFrame && row.illustration && geometry?.widthMm > 0 && geometry?.heightMm > 0
-          ? <WallArtMockup image={row.image} alt={title} variant={{...geometry,attributes:{frame_color:row.frameColor}}}
+          ? index>=visible ? <span aria-hidden="true" /> : <WallArtMockup image={row.image} alt={title} variant={{...geometry,attributes:{frame_color:row.frameColor}}}
               fit={geometry.fit} borderMm={geometry.borderMm} framed={row.framing === 'framed'}
               previewWidth={72} galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
           : null
