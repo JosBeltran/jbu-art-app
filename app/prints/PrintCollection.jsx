@@ -15,12 +15,12 @@ import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
 import EditorialCard from '@/components/catalog/EditorialCard'
 import CatalogReveal from '@/components/catalog/CatalogReveal'
 import {usePrintPages} from './usePrintPages'
-import {collectionQuery} from '@/lib/printPage'
+import {collectionQuery,changePrintFilters,presentationOptions} from '@/lib/printPage'
 import PrintCatalogControls from './PrintCatalogControls'
 import { customerPrintLabel } from '@/lib/productCatalog/customerPrintConfiguration'
 import styles from '@/app/catalog/Catalog.module.css'
 
-export default function PrintCollection({ initial }) {
+export default function PrintCollection({ initial, cleared=false }) {
   const pathname = usePathname()
   const params = useSearchParams()
   const market = useMarket()
@@ -32,55 +32,72 @@ export default function PrintCollection({ initial }) {
   const size = params.get('size') || ''
   const edition = params.get('edition') || ''
   const series = params.get('series') || ''
-  const border = params.get('border') || ''
   const paper = params.get('paper') || ''
-  const framing = params.get('framing') || ''
-  const frameColor = framing === 'unframed' ? '' : params.get('frameColor') || ''
   const sort = params.get('sort') || ''
   const phrase = query.trim().toLocaleLowerCase(locale)
   const countryNames = new Intl.DisplayNames([locale], { type: 'region' })
 
-  function update(key, value) {
-    const next = new URLSearchParams(window.location.search)
-    next.delete('page')
-    if (key === 'country') {
-      next.set(key, value || 'ALL')
-      if (value) market.setCountry(value,{navigate:false})
-      window.history.pushState(null, '', pathname + '?' + next)
-      return
-    }
-    if (key === 'framing' && value !== 'framed') next.delete('frameColor')
-    if (key === 'frameColor' && value) next.set('framing', 'framed')
-    if (key) {
-      if (value) next.set(key, value)
-      else next.delete(key)
-    } else {
-      for (const key of ['q', 'type', 'size', 'edition', 'series', 'country', 'framing', 'frameColor', 'border', 'paper']) next.delete(key)
-    }
-    window.history.replaceState(null, '', pathname + (next.size ? '?' + next : ''))
-  }
-
-  const filters = { type, size, edition, series, framing, frameColor, paper, border }
-  const key=collectionQuery(params,country,chargeCurrency,locale)
+  const request=new URLSearchParams(params.toString())
+  if(cleared)request.set('view','all')
+  const key=collectionQuery(request,country,chargeCurrency,locale)
   const {page,records,reveal,loading,failed,retry}=usePrintPages(initial,key)
   const {countries,facets,partial,total}=page
   const valuesFor=field=>facets[field] || []
+  const choices=valuesFor('choices').flatMap(([family,kind,color,margins])=>
+    margins.map(margin=>[family,kind,color,margin]))
+  const implicit=JSON.parse(key).filters.initial && page.key===key ? facets.resolved : null
+  const legacy=params.get('framing') || ''
+  const presentation=params.get('presentation') || implicit?.presentation || ''
+  const frameColor=legacy==='unframed' ? '' : params.get('frameColor') || implicit?.frameColor || ''
+  const border=params.get('border') || implicit?.border || ''
+  const filters={type,size,edition,series,presentation,frameColor,paper,border,framing:legacy}
+  const {kinds,colors,borders}=presentationOptions(choices,filters)
   const sizes=valuesFor('size')
-  const frameColors=valuesFor('frameColor')
+  const labels={
+    unframed:t('Sin marco','Unframed'),framed:t('Enmarcado','Framed'),
+    canvas:'Canvas',framedCanvas:t('Canvas enmarcado','Framed canvas'),
+    acrylic:t('Acrílico','Acrylic'),metal:'Metal',
+  }
+
+  function update(field,value){
+    const next=changePrintFilters(window.location.search,filters,choices,field,value)
+    if(!field)document.cookie='jbu-print-clear=1; Path=/; SameSite=Lax'
+    if(field==='country'){
+      next.set('country',value || 'ALL')
+      if(value)market.setCountry(value,{navigate:false})
+      window.history.pushState(null,'',pathname+'?'+next)
+    }else window.history.replaceState(null,'',pathname+'?'+next)
+  }
+
+  function quickControls(prefix){
+    return <>
+      <Select size="sm" id={prefix+'presentation'} labelText={t('Presentación','Presentation')}
+        value={presentation || legacy} onChange={e=>update('presentation',e.target.value)}>
+        <SelectItem value="" text={t('Todas','All')} />
+        {kinds.map(kind=><SelectItem key={kind} value={kind} text={labels[kind]} />)}
+      </Select>
+      <Select size="sm" id={prefix+'frameColor'} labelText={t('Color del marco','Frame color')}
+        value={frameColor} disabled={legacy==='unframed' || (!colors.length && !frameColor)}
+        onChange={e=>update('frameColor',e.target.value)}>
+        <SelectItem value="" text={t('Todos','All')} />
+        {colors.map(color=><SelectItem key={color} value={color} text={customerPrintLabel('frame_part',color,t)} />)}
+      </Select>
+      <Select size="sm" id={prefix+'border'} labelText={t('Margen blanco','White margin')}
+        value={border} disabled={!borders.length && !border} onChange={e=>update('border',e.target.value)}>
+        <SelectItem value="" text={t('Todos','All')} />
+        {borders.map(value=><SelectItem key={value} value={value} text={value==='0'?'0 %':customerPrintLabel('border',value,t)} />)}
+      </Select>
+    </>
+  }
   const collections=valuesFor('series')
-  const count = [params.has('country') && country, phrase, ...Object.values(filters)].filter(Boolean).length
+  const count = [params.has('country'), phrase, ...Object.values(filters)].filter(Boolean).length
 
   const resultCount = new Intl.NumberFormat(locale).format(total)
   const resultLabel = total === 1 ? t('lámina', 'print') : t('láminas', 'prints')
 
   return <>
-    <div className={styles.disciplines} role="group" aria-label={t('Categorías de láminas','Print categories')}>
-      {[
-        ['',t('Todas','All')],['canvas','Canvas'],['poster','Print'],
-        ['acrylic',t('Acrílico','Acrylic')],['fineArt',t('Obras sobre papel','Works on paper')],
-      ].map(([value,label])=>
-        <Button key={value || 'all'} type="button" kind="tertiary" size="sm" aria-pressed={type===value}
-          onClick={()=>update('type',value)}>{label}</Button>)}
+    <div className={printStyles.quick} role="group" aria-label={t('Filtros rápidos','Quick filters')}>
+      {quickControls('print-quick-')}
     </div>
     <PrintCatalogControls results={resultCount + ' ' + resultLabel}
       clearLabel={t('Restablecer', 'Reset')} onClear={() => update()} label={t('Filtrar', 'Filter')} count={count} canClear={count > 0} destination={
@@ -102,26 +119,12 @@ export default function PrintCollection({ initial }) {
         <Button size="sm" kind={type===value ? 'primary' : 'tertiary'} type="button" key={value} aria-pressed={type===value}
           onClick={()=>update('type',type===value ? '' : value)}>{t(...printTypeNames[value])}</Button>)}
     </div>
-      <Select size="sm" id="print-collection-framing" labelText={t('Marco', 'Framing')} value={framing} onChange={event => update('framing', event.target.value)}>
-        <SelectItem value="" text={t('Todos', 'All')} />
-        <SelectItem value="framed" text={t('Con marco', 'Framed')} />
-        <SelectItem value="unframed" text={t('Sin marco', 'Unframed')} />
+      {quickControls('print-drawer-')}
+      <Select size="sm" id="print-collection-paper" labelText={t('Papel','Paper')} value={paper}
+        onChange={event=>update('paper',event.target.value)}>
+        <SelectItem value="" text={t('Todos','All')} />
+        {valuesFor('paper').map(value=><SelectItem key={value} value={value} text={customerPrintLabel('paper',value,t)} />)}
       </Select>
-      <Select size="sm" id="print-collection-frame-color" labelText={t('Color del marco', 'Frame color')} value={frameColor}
-        disabled={framing === 'unframed' || (!frameColors.length && !frameColor)} onChange={event => update('frameColor', event.target.value)}>
-        <SelectItem value="" text={t('Todos los colores', 'All colors')} />
-        {[...new Set([...frameColors, ...(frameColor ? [frameColor] : [])])].map(color =>
-          <SelectItem key={color} value={color} text={customerPrintLabel('frame_part', color, t)} />)}
-      </Select>
-      {['paper','border'].map(field=>{
-        const label = field==='paper' ? t('Papel','Paper') : t('Borde','Border')
-        return <Select size="sm" key={field} id={'print-collection-'+field} labelText={label}
-          value={filters[field]} onChange={event=>update(field,event.target.value)}>
-          <SelectItem value="" text={t('Todos','All')} />
-          {[...new Set([...valuesFor(field), ...(filters[field] ? [filters[field]] : [])])].map(value=>
-            <SelectItem key={value} value={value} text={customerPrintLabel(field,value,t)} />)}
-        </Select>
-      })}
       <Select size="sm" id="print-collection-size" labelText={t('Tamaño', 'Size')} value={size} onChange={event => update('size', event.target.value)}>
         <SelectItem value="" text={t('Todos los tamaños', 'All sizes')} />
         {[...new Set([...(size ? [size] : []), ...sizes])].map(item => <SelectItem key={item} value={item} text={item} />)}
@@ -133,7 +136,7 @@ export default function PrintCollection({ initial }) {
       <Select size="sm" id="print-collection-edition" labelText={t('Edición', 'Edition')} value={edition} onChange={event => update('edition', event.target.value)}>
         <SelectItem value="" text={t('Todas las ediciones', 'All editions')} />
         <SelectItem value="OPEN" text={t('Edición abierta', 'Open Edition')} />
-        <SelectItem value="LIMITED" text={t('Edición limitada', 'Limited Edition')} />
+
       </Select>
     </PrintCatalogControls>
     {partial && <PrintLoadError partial />}
@@ -143,13 +146,13 @@ export default function PrintCollection({ initial }) {
         const title = t(row.artworkTitle, row.artworkTitleEn)
         const editions = row.editions.map(value => value === 'OPEN' ? t('Edición abierta', 'Open Edition') : t('Edición limitada', 'Limited Edition'))
         const href=artworkPrintHref(row.artworkSku,{variant:row.id,country:params.get('country') || country})
-        const filteredFrame = framing || frameColor
+        const filteredFrame = row.framing==='framed' || presentation || legacy || frameColor || border || type
         const frameLabel = row.frame ? customerPrintLabel('frame',row.frame,t) : customerPrintLabel('framing',row.framing,t)
         const geometry = row.previewGeometry
         const preview = filteredFrame && row.illustration && geometry?.widthMm > 0 && geometry?.heightMm > 0
           ? <WallArtMockup image={row.image} alt={title} variant={{...geometry,attributes:{frame_color:row.frameColor}}}
               fit={geometry.fit} borderMm={geometry.borderMm} framed={row.framing === 'framed'}
-              galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
+              previewWidth={72} galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
           : null
         return <EditorialCard galleryPrint revealDetails preview={preview} previewNote={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title}
           context={editions.join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
@@ -161,3 +164,4 @@ export default function PrintCollection({ initial }) {
     <CatalogReveal {...reveal} />
   </>
 }
+
