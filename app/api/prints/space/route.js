@@ -152,11 +152,14 @@ export async function POST(request) {
     const selected=await loadFineArtVariants(db,shipping,{variantIds,listing:true})
     const wanted=new Set(requests.map(r=>r.variantId))
     const groups=new Map()
-    for(const artworkId of new Set(selected.filter(row=>wanted.has(row.id)).map(row=>row.artworkId))){
-      const options=await loadFineArtVariants(db,shipping,{artworkIds:[artworkId],listing:true})
-      groups.set(artworkId,options.filter(row=>row.previewGeometry))
+    const artworkIds=[...new Set(selected.filter(row=>wanted.has(row.id)).map(row=>row.artworkId))]
+    const options=artworkIds.length ? await loadFineArtVariants(db,shipping,{artworkIds,listing:true}) : []
+    for(const row of options){
+      if(!row.previewGeometry)continue
+      if(!groups.has(row.artworkId))groups.set(row.artworkId,[])
+      groups.get(row.artworkId).push(row)
     }
-    const byVariant=new Map(selected.filter(row=>row.previewGeometry).map(row=>[row.id,{row,group:groups.get(row.artworkId)}]))
+    const byVariant=new Map(selected.filter(row=>row.previewGeometry).map(row=>[row.id,{row,group:groups.get(row.artworkId) || []}]))
     const entries=requests.map(({variantId,referenceVariantId})=>({
       piece:byVariant.get(variantId),reference:byVariant.get(referenceVariantId)?.row,
     }))

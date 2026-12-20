@@ -66,3 +66,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Curation templates are separate Admin-verified snapshots, never public owner-space rows; public readers expose published configuration only, and editor copies discard template identity before authenticated private saves.
 - Curation sharing exports real scene geometry and prepared print imagery at 1200x630 without editor controls; private room photos require explicit public-use consent, and pricing remains live in the existing checkout.
+
+- Every feature must include a backend impact assessment, SQL and HTTP review, cache scope and invalidation, concurrency and duplicate-work safeguards, regression tests and measured before/after performance evidence. Record unavailable measurements and prioritize unrelated debt in the technical backlog. See docs/curation-on-demand.md.
+- Curation matching is service-only. Keep generated offers out of listings, revalidate explicit purchase IDs, preserve artwork-specific previews and never grant manufacturing readiness from a commercial match.

@@ -10,7 +10,7 @@ import {ARTWORK_PLACEHOLDER} from '@/lib/artworkPlaceholder'
 import {marketCurrency} from '@/lib/market'
 import {authHeaders} from '@/lib/authHeaders'
 import {useShipping} from '@/components/shipping/ShippingProvider'
-import {createMarketSession,fetchMarketRows} from '@/lib/curation/marketSession'
+import {availableStyle,createMarketSession,fetchMarketRows} from '@/lib/curation/marketSession'
 import {catalogCardOffer,curationConfiguration,curationCountry,curationCurrencies,indexMarket,createQuoteSelector} from '@/lib/curation/repricing'
 import {templatePath} from '@/lib/curation/template'
 import {renderScenePreview} from '@/lib/curation/scenePreview'
@@ -30,7 +30,8 @@ import {resolveCartShipping} from '@/lib/shippingPolicies'
 import {catalogMoney,fineArtLineType} from '@/lib/productCatalog/commerce'
 import {roomPrintMatrix,roomPrintPlacement,roomSceneScope,visualFrameWidth,wallCoordinates,wallPoint,wallTransform} from '@/lib/productCatalog/roomScene'
 import {alignWallRow,arrangeWallDrop,bundleWallPrints,calibratedWall,compositionRoomScenes,compositionRoomWall,estimatePhotoWallWidth,estimatedPhotoPlacement,maxWallItems,photoRectanglePlacement,placeWallItem,proportionalPhotoLength,retainWallItemCenters,wallInsertionPosition,wallItemDimensions} from '@/lib/productCatalog/wallSpace'
-import {resolveWallPrintSpecification,sameWallSeries,wallPrintAffinity,wallPrintFields,wallPrintMatches,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
+import JbuBrandLoader from '@/components/jbu/JbuBrandLoader'
+import {sameWallSeries,wallPrintAffinity,wallPrintFields,wallPrintMatches,wallPrintSpecification} from '@/lib/productCatalog/wallPrintChoices'
 import styles from './WallSpace.module.css'
 import {CurationCanvasTools,CurationHeader,CurationLayout,CurationPiecePanel,CurationSummaryTile} from './CurationLayout'
 
@@ -174,7 +175,8 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   const artworkIds=useMemo(()=>artworkKey ? artworkKey.split(',') : [],[artworkKey])
   useEffect(()=>{marketSession.select(artworkIds)},[marketSession,artworkIds])
   useEffect(()=>()=>marketSession.stop(),[marketSession])
-  const optionsLoading=artworkIds.some(id=>!catalog.has(id))
+  const [matching,setMatching]=useState(false)
+  const optionsLoading=matching || artworkIds.some(id=>!catalog.has(id))
   const priceError=artworkIds.some(id=>catalog.get(id)?.error)
   const marketRows=useMemo(()=>artworkIds.flatMap(id=>catalog.get(id)?.rows || []),[catalog,artworkIds])
   // Re-evaluate scheduled price windows without fetching the catalog on a drag.
@@ -209,7 +211,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   useEffect(()=>{if(canManageTemplate!==null)return;let active=true;supabase.rpc('is_jbu_admin').then(({data})=>{if(active)setVerifiedAdmin(data===true)}).catch(()=>{});return ()=>{active=false}},[canManageTemplate])
   const [space,setSpace]=useState(null)
   const [sourceSpace,setSourceSpace]=useState(null)
-  const [formats,setFormats]=useState({})
+
   const [scenesByArtwork,setScenesByArtwork]=useState({})
   const [relatedError,setRelatedError]=useState(false)
   const [retryPage,setRetryPage]=useState(0)
@@ -481,8 +483,6 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     setPage(null)
   }
 
-  // Technical formats are only needed when a placed piece has no purchasable
-  // variant matching the specification to apply.
   const [actionId,setActionId]=useState(null)
   const hideActions=useRef(null)
   useEffect(()=>()=>clearTimeout(hideActions.current),[])
@@ -503,49 +503,61 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
     return ()=>document.removeEventListener('pointerdown',dismiss,true)
   },[actionId])
   const actionPiece=wallItems.find(row=>row.instanceId===actionId)
-  const actionTarget=wallPrintSpecification(actionPiece?.variant)
-  const formatIds=!optionsLoading && !priceError && actionTarget && actionPiece && country && chargeCurrency
-    ? [...new Set(wallItems.flatMap((row,index)=>{
-      if(!row.variant || row.instanceId===actionPiece.instanceId || row.artworkId in formats)return []
-      const result=resolveWallPrintSpecification(quote.items[index].options.filter(option=>option.previewGeometry),
-        row.variant,actionTarget,actionPiece.variant.previewGeometry,null,country,chargeCurrency)
-      return result.variant ? [] : [row.artworkId]
-    }))].sort().join(',') : ''
+  const actionTarget=actionPiece?.variant?.previewGeometry
+  const requestRef=useRef(null)
+  const selectionKey=JSON.stringify([country,chargeCurrency,wallItems.map(row=>[row.instanceId,row.variant?.id])])
   useEffect(()=>{
-    if(!formatIds)return
-    const request=new AbortController()
-    const ids=formatIds.split(',')
-    const query=new URLSearchParams({country,currency:chargeCurrency,scope:'formats'})
-    if(sourceArtworkId)query.set('artwork',sourceArtworkId)
-    for(const id of ids)query.append('item',id)
-    function finish(data) {
-      if(request.signal.aborted)return
-      setFormats(previous=>({...previous,...Object.fromEntries(ids.map(id=>[id,data?.[id] || null]))}))
-    }
-    fetch('/api/prints/space?'+query,{signal:request.signal})
-      .then(response=>{if(!response.ok)throw new Error('space_unavailable');return response.json()})
-      .then(data=>finish(data.artworkPrintFormats))
-      .catch(()=>finish(null))
-    return ()=>request.abort()
-  },[formatIds,sourceArtworkId,country,chargeCurrency])
+    const pending=requestRef.current
+    if(pending && pending.key!==selectionKey)pending.controller.abort()
+  },[selectionKey])
+  useEffect(()=>()=>requestRef.current?.controller.abort(),[])
 
-  function applySpecification() {
-    if(!actionTarget || optionsLoading || priceError || formatIds)return
-    const outcomes={}
+  async function applySpecification() {
+    if(!actionTarget || optionsLoading || priceError || requestRef.current)return
+    const targets=[]
     let applied=0
-    const next=wallItems.map((row,index)=>{
+    const initial=wallItems.map((row,index)=>{
       if(!row.variant || row.instanceId===actionPiece.instanceId)return row
-      const options=quote.items[index].options.filter(option=>option.previewGeometry)
-      const result=resolveWallPrintSpecification(options,row.variant,actionTarget,actionPiece.variant.previewGeometry,formats[row.artworkId],country,chargeCurrency)
-      if(!result.variant) {
-        outcomes[row.instanceId]={variantId:row.variant.id,status:result.status,referenceVariantId:actionPiece.variant.id}
-        return row
-      }
+      const options=quote.items[index].options
+      const match=availableStyle(actionPiece.variant,options,country,chargeCurrency)
+      if(!match){targets.push(row);return row}
       applied++
-      return {...row,...printItem(result.variant,options,sources)}
+      return {...row,...printItem(match,options,sources),unavailableVariantId:null}
     })
-    setWallItems(next)
-    setSpecResult({outcomes,applied,country,currency:chargeCurrency})
+    setWallItems(initial)
+    setCartStatus('')
+    setSpecResult({outcomes:{},applied,country,currency:chargeCurrency})
+    if(!targets.length)return
+    const controller=new AbortController()
+    const key=JSON.stringify([country,chargeCurrency,initial.map(row=>[row.instanceId,row.variant?.id])])
+    requestRef.current={key,controller}
+    setMatching(true)
+    let results=[]
+    try {
+      const response=await fetch('/api/curation/match',{method:'POST',signal:controller.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          source:actionPiece.variant.id,targets:targets.map(row=>row.variant.id),country,currency:chargeCurrency,
+        })})
+      if(response.ok)results=(await response.json()).results
+    } catch {
+      // Preserve every current selection when the request is interrupted.
+    } finally {
+      requestRef.current=null
+      setMatching(false)
+    }
+    if(controller.signal.aborted)return
+    const outcomes={},updates=new Map()
+    for(const row of targets){
+      const result=results.find(r=>r.artwork===row.artworkId)
+      if(result?.variant){
+        const options=catalog.get(row.artworkId).rows.filter(v=>v.id!==result.variant.id)
+        updates.set(row.instanceId,printItem(result.variant,[...options,result.variant],sources))
+      }else outcomes[row.instanceId]={variantId:row.variant.id,status:result?.outcome || 'unknown'}
+    }
+    marketSession.merge(results.flatMap(result=>result.variant || []))
+    setWallItems(previous=>previous.map(row=>updates.has(row.instanceId)
+      ? {...row,...updates.get(row.instanceId),unavailableVariantId:null} : row))
+    setSpecResult({outcomes,applied:applied+updates.size,country,currency:chargeCurrency})
     setCartStatus('')
   }
 
@@ -560,7 +572,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       pricing:loading && !offer,priceError:Boolean(catalog.get(row.artworkId)?.error)}
   })
   const activeLoading=Boolean(active && !catalog.has(active.artworkId))
-  const priceLoading=optionsLoading && selection.some(item=>!item.offer)
+  const priceLoading=matching || optionsLoading && selection.some(item=>!item.offer)
   const scenePieces=visibleResult.map(({row,projection})=>{
     const target=drag?.positions[row.instanceId]
     return {row,projection:target ? placeWallItem(scene,row.geometry,target).projection : projection}
@@ -789,7 +801,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
       rectangle,widthCm,heightCm,sceneChoice:chosen ? {scope:sceneScope,id:chosen.id} : null,
       activeIndex:Math.max(0,rows.findIndex(row=>row.instanceId===activeInstanceId)),
       photo:photo ? {width:photo.width,height:photo.height} : null,
-      items:rows.map(row=>({artworkId:row.artworkId,variantId:row.variant?.id || row.unavailableVariantId || null,
+      items:rows.map(row=>({...(row.variant?.onDemand ? {onDemand:true} : {}),artworkId:row.artworkId,variantId:row.variant?.id || row.unavailableVariantId || null,
         productId:row.variant?.productId || row.savedProductId || null,
         artworkPrintId:row.variant?.artworkPrintId || row.savedArtworkPrintId || null,
         configuration:row.savedConfiguration || curationConfiguration(row.variant),
@@ -1109,19 +1121,24 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
           : t('La pieza no cabe en la posición actual. Ajusta la posición o elige otro muro.','This piece does not fit at its current position. Adjust it or choose another wall.')} />)}
   </>
   const pieceOutcomes=<>
+      {matching && <div role="status">
+        <JbuBrandLoader compact />{t('Preparando tus piezas…','Preparing your pieces…')}
+      </div>}
       {currentResult && <>
         <p role="status">{t('Piezas con la especificación aplicada','Pieces with specification applied')}: {currentResult.applied}</p>
         {wallItems.map((row,index)=>{
           const outcome=currentResult.outcomes[row.instanceId]
           if(!outcome || outcome.variantId!==row.variant?.id)return null
           const message={
-            pending:t('Existe un Artwork Print compatible. La variante solicitada queda pendiente de habilitar.','A compatible Artwork Print exists. The requested variant is pending activation.'),
-            missing:t('Esta obra o versión no tiene un Artwork Print con la medida, orientación y borde solicitados.','This artwork or version has no Artwork Print with the requested size, orientation and margin.'),
-            unknown:t('No se pudo confirmar si existe un Artwork Print para el formato solicitado.','An Artwork Print for the requested format could not be confirmed.'),
+            incompatible:t('La proporción no coincide.','The proportions do not match.'),
+            unavailable:t('Esta presentación no está disponible para tu destino.','This presentation is unavailable for your destination.'),
+            unknown:t('No pudimos confirmar esta presentación.','We could not confirm this presentation.'),
           }[outcome.status]
-          return <InlineNotification key={row.instanceId} kind={outcome.status==='pending'?'info':'warning'} lowContrast hideCloseButton
-            title={(index+1)+'. '+name(row)}
-            subtitle={message+' '+(outcome.status==='pending' ? t('Esta pieza no se cobrará.','This piece will not be charged.') : t('La pieza conserva su configuración y precio anteriores.','The piece keeps its previous configuration and price.'))} />
+          return <div key={row.instanceId}>
+            <InlineNotification kind="warning" lowContrast hideCloseButton title={(index+1)+'. '+name(row)}
+              subtitle={message+' '+t('Conservamos la selección anterior.','We kept your previous selection.')} />
+            <Button size="sm" kind="ghost" onClick={()=>selectPiece(row.instanceId)}>{t('Ver alternativas','View alternatives')}</Button>
+          </div>
         })}
       </>}
   </>
@@ -1297,7 +1314,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
                       <div className={styles.pieceActions} role="group" aria-label={name(row)}
                         style={{left:`clamp(5.25rem, ${x}px, 100% - 5.25rem)`,top:`max(2.75rem, ${y-3}px)`}}>
                         <PieceAction icon={PaintBrush} label={t('Aplicar estilo a las dem\u00e1s piezas','Apply style to other pieces')}
-                          disabled={!actionTarget || optionsLoading || priceError || Boolean(formatIds) || !wallItems.some(other=>other.variant && other.instanceId!==id)}
+                          disabled={!actionTarget || optionsLoading || priceError || !wallItems.some(other=>other.variant && other.instanceId!==id)}
                           onClick={applySpecification} />
                         <PieceAction icon={Copy} label={t('Duplicar print','Duplicate print')}
                           disabled={busy || !row.variant || wallItems.length>=maxWallItems} onClick={()=>insert(row)} />

@@ -1,0 +1,106 @@
+Function Scan on match_curation  (cost=0.27..10.27 rows=1000 width=64) (actual time=10.602..10.631 rows=19.00 loops=1)
+  Buffers: shared hit=2226
+Planning Time: 0.037 ms
+Execution Time: 10.767 ms
+Nested Loop  (cost=11.70..52.27 rows=1 width=451) (actual time=1.260..4.887 rows=40.00 loops=1)
+  Buffers: shared hit=1198
+  ->  Nested Loop  (cost=11.70..37.48 rows=1 width=881) (actual time=1.200..3.965 rows=40.00 loops=1)
+        Join Filter: (artworks.id = ds.artwork_id)
+        Buffers: shared hit=1038
+        ->  Nested Loop  (cost=11.55..37.12 rows=1 width=929) (actual time=1.191..3.751 rows=40.00 loops=1)
+              Join Filter: ((c.external_id = m.external_id) AND (c.external_variant_id = m.external_variant_id))
+              Buffers: shared hit=958
+              ->  Nested Loop  (cost=11.29..35.94 rows=1 width=451) (actual time=1.178..3.514 rows=40.00 loops=1)
+                    Join Filter: ((w.variant_id = m.product_variant_id) AND (m.external_configuration = d.configuration))
+                    Buffers: shared hit=838
+                    ->  Nested Loop  (cost=11.02..34.98 rows=1 width=307) (actual time=1.161..2.867 rows=40.00 loops=1)
+                          Join Filter: ((abs((LEAST(w.width_mm, w.height_mm) - sz.width_mm)) <= '1'::numeric) AND (abs((GREATEST(w.width_mm, w.height_mm) - sz.height_mm)) <= '1'::numeric))
+                          Buffers: shared hit=718
+                          ->  Nested Loop  (cost=10.88..34.25 rows=1 width=307) (actual time=1.146..2.629 rows=40.00 loops=1)
+                                Join Filter: (artworks.id = r.artwork_id)
+                                Buffers: shared hit=638
+                                ->  Nested Loop  (cost=10.61..32.30 rows=1 width=291) (actual time=1.134..2.427 rows=40.00 loops=1)
+                                      Join Filter: ((r.artwork_id = ap.artwork_id) AND (ap.orientation = CASE WHEN (w.width_mm = w.height_mm) THEN 'square'::text WHEN (w.width_mm > w.height_mm) THEN 'landscape'::text ELSE 'portrait'::text END))
+                                      Buffers: shared hit=518
+                                      ->  Nested Loop  (cost=10.32..28.01 rows=1 width=267) (actual time=1.111..2.098 rows=40.00 loops=1)
+                                            Buffers: shared hit=354
+                                            ->  Nested Loop  (cost=10.05..27.28 rows=1 width=170) (actual time=1.102..1.897 rows=40.00 loops=1)
+                                                  Buffers: shared hit=234
+                                                  ->  Nested Loop  (cost=9.91..26.98 rows=1 width=168) (actual time=1.089..1.713 rows=40.00 loops=1)
+                                                        Buffers: shared hit=154
+                                                        ->  Hash Join  (cost=9.77..26.45 rows=2 width=136) (actual time=0.327..0.616 rows=93.00 loops=1)
+                                                              Hash Cond: ((v.artwork_print_id = d.artwork_print_id) AND (v.id = d.product_variant_id))
+                                                              Buffers: shared hit=21
+                                                              ->  Seq Scan on product_variants v  (cost=0.00..16.01 rows=127 width=82) (actual time=0.024..0.182 rows=130.00 loops=1)
+                                                                    Filter: ((inventory_policy = 'made_to_order'::text) AND (fulfillment_type = 'provider'::text))
+                                                                    Rows Removed by Filter: 4
+                                                                    Buffers: shared hit=14
+                                                              ->  Hash  (cost=8.11..8.11 rows=111 width=54) (actual time=0.234..0.236 rows=93.00 loops=1)
+                                                                    Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                                                                    Buffers: shared hit=7
+                                                                    ->  Seq Scan on product_discovery_selections d  (cost=0.00..8.11 rows=111 width=54) (actual time=0.007..0.120 rows=130.00 loops=1)
+                                                                          Buffers: shared hit=7
+                                                        ->  Index Scan using artwork_products_pkey on artwork_products r  (cost=0.14..0.25 rows=1 width=32) (actual time=0.010..0.010 rows=0.43 loops=93)
+                                                              Index Cond: ((artwork_id = ANY ('{b922b27a-3df9-4053-9015-8507b02e0930,3707ccb0-0fda-486a-ae88-1315f4538d6d,4c53e9c5-195f-4557-b60f-1badf2870158,2229ff56-74af-4008-befd-7c396c8e5926,d672d804-bf9e-4f52-87dd-eb6bb1f305bc,4d2c87a1-0563-4008-8cd9-7777c92faa4d,20f51eec-faef-4d19-874d-66104e670732,764799ce-45f9-4bf3-8c29-328316232ba6,8e633f22-6f41-435b-bc53-00404924c1db,dfd430bd-b4f2-456c-90ec-90d5edb7d969,cf04b28a-37e0-472e-a070-f9af87ccfe22,31ce1d76-fdd0-4d78-9ea1-f00644ccd39e,5ba6a29f-19f6-4de9-b4b3-281d4d8706d2,50acd103-1661-4066-ab2e-c97eedbc9016,78d45e64-7b9b-4ac1-afc4-e1b05203f8a7,e038fb5a-7035-4b0a-9e06-6dd6166097e0,1f71274f-43f6-4cbb-a1b3-e6f843fb0804,15b9340e-4acb-4c3f-8000-d80ba4e57f13,738d2474-d570-46c4-bab2-d7979a25d542,bca58b6f-677d-4bc2-94ea-e7d222603d86,5b984108-f992-4170-8945-e9c9c7ccc634}'::uuid[])) AND (product_id = v.product_id))
+                                                              Filter: is_primary
+                                                              Index Searches: 93
+                                                              Buffers: shared hit=133
+                                                  ->  Index Scan using products_pkey on products p  (cost=0.14..0.29 rows=1 width=34) (actual time=0.003..0.003 rows=1.00 loops=40)
+                                                        Index Cond: (id = v.product_id)
+                                                        Filter: ((legacy_source IS NULL) AND (family_code = ANY ('{fine_art_print,framed_print,canvas,acrylic,metal}'::text[])))
+                                                        Index Searches: 40
+                                                        Buffers: shared hit=80
+                                            ->  Index Scan using wall_art_mockups_pkey on wall_art_mockups w  (cost=0.27..0.73 rows=1 width=97) (actual time=0.003..0.003 rows=1.00 loops=40)
+                                                  Index Cond: (variant_id = v.id)
+                                                  Index Searches: 40
+                                                  Buffers: shared hit=120
+                                      ->  Index Scan using artwork_prints_pkey on artwork_prints ap  (cost=0.29..4.28 rows=1 width=56) (actual time=0.006..0.006 rows=1.00 loops=40)
+                                            Index Cond: (id = v.artwork_print_id)
+                                            Filter: ((edition_type = 'OPEN'::text) AND (finish = 'FINE_ART'::text))
+                                            Index Searches: 40
+                                            Buffers: shared hit=164
+                                ->  Index Scan using artworks_pkey on artworks  (cost=0.27..1.93 rows=1 width=16) (actual time=0.003..0.003 rows=1.00 loops=40)
+                                      Index Cond: (id = ap.artwork_id)
+                                      Filter: (allows_prints AND ((version_kind IS DISTINCT FROM 'SUCCESSOR'::text) OR (version_published_at IS NOT NULL)))
+                                      Index Searches: 40
+                                      Buffers: shared hit=120
+                          ->  Index Scan using artwork_print_sizes_pkey on artwork_print_sizes sz  (cost=0.14..0.70 rows=1 width=16) (actual time=0.002..0.002 rows=1.00 loops=40)
+                                Index Cond: (code = ap.size_code)
+                                Index Searches: 40
+                                Buffers: shared hit=80
+                    ->  Index Scan using provider_product_mappings_product_variant_id_provider_code__key on provider_product_mappings m  (cost=0.27..0.95 rows=1 width=198) (actual time=0.004..0.005 rows=1.00 loops=40)
+                          Index Cond: ((product_variant_id = v.id) AND (provider_code = 'gelato'::text))
+                          Filter: (validation_status <> 'rejected'::text)
+                          Index Searches: 40
+                          Buffers: shared hit=120
+              ->  Index Scan using product_discovery_candidates_pkey on product_discovery_candidates c  (cost=0.27..1.16 rows=1 width=627) (actual time=0.003..0.003 rows=1.00 loops=40)
+                    Index Cond: (id = d.candidate_id)
+                    Filter: ((provider_code = 'gelato'::text) AND ((compatibility ->> 'status'::text) IS DISTINCT FROM 'incompatible'::text))
+                    Index Searches: 40
+                    Buffers: shared hit=120
+        ->  Index Scan using product_discovery_sessions_pkey on product_discovery_sessions ds  (cost=0.14..0.36 rows=1 width=32) (actual time=0.002..0.002 rows=1.00 loops=40)
+              Index Cond: (id = c.session_id)
+              Filter: (state <> 'archived'::text)
+              Index Searches: 40
+              Buffers: shared hit=80
+  ->  Seq Scan on fulfillment_providers fp  (cost=0.00..1.02 rows=1 width=7) (actual time=0.002..0.003 rows=1.00 loops=40)
+        Filter: (enabled AND (code = 'gelato'::text))
+        Rows Removed by Filter: 1
+        Buffers: shared hit=40
+  SubPlan 1
+    ->  Aggregate  (cost=13.73..13.74 rows=1 width=32) (actual time=0.009..0.009 rows=1.00 loops=40)
+          Buffers: shared hit=120
+          ->  Bitmap Heap Scan on product_variant_attribute_values  (cost=4.30..13.71 rows=2 width=59) (actual time=0.006..0.006 rows=0.00 loops=40)
+                Recheck Cond: (variant_id = v.id)
+                Filter: (attribute_code <> ALL ('{jbu_border,size,orientation}'::text[]))
+                Rows Removed by Filter: 1
+                Heap Blocks: exact=40
+                Buffers: shared hit=120
+                ->  Bitmap Index Scan on product_variant_attribute_values_pkey  (cost=0.00..4.30 rows=4 width=0) (actual time=0.003..0.003 rows=1.00 loops=40)
+                      Index Cond: (variant_id = v.id)
+                      Index Searches: 40
+                      Buffers: shared hit=80
+Planning:
+  Buffers: shared hit=105
+Planning Time: 13.716 ms
+Execution Time: 5.094 ms
