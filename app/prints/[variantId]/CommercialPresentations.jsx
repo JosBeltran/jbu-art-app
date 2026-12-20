@@ -91,14 +91,18 @@ export default function CommercialPresentations({ variants, title, titleEn, init
     : null
   const illustration = image?.illustration && appearance.widthMm>0 && appearance.heightMm>0
 
-  const source=roomScenes?.sources[shown.id]
+  const source=roomScenes?.sources[shown.id] || shown.spaceImage
   const print={...appearance,framed:choices.framing==='framed'}
   const previewRooms=source ? (roomScenes?.previewScenes || []).filter(scene=>{
     const placement=roomPrintPlacement(scene,print)
     return placement?.fits && placement.calibrated
   }) : []
-  const neutralImage=source || shown.gallery[0]?.url
-  const wallRooms=previewRooms.filter(room=>failedPreview!==JSON.stringify([room.id,shown.id]))
+  const commercial=shown.gallery[0]?.illustration ? null : shown.gallery[0]
+  const neutralImage=commercial?.url || source || shown.gallery[0]?.url
+  const dynamic=!commercial && (source || shown.gallery[0]?.illustration) && dimensions
+  const photos=shown.gallery.filter(entry=>!entry.illustration && entry.url!==neutralImage)
+    .map((entry,i)=>({...entry,id:'photo-'+shown.id+'-'+i,photo:true,name:t(entry.altEs,entry.altEn)}))
+  const wallRooms=[...photos,...previewRooms.filter(room=>failedPreview!==JSON.stringify([room.id,shown.id]))]
   const wallRoomIndex=wallRooms.findIndex(room=>room.id===wallSceneId)
   const wallRoom=wallRooms[wallRoomIndex]
   const nextWallRoom=wallRooms[wallRoomIndex+1]
@@ -110,7 +114,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
     '--largest-paper-width':maxPaperWidth,
   } : undefined
   const sceneScope=roomSceneScope(shown)
-  const scenes=source ? matchingRoomScenes(roomScenes.scenes,shown,sceneChoice?.scope===sceneScope ? sceneChoice.id : null) : []
+  const scenes=source ? matchingRoomScenes(roomScenes?.scenes || [],shown,sceneChoice?.scope===sceneScope ? sceneChoice.id : null) : []
   const scene=scenes[0]
   const room=scene && roomPrintPlacement(scene,print)
   const sceneKey=scene && JSON.stringify([scene.id,scene.revision])
@@ -120,7 +124,7 @@ export default function CommercialPresentations({ variants, title, titleEn, init
     onImageError={()=>setFailedPreview(roomKey)} />
 
   function choose(next) {
-    if (next) { setSelection({requested:initialId,id:next.id});setPhoto(null);setStatus(null) }
+    if (next) { setWallSceneId(null);setSelection({requested:initialId,id:next.id});setPhoto(null);setStatus(null) }
   }
 
   async function add() {
@@ -229,18 +233,23 @@ export default function CommercialPresentations({ variants, title, titleEn, init
           onClick={()=>setRoomView(true)}>{t('Vista en ambiente','Room view')}</Button>
       </div>}
       {preview ? studioPreview : <>
-        <div className={wallRoom ? styles.wallRoom : styles.wallArtwork}
-          style={wallRoom ? {'--room-ratio':wallRoom.width/wallRoom.height} : wallSize}>
+        <div className={wallRoom && !wallRoom.photo ? styles.wallRoom : styles.wallArtwork}
+          style={wallRoom && !wallRoom.photo ? {'--room-ratio':wallRoom.width/wallRoom.height} : wallSize}>
           <button type="button" className={styles.expand}
             aria-label={t('Ampliar vista de la l\u00e1mina','Enlarge print preview')} onClick={()=>setGalleryOpen(true)}>
-            {wallRoom ? <RoomScene scene={wallRoom} print={print} source={source} alt={artworkTitle}
+            {wallRoom?.photo ? <OptimizedImg src={wallRoom.url} alt={wallRoom.name} sizes="75vw" style={{width:"100%",height:"100%",objectFit:"contain"}} /> : wallRoom ? <RoomScene scene={wallRoom} print={print} source={source} alt={artworkTitle}
               onImageError={()=>{setFailedPreview(JSON.stringify([wallRoom.id,shown.id]));setWallSceneId(null)}} />
-              : (source || shown.gallery[0]?.illustration) && dimensions
+              : commercial?.card && Math.max(appearance.widthMm,appearance.heightMm)<=550
+                // Pre-sized WebPs. Keep full resolution for high-density displays and zoom.
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img key={commercial.url} src={commercial.card} srcSet={commercial.card+' 1x, '+commercial.url+' 2x'}
+                    alt={t(commercial.altEs,commercial.altEn) || artworkTitle} fetchPriority="high" decoding="async" />
+                : dynamic
                 ? <WallArtMockup image={neutralImage} alt={artworkTitle} variant={appearance}
                     fit={appearance.fit==='cover' ? 'cover' : 'contain'} borderMm={appearance.borderMm} framed={print.framed}
                     fitStageToPrint displayWidth={100} galleryBackground="transparent" allowRetry={false}
                     imageSizes="(max-width: 700px) 90vw, 70vw" />
-                : neutralImage && <OptimizedImg src={neutralImage} alt={artworkTitle} priority sizes="(max-width: 700px) 90vw, 70vw" />}
+                : neutralImage && <OptimizedImg src={neutralImage} style={{width:"100%",height:"100%",objectFit:"contain"}} alt={artworkTitle} priority sizes="(max-width: 700px) 90vw, 70vw" />}
           </button>
           {!wallRoom && dimensions && <p className={styles.wallMeasure}>
             {dimensions}
@@ -260,10 +269,10 @@ export default function CommercialPresentations({ variants, title, titleEn, init
             </Button>)}
         </div>}
         {wallRoom && <div className={styles.wallThumbnails} role="group" aria-label={t('Vistas de la l\u00e1mina','Print views')}>
-          {[{id:null,name:neutralLabel,url:neutralImage},...wallRooms].map(room=>
+          {[{id:null,name:neutralLabel,url:commercial?.thumb || neutralImage},...wallRooms].map(room=>
             <button type="button" key={room.id || 'neutral'} title={room.name} aria-label={room.name}
-              aria-pressed={room.id===wallRoom.id} onClick={()=>setWallSceneId(room.id)}>
-              <ArtworkImage primaryUrl={room.url} title={room.name} sizes="60px" />
+              aria-pressed={room.id===(wallRoom?.id || null)} onClick={()=>setWallSceneId(room.id)}>
+              <ArtworkImage primaryUrl={room.thumb || room.url} title={room.name} sizes="60px" />
             </button>)}
         </div>}
       </>}
@@ -294,11 +303,11 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         </button>)}</div>}
       {neutralImage && <PrintPreviewGallery dialogRef={dialog} open={galleryOpen} onClose={()=>setGalleryOpen(false)}
         rooms={previewRooms} source={source} print={print} neutralUrl={neutralImage} title={artworkTitle} t={t}
-        photos={shown.gallery.filter(entry=>!entry.illustration && entry.url!==neutralImage)}
-        neutral={(source || shown.gallery[0]?.illustration) && dimensions ? <WallArtMockup image={neutralImage} alt={artworkTitle} variant={appearance}
+        photos={photos} neutralThumb={commercial?.thumb} initialView={wallRoom?.id}
+        neutral={dynamic ? <WallArtMockup image={neutralImage} alt={artworkTitle} variant={appearance}
           fit={appearance.fit==='cover' ? 'cover' : 'contain'} borderMm={appearance.borderMm} framed={print.framed}
           displayWidth={displayWidth} backlight galleryBackground="transparent" imageSizes="85vw" />
-          : <span className={styles.productStage}><OptimizedImg src={neutralImage} alt={artworkTitle} sizes="85vw"
+          : <span className={styles.productStage}><OptimizedImg key={neutralImage} src={neutralImage} alt={artworkTitle} sizes="85vw"
             style={displayWidth ? {width:displayWidth+'%',aspectRatio:appearance.widthMm/appearance.heightMm} : undefined} /></span>} />}
     </div>
     {!preview && (feedback==='added' || feedback==='failed') && <PrintCartToast

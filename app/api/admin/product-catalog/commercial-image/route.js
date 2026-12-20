@@ -1,4 +1,4 @@
-import { invalidatePrintDetail } from '@/lib/printDetailCache.server'
+import { revalidateTag } from 'next/cache'
 import sharp from 'sharp'
 import { randomUUID } from 'node:crypto'
 import { requireCertificateAdmin, serviceClient, HttpError } from '@/lib/certificates/adminAuth.server'
@@ -12,36 +12,56 @@ export async function POST(request) {
     if (Number(request.headers.get('content-length')) > maxBytes + 16384) throw new HttpError(413,'gallery_image_too_large')
     const form = await request.formData()
     const variant = form.get('variantId')
+    const action=form.get('action') || 'add'
+    const asset=form.get('asset') || null
+    if(!isCommerceId(variant) || !['add','replace','reset','primary','remove','up','down'].includes(action) ||
+       (!['add','reset'].includes(action) && !isCommerceId(asset))) throw new HttpError(400,'invalid_commercial_image')
+    const db=serviceClient()
+    const storage=db.storage.from('artworks')
+    const uploaded=[]
+    async function save(data){
+      const {data:result,error}=await db.rpc('edit_variant_gallery',{
+        _actor:user.id,_variant:variant,_action:action,_data:{...data,asset},
+      })
+      if(error){
+        // Transport errors can arrive after commit. Only remove known rejected uploads.
+        if(uploaded.length && ['P0001','P0002','23503','23505','23514'].includes(error.code))
+          await storage.remove(uploaded).catch(()=>{})
+        throw new HttpError(409,['provider_mismatch','dynamic_unavailable','configuration_changed'].includes(error.message)
+          ? error.message : 'commercial_image_save_unavailable')
+      }
+      revalidateTag('commercial-variant-'+variant,{expire:0})
+      revalidateTag('commercial-art-'+result.artwork,{expire:0})
+      return Response.json({id:result.id})
+    }
+    if(!['add','replace'].includes(action))return await save({})
     const file = form.get('file')
     const altEs = String(form.get('altEs') || '').trim()
     const altEn = String(form.get('altEn') || '').trim()
     const source = form.get('source')
     if (!isCommerceId(variant) || !(file instanceof File) || file.size > maxBytes ||
-      !altEs || !altEn || altEs.length > 240 || altEn.length > 240 || !['admin','jbu','provider'].includes(source) ||
+      !altEs || !altEn || altEs.length > 240 || altEn.length > 240 || !['admin','jbu','gelato','prodigi','other'].includes(source) ||
       form.get('confirmed') !== 'on') throw new HttpError(400,'invalid_commercial_image')
     const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 32_000_000 })
     const metadata = await image.metadata().catch(() => null)
     if (!metadata || !['jpeg','png','webp'].includes(metadata.format) || (metadata.pages ?? 1) !== 1)
       throw new HttpError(400,'invalid_commercial_image')
-    const db = serviceClient()
-    const object = 'commercial-prints/' + variant + '/' + randomUUID() + '.webp'
-    const storage = db.storage.from('artworks')
-    const bytes = await image.rotate().resize({ width:1800, height:1800, fit:'inside', withoutEnlargement:true }).webp({ quality:86 }).toBuffer()
-    const written = await storage.upload(object,bytes,{ contentType:'image/webp', cacheControl:'31536000' })
-    if (written.error) throw written.error
-    const inserted = await db.rpc('add_fine_art_commercial_image', {
-      _actor:user.id,_variant:variant,_url:storage.getPublicUrl(object).data.publicUrl,
-      _alt_es:altEs,_alt_en:altEn,_source:source,_primary:form.get('primary') === 'on',
-    })
-    if (inserted.error) {
-      // Rejected SQL writes can be cleaned up. A transport failure may have
-      // occurred after commit, so keep the object for reconciliation.
-      if (['P0001','23503','23505','23514'].includes(inserted.error.code)) await storage.remove([object]).catch(() => {})
-      throw new HttpError(409,inserted.error.message === 'publication_transition_invalid'
-        ? 'publication_transition_invalid' : 'commercial_image_save_unavailable')
+    const base='commercial-prints/'+variant+'/'+randomUUID()
+    const urls={}
+    try {
+      for(const [name,size] of [['url',1800],['card',800],['thumb',240]]){
+        const path=base+'-'+name+'.webp'
+        const bytes=await image.clone().rotate().resize({width:size,height:size,fit:'inside',withoutEnlargement:true}).webp({quality:86}).toBuffer()
+        const {error}=await storage.upload(path,bytes,{contentType:'image/webp',cacheControl:'31536000'})
+        if(error)throw error
+        uploaded.push(path)
+        urls[name]=storage.getPublicUrl(path).data.publicUrl
+      }
+    }catch(error){
+      if(uploaded.length)await storage.remove(uploaded).catch(()=>{})
+      throw error
     }
-    invalidatePrintDetail()
-    return Response.json({ id:inserted.data })
+    return await save({...urls,origin:source,altEs,altEn,authorized:true,primary:form.get('primary')==='on'})
   } catch (error) {
     return Response.json({ error:error instanceof HttpError ? error.code : 'commercial_image_save_unavailable' },
       { status:error instanceof HttpError ? error.status : 503 })
