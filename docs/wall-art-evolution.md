@@ -8,6 +8,12 @@ Corte del 13 de diciembre de 2026 UTC. [Fase 1](wall-art-identity.md) y [PR 166]
 
 Mantener detenida la escritura masiva. La versión pública de Railway devolvió «We could not load the prints right now» dos veces en la ficha de V09 para México. En el código integrado se reprodujo TypeError al invocar map sobre una selección individual. El esquema usa product_variant_id como PK y FK, de modo que el cliente debe admitir una relación 1:1. La corrección acepta objeto, arreglo o ausencia y exige proveedor y UID coincidentes. La metadata de la página usa la familia localizada. Sin logs del servidor no se atribuye el incidente en vivo exclusivamente a esta causa.
 
+## Fase 3 · investigación y laboratorio
+
+[Resultados, fuentes y prompt de continuidad](wall-art-mockups.md). Base c67afb7 con #166 y #167 integrados. [#168](https://github.com/JosBeltran/jbu-art-app/pull/168) sigue en borrador. Las capturas permiten comparar la presentación, queda pendiente demostrar una exportación exacta autorizada. Sin cambios de producción.
+
+Siguen abiertas 2B (reconciliación autorizada por separado), 3 (mockups oficiales), 4 (renderizado físico), 5 (experiencia pública y curaduría) y 6 (validación integral hasta fabricación).
+
 ## Evidencia por familia
 
 | Familia | Estado local | Evidencia y límite |
