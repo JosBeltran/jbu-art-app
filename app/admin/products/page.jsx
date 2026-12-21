@@ -7,7 +7,7 @@ import { useI18n } from '@/components/I18nProvider'
 import { callCatalog, useCatalog } from '@/components/admin/productCatalog/useCatalog'
 import { BookSelect, CatalogFeedback, DraftForm, named, productionAssetLabels, VariantFields, variantFrom } from '@/components/admin/productCatalog/CatalogFields'
 import styles from '@/components/admin/productCatalog/ProductCatalog.module.css'
-import { authHeaders } from '@/lib/authHeaders'
+import CommercialGallery, {commercialGallery} from '@/components/admin/productCatalog/CommercialGallery'
 import { wallArtMoney } from '@/lib/productCatalog/wallArt'
 import { artworkPrintHref } from '@/lib/printRoutes'
 import OptimizedImg from '@/components/media/OptimizedImg'
@@ -25,7 +25,6 @@ export default function Products() {
   const [list, setList] = useState(null)
   const [detail, setDetail] = useState(null)
   const [publication, setPublication] = useState({})
-  const [imageFeedback, setImageFeedback] = useState({})
   const [customerPreview, setCustomerPreview] = useState(false)
   const [mode, setMode] = useState('list')
   const [offset, setOffset] = useState(0)
@@ -113,32 +112,6 @@ const [gridQuery, setGridQuery] = useState({
       })
     }
   }
-  function uploadGallery(event, variantId) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    data.set('variantId',variantId)
-    run(async () => {
-      setImageFeedback(previous=>({...previous,[variantId]:null}))
-      try {
-        const res = await fetch('/api/admin/product-catalog/commercial-image',{ method:'POST',headers:await authHeaders(),body:data })
-        const result = await res.json().catch(()=>null)
-        if (!res.ok) {
-          const message = res.status === 413 || result?.error === 'gallery_image_too_large'
-            ? t('La imagen supera 4 MB. Sube una copia más ligera.','The image exceeds 4 MB. Upload a smaller copy.')
-            : result?.error === 'invalid_commercial_image'
-              ? t('Revisa el formato de la imagen, los textos alternativos y la confirmación.','Check the image format, alt text and confirmation.')
-              : t('No se pudo guardar la imagen comercial.','The commercial image could not be saved.')
-          setImageFeedback(previous=>({...previous,[variantId]:{error:message}}))
-          return
-        }
-        setImageFeedback(previous=>({...previous,[variantId]:{status:t('Imagen comercial guardada.','Commercial image saved.')}}))
-      } catch {
-        setImageFeedback(previous=>({...previous,[variantId]:{error:t('No se pudo confirmar la carga. Revisa la galería antes de reintentar.','Upload could not be confirmed. Check the gallery before retrying.')}}))
-        return
-      }
-      await open(detail.product.id)
-    })
-  }
   const product = detail?.product
   const previewArtwork = detail?.artworks[0]?.artworks
   const previewRows = detail?.variants.map(row => ({
@@ -146,7 +119,7 @@ const [gridQuery, setGridQuery] = useState({
     description:product.description_es,descriptionEn:product.description_en,variantTitle:row.title,
     attributes:row.product_variant_attribute_values.map(attribute=>({ code:attribute.attribute_code,
       value:attribute.text_value ?? attribute.number_value ?? attribute.enum_value ?? attribute.boolean_value })),
-    gallery:commercialGallery(row).length ? commercialGallery(row).map(image=>({url:image.art_assets.public_url,altEs:image.alt_es,altEn:image.alt_en})) : row.default_commercial_mockup ? [{url:row.default_commercial_mockup.source_url,altEs:product.title_es,altEn:product.title_en,primary:true,illustration:true}] : [],
+    gallery:commercialGallery(row).some(x=>x.is_primary) ? commercialGallery(row).map(image=>({url:image.art_assets.public_url,altEs:image.alt_es,altEn:image.alt_en})) : row.default_commercial_mockup ? [{url:row.default_commercial_mockup.source_url,altEs:product.title_es,altEn:product.title_en,primary:true,illustration:true}] : [],
     previewGeometry:row.wall_art_mockups ? {widthMm:row.wall_art_mockups.width_mm,heightMm:row.wall_art_mockups.height_mm,borderMm:row.wall_art_mockups.border_mm,fit:row.wall_art_mockups.fit,scenes:row.wall_art_mockups.scenes} : null,
     countries:[],priceBooks:[],entries:[],
   })).filter(row=>row.gallery.length)
@@ -378,39 +351,7 @@ const estimatedTotal =
               {t(...(productionAssetLabels[detail.productionAssets?.[row.id]] || publicationLabels.production_asset))} {previewArtwork.sku} · {row.title || row.sku}
             </Link> : t(...(publicationLabels[code] || [code,code]))}</li>)}</ul>
           : <p role="status">{t('Cumple los requisitos comerciales.','Commercial checks passed.')}</p>)}
-        {!product.legacy_source && <details id={'image-'+row.id} className={styles.details}>
-          <summary>{t('Galería comercial verificada','Verified commercial gallery')}</summary>
-          {imageFeedback[row.id]?.error && <p role="alert">{imageFeedback[row.id].error}</p>}
-          {imageFeedback[row.id]?.status && <p role="status">{imageFeedback[row.id].status}</p>}
-          {row.default_commercial_mockup && !commercialGallery(row).some(image=>image.is_primary) && <div>
-            <p role="status">{t('Mockup de JBU asociado como imagen comercial principal. No necesitas subir otra imagen.','JBU mockup assigned as the primary commercial image. No additional upload is required.')}</p>
-            <WallArtMockup image={row.default_commercial_mockup.source_url} alt={product.title_es} variant={mockupVariant(row)} framed={['framed_print','framed_canvas'].includes(product.family_code)} fit={row.wall_art_mockups.fit} borderMm={row.wall_art_mockups.border_mm} scene={row.wall_art_mockups.primary_scene} />
-          </div>}
-          <div className={styles.cols}>{commercialGallery(row).map(image=><div key={image.asset_id}>
-            <OptimizedImg src={image.art_assets.public_url} alt={t(image.alt_es,image.alt_en)} sizes="240px" style={{ maxWidth:'100%',maxHeight:'14rem',objectFit:'contain' }} />
-            {image.is_primary ? <p>{t('Imagen principal','Primary image')}</p> : row.status !== 'active' && <Button size="sm" kind="ghost" disabled={busy}
-              onClick={()=>change('selectCommercialPrimary',{variantId:row.id,assetId:image.asset_id},true)}>{t('Usar como principal','Make primary')}</Button>}
-            {!['active','archived'].includes(row.status) && <Button size="sm" kind="ghost" disabled={busy} onClick={()=>{
-              if (window.confirm(t('¿Quitar la imagen de esta galería?', 'Remove this image from the gallery?'))) {
-                change('removeCommercialImage',{variantId:row.id,assetId:image.asset_id},true)
-              }
-            }}>{t('Quitar de la galería','Remove from gallery')}</Button>}
-          </div>)}</div>
-          {!['active','archived'].includes(row.status) && <details open={!row.default_commercial_mockup && !commercialGallery(row).length}><summary>{t('Subir otra imagen (opcional si ya hay mockup)','Upload another image (optional when a mockup exists)')}</summary><form className={styles.fields} onSubmit={event=>uploadGallery(event,row.id)}>
-            <label>{t('Imagen JPG, PNG o WebP (hasta 4 MB)','JPG, PNG or WebP image (up to 4 MB)')}
-              <input type="file" name="file" accept="image/jpeg,image/png,image/webp" required /></label>
-            <TextInput id={'alt-es-'+row.id} name="altEs" labelText={t('Texto alternativo · ES','Alt text · ES')} required maxLength={240} />
-            <TextInput id={'alt-en-'+row.id} name="altEn" labelText={t('Texto alternativo · EN','Alt text · EN')} required maxLength={240} />
-            <Select id={'source-'+row.id} name="source" labelText={t('Origen','Source')}>
-              <SelectItem value="admin" text={t('Fotografía o render propio','Studio photograph or render')} />
-              <SelectItem value="jbu" text={t('Render de JBU','JBU render')} />
-              <SelectItem value="provider" text={t('Imagen del proveedor','Supplier image')} />
-            </Select>
-            <Checkbox id={'primary-image-'+row.id} name="primary" labelText={t('Usar como imagen principal','Use as primary image')} defaultChecked={!commercialGallery(row).length} />
-            <Checkbox id={'verified-image-'+row.id} name="confirmed" labelText={t('Verifiqué que la imagen representa esta variante y tengo permiso para utilizarla.','I verified this image represents the variant and I may use it.')} required />
-            <Button type="submit" size="sm" disabled={busy}>{t('Subir imagen comercial','Upload commercial image')}</Button>
-          </form></details>}
-        </details>}
+        {!product.legacy_source && <CommercialGallery row={row} product={product} refresh={()=>open(product.id)} />}
         {canEdit && <CatalogAction title={t('Reemplazar print abierto anterior','Replace previous open edition')}
           prefix={'replace-'+row.id} busy={busy} fields={{ printId:t('ID del print de la misma obra','Print ID from this artwork') }}
           initial={{ printId:row.replaces_print_id || '' }} optional={['printId']}
@@ -566,10 +507,7 @@ function JobQuote({ job, quote, busy, changeJob }) {
   </div>
 }
 
-function commercialGallery(row) {
-  return (row.product_variant_assets || []).filter(item => item.role==='gallery' && item.verified_at && item.art_assets?.public_url)
-    .sort((a,b)=>Number(b.is_primary)-Number(a.is_primary))
-}
+
 const priceStatuses = { draft:['borrador','draft'],active:['activo','active'],archived:['archivado','archived'] }
 const publicationSections = {image:'image',provider_mapping:'production',price_mx:'price',price:'price'}
 const publicationLabels = {
@@ -585,4 +523,3 @@ const publicationLabels = {
   price_mx:['Aprueba un precio para México en una lista activa y verifica el destino y el envío a México.','Approve a Mexico price in an active price book and verify the destination and shipping to Mexico.'],
   price:['Aprueba un precio en una lista activa en MXN o USD y verifica que haya envío configurado.','Approve a price in an active MXN or USD price book and verify shipping is configured.'],
 }
-

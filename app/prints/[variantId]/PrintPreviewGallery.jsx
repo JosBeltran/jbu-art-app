@@ -7,17 +7,17 @@ import ArtworkImage from '@/components/ArtworkImage'
 import RoomScene from '@/components/prints/RoomScene'
 import styles from './CommercialPresentations.module.css'
 
-export default function PrintPreviewGallery({dialogRef,open,onClose,rooms,source,print,neutral,neutralUrl,title,t,photos=[]}) {
+export default function PrintPreviewGallery({dialogRef,open,onClose,rooms,source,print,neutral,neutralUrl,neutralThumb,initialView,title,t,photos=[]}) {
   const [index,setIndex]=useState(0)
   const [zoom,setZoom]=useState(false)
   const [failed,setFailed]=useState(null)
   const touch=useRef(null)
+  const entries=[{id:'product',name:t('Vista individual','Print view'),url:neutralUrl,thumb:neutralThumb},...photos.map((photo,i)=>({id:photo.id || 'photo-'+i,name:t(`Foto ${i+1}`,`Photo ${i+1}`),url:photo.url,thumb:photo.thumb,photo:true})),...rooms]
+  const start=Math.max(0,entries.findIndex(item=>item.id===initialView))
   useEffect(()=>{
     const dialog=dialogRef.current
-    if (open && dialog && !dialog.open) dialog.showModal()
-  },[dialogRef,open])
-  const entries=[{id:'product',name:t('Fondo neutro','Neutral background'),url:neutralUrl},...rooms,
-    ...photos.map((photo,i)=>({id:'photo-'+i,name:t(`Foto ${i+1}`,`Photo ${i+1}`),url:photo.url,photo:true}))]
+    if(open && dialog && !dialog.open){setIndex(start);dialog.showModal()}
+  },[dialogRef,open,start])
   const position=Math.min(index,entries.length-1)
   const entry=entries[position]
   function select(next) {
@@ -72,7 +72,7 @@ export default function PrintPreviewGallery({dialogRef,open,onClose,rooms,source
         <p aria-live="polite">{entry.name} · {position+1} / {entries.length}</p>
         {entries.length>1 && <div className={styles.previewThumbnails}>
           {entries.map((item,i)=><button key={item.id} type="button" aria-label={item.name} aria-pressed={i===position} onClick={()=>select(i)}>
-            <ArtworkImage primaryUrl={item.url} title={item.name} sizes="80px" />
+            <ArtworkImage primaryUrl={item.thumb || item.url} title={item.name} sizes="80px" />
           </button>)}
         </div>}
       </footer>

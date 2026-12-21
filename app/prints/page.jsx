@@ -18,7 +18,10 @@ export async function generateMetadata({ searchParams }) {
 async function Collection({searchParams}) {
   const query = await searchParams
   const params=printParams(query)
-  const currency=(await cookies()).get('jbu-currency')?.value
+  const jar=await cookies()
+  const cleared=jar.get('jbu-print-clear')?.value==='1'
+  if(cleared)params.set('view','all')
+  const currency=jar.get('jbu-currency')?.value
   const initial=await getPublicPrintCollection(params,currency,params.get('lang')).catch(error=>{
     console.error('[prints] First page failed',printError(error))
     return null
@@ -26,7 +29,7 @@ async function Collection({searchParams}) {
   return <main className={styles.shell}>
     <PrintsHero />
     <div className={styles.content}>
-      {!initial ? <PrintLoadError /> : <PrintCollection key={initial.key + ':' + initial.partial} initial={initial} />}
+      {!initial ? <PrintLoadError /> : <PrintCollection key={initial.key + ':' + initial.partial} initial={initial} cleared={cleared} />}
     </div>
   </main>
 }
@@ -36,3 +39,4 @@ export default function PrintsPage({ searchParams }) {
     <Collection searchParams={searchParams} />
   </Suspense>
 }
+

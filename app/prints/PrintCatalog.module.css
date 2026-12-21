@@ -37,3 +37,26 @@
   .controls > :global(.cds--btn) { flex:none; padding-inline-end:2rem; }
   .results { font-size:.75rem; }
 }
+
+.quick {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  max-inline-size:42rem;
+  gap:clamp(.375rem,1.5vw,1rem);
+  margin-block:.375rem .75rem;
+}
+.quick :global(.cds--form-item), .quick :global(.cds--select),
+.quick :global(.cds--select-input__wrapper), .quick :global(.cds--select-input) {
+  min-inline-size:0;
+  inline-size:100%;
+  max-inline-size:100%;
+}
+.quick :global(.cds--select-input) { text-overflow:ellipsis; }
+.quick :global(.cds--label) { margin-block-end:.25rem; }
+@media(max-width:34rem){
+  .quick { grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr); }
+  .quick :global(.cds--select-input) { padding-inline:.375rem 1.25rem; font-size:.8125rem; }
+  .quick :global(.cds--select__arrow) { inset-inline-end:.25rem; }
+  .quick :global(.cds--label) { font-size:.6875rem; }
+}
+

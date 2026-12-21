@@ -60,7 +60,7 @@ const emptyVariants=[]
 
 function printItem(variant,options,sources) {
   const choices=customerPrintChoices(variant)
-  const source=variant.gallery.find(image=>image.illustration && image.primary)?.url || sources[variant.id] || variant.spaceImage || variant.gallery[0]?.url
+  const source=variant.gallery.find(image=>image.illustration && image.primary)?.url || sources[variant.id] || variant.spaceImage || variant.gallery.find(image=>image.illustration)?.url
   return {
     variant,options,savedConfiguration:null,savedArtworkPrintId:null,savedProductId:null,artworkId:variant.artworkId,title:variant.artworkTitle,titleEn:variant.artworkTitleEn,image:source,
     geometry:{...variant.previewGeometry,framed:choices.framing==='framed',frameWidthMm:variant.frameProfile?.widthMm,
@@ -433,7 +433,7 @@ export default function WallSpace({initial,variants,roomScenes,country:preferred
   },[marketGroups,matchingActive,filters,target])
 
   const colorCandidates=useMemo(()=>marketGroups.slice(0,18).map(({options:[variant]})=>
-    [variant.artworkId,variant.spaceImage || variant.gallery[0]?.url]),[marketGroups])
+    [variant.artworkId,variant.spaceImage || variant.gallery.find(image=>image.illustration)?.url]),[marketGroups])
   useEffect(()=>{
     if(!colorCandidates.length || !seedImage)return
     let keep=true
