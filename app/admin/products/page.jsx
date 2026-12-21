@@ -15,6 +15,8 @@ import CommercialPresentations from '@/app/prints/[variantId]/CommercialPresenta
 import ProductOverview from '@/components/admin/productCatalog/ProductOverview'
 import {mockupVariant} from '@/lib/productCatalog/configuration'
 import WallArtMockup from '@/components/admin/productCatalog/WallArtMockup'
+import { OverflowMenu, OverflowMenuItem } from '@carbon/react'
+import AdminDataGrid from '@/components/admin/AdminDataGrid'
 
 export default function Products() {
   const { t, lang } = useI18n()
@@ -29,7 +31,31 @@ export default function Products() {
   const [offset, setOffset] = useState(0)
   const [jobs, setJobs] = useState([])
   const [jobQuotes, setJobQuotes] = useState({})
+const [gridQuery, setGridQuery] = useState({
+  page: 1,
+  size: 25,
+  sort: 'title',
+  descending: false,
+  group: '',
+  search: '',
+  filters: {},
+  view: 'all',
+})
+  const [gridLayout, setGridLayout] = useState({ columns: ['title', 'sku', 'status'], density: 'comfortable' })
+  const [gridSelection, setGridSelection] = useState(new Set())
+  const [searchInput, setSearchInput] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const productViews = [
+  { id: 'all', name: t('Todos los productos', 'All products') },
+]
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchTerm(searchInput.trim())
+      setGridQuery(prev => ({ ...prev, page: 1 }))
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [searchInput])
   async function load(next = offset) {
     setList(await callCatalog('list', { offset: next }))
     setOffset(next)
@@ -135,7 +161,44 @@ export default function Products() {
     section.querySelector('summary, button, input')?.focus({ preventScroll: true })
   }
   const canEdit = product?.status === 'draft' && !product.legacy_source
-
+const productTitle = row => (lang === 'en' ? row.title_en || row.title_es : row.title_es) || row.sku || row.id
+  const rawProductRows = list?.products ?? []
+  const filteredProductRows = searchTerm
+    ? rawProductRows.filter(row => productTitle(row).toLowerCase().includes(searchTerm.toLowerCase()))
+    : rawProductRows
+const estimatedTotal =
+    list?.total ??
+    ((gridQuery.page - 1) * gridQuery.size + rawProductRows.length + (list?.nextOffset != null ? 1 : 0))
+  const productColumns = [
+    {
+      id: 'title',
+      label: t('Nombre', 'Name'),
+      required: true,
+      sortable: true,
+      value: row => productTitle(row),
+      render: row => (
+        <div className={styles.identification}>
+          <button type="button" className={styles.titleLink} onClick={() => run(() => open(row.id))}>
+            {productTitle(row)}
+          </button>
+          <span className={styles.mono}>{row.sku}</span>
+        </div>
+      ),
+    },
+    { id: 'sku', label: 'SKU', sortable: true, value: row => row.sku },
+    {
+      id: 'status',
+      label: t('Estado', 'Status'),
+      sortable: true,
+      groupable: true,
+      value: row => (row.legacy_source ? 'legacy' : row.status),
+      render: row => (
+        <Tag type="cool-gray" size="sm">
+          {row.legacy_source ? t('Referencia histórica', 'Legacy reference') : row.status}
+        </Tag>
+      ),
+    },
+  ]
   return <div className={styles.shell}>
     <header><h1>{t('Productos', 'Products')}</h1><Link href="/admin/product-studio">Product Studio</Link></header>
     <CatalogFeedback busy={busy} error={error} />
@@ -178,16 +241,51 @@ export default function Products() {
     </section>}
     {mode === 'list' && <section className={styles.section}>
       {list?.products.length === 0 && <p>{t('Todavía no hay productos.', 'There are no products yet.')}</p>}
-      {list?.products.map(row => <article className={styles.item} key={row.id}>
-        <div className={styles.row}><strong>{lang === 'en' ? row.title_en || row.title_es : row.title_es}</strong>
-          <Tag type="cool-gray">{row.legacy_source ? t('Referencia histórica', 'Legacy reference') : row.status}</Tag></div>
-        <p className={styles.mono}>{row.sku}</p>
-        <Button kind="ghost" size="sm" disabled={busy} onClick={() => run(() => open(row.id))}>{t('Abrir producto', 'Open product')}</Button>
-      </article>)}
-      <div className={styles.row}>
-        {offset > 0 && <Button kind="ghost" disabled={busy} onClick={() => run(() => load(offset - 25))}>{t('Anterior', 'Previous')}</Button>}
-        {list?.nextOffset != null && <Button kind="ghost" disabled={busy} onClick={() => run(() => load(list.nextOffset))}>{t('Siguiente', 'Next')}</Button>}
-      </div>
+      <AdminDataGrid
+        t={t}
+        label={t('Catálogo de productos', 'Product catalog')}
+        pageSizes={[25, 50, 100]}
+        rows={filteredProductRows}
+        columns={productColumns}
+        getId={row => row.id}
+        layout={gridLayout}
+        setLayout={setGridLayout}
+        resetLayout={() => setGridLayout({ columns: ['title', 'sku', 'status'], density: 'comfortable' })}
+        query={gridQuery}
+        changeQuery={patch => {
+          const next = { ...gridQuery, ...patch }
+          setGridQuery(next)
+          if (patch.page != null || patch.size != null) {
+            void run(() => load((next.page - 1) * next.size))
+          }
+        }}
+        views={productViews}
+        onView={viewId => setGridQuery(prev => ({ ...prev, view: viewId, page: 1 }))}
+        search={searchInput}
+        setSearch={setSearchInput}
+        searchFields={[t('Nombre', 'Name')]}
+        filters={[]}
+       total={searchTerm ? filteredProductRows.length : estimatedTotal}
+        loading={busy && !list}
+        error={error ? String(error.message || error) : ''}
+        refresh={() => run(() => load((gridQuery.page - 1) * gridQuery.size))}
+        selection={gridSelection}
+        setSelection={setGridSelection}
+        rowActions={{
+          label: productTitle,
+          render: row => (
+            <OverflowMenu flipped size="md" iconDescription={t('Acciones para', 'Actions for') + ' ' + productTitle(row)}>
+              <OverflowMenuItem itemText={t('Abrir producto', 'Open product')} onClick={() => run(() => open(row.id))} />
+              {row.sku && (
+                <OverflowMenuItem
+                  itemText={t('Copiar SKU', 'Copy SKU')}
+                  onClick={() => { void navigator.clipboard?.writeText(row.sku) }}
+                />
+              )}
+            </OverflowMenu>
+          ),
+        }}
+      />
     </section>}
     {mode === 'new' && <section className={styles.section}>
       <h2>{t('Nuevo producto independiente', 'New independent product')}</h2>
