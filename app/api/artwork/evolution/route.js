@@ -3,7 +3,7 @@ import {isCommerceId,fineArtCurrencies} from '@/lib/productCatalog/commerce'
 import {getPrintVersions} from '@/lib/publicPrintDetail.server'
 import {evolutionOffers} from '@/lib/publicPrintDiscovery.server'
 
-const fields='id,sku,title,title_en,description,description_en,medium,medium_en,technique_en,dimensions,year,primary_image_url,status,availability_status,series,is_historical_version,version_published_at,physical_edition_type,physical_edition_size'
+const fields='id,sku,title,title_en,description,description_en,medium,medium_en,technique_en,dimensions,year,primary_image_url,status,availability_status,series,is_historical_version,version_published_at,physical_edition_type,physical_edition_size,artwork_metrics(impact_score)'
 const pending=new Map()
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 

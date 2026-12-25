@@ -1,3 +1,7 @@
+# [Ficha unificada y mediciones actuales](redesign/README.md)
+
+El informe que sigue documenta la primera iteración del PR, anterior al rediseño.
+
 # Explorador de evolución artística
 
 ## Memento Pop I

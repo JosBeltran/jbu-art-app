@@ -177,9 +177,9 @@ export default function CommercialPresentations({ hasEvolution=false, variants, 
       <header className={styles.heading}>
         {preview && <h1 className={editorial.title}>{artworkTitle}</h1>}
         <p className={editorial.meta}>{[historical && t('Versión anterior','Previous version'),t('Edición abierta','Open edition')].filter(Boolean).join(' · ')}</p>
-        {!preview && shown.artworkSku && <CarbonLink className={styles.originalLink} href={'/artwork/' + encodeURIComponent(shown.artworkSku) +
-          (hasEvolution ? '?' + new URLSearchParams({fromPrint:shown.id,lang:locale.slice(0,2),...(activeCountry ? {country:activeCountry} : {})}) : activeCountry ? '?country=' + encodeURIComponent(activeCountry) : '')}>
-          {hasEvolution ? t('Explorar evolución de la obra','Explore Artwork Evolution') : t('Ver obra original y su historia', 'See the original artwork and its story')}
+        {!preview && !hasEvolution && shown.artworkSku && <CarbonLink className={styles.originalLink} href={'/artwork/' + encodeURIComponent(shown.artworkSku) +
+          (activeCountry ? '?country=' + encodeURIComponent(activeCountry) : '')}>
+          {t('Ver obra original y su historia', 'See the original artwork and its story')}
         </CarbonLink>}
       </header>
       <div className={styles.choices}>
@@ -226,6 +226,12 @@ export default function CommercialPresentations({ hasEvolution=false, variants, 
 
   return <section className={`${styles.shell} ${preview ? '' : styles.wallDetail+' '+atmosphere.wall}`} aria-label={t('Presentaciones de arte mural','Wall art presentations')}>
     {!preview && <h1 className="cds--visually-hidden">{artworkTitle}</h1>}
+    {!preview && hasEvolution && shown.artworkSku && <CarbonLink className={styles.evolutionLink}
+      href={'/artwork/' + encodeURIComponent(shown.artworkSku) + '?' + new URLSearchParams({
+        fromPrint:shown.id,lang:locale.slice(0,2),...(activeCountry ? {country:activeCountry} : {})
+      })}>
+      {t('Explorar evolución de la obra','Explore Artwork Evolution')} →
+    </CarbonLink>}
     <div className={styles.gallery}>
       {preview && scene && <div className={styles.previewModes} role="group" aria-label={t('Vista de la l\u00e1mina','Print view')}>
         <Button kind="ghost" size="sm" aria-pressed={!useRoom} onClick={()=>setRoomView(false)}>{t('Vista del producto','Product view')}</Button>

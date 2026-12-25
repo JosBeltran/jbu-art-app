@@ -159,7 +159,7 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
     }
   } else country = await requestMarketCountry(country)
   let artwork
-  try { artwork = await (printPage ? getLegacyPrintArtwork(sku) : getArtworkBySku(sku)) }
+  try { artwork = await (printPage ? getLegacyPrintArtwork(sku) : getArtworkBySku(sku,{includeProvenance:false})) }
   catch (error) {
     if (!printPage) throw error
     console.error('[prints] Legacy artwork lookup failed:',error?.code || error?.message)
@@ -167,7 +167,7 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
   }
   if (!artwork || isVersionDraft(artwork)) notFound()
 
-  const provenance = !printPage && getServerProvenance(artwork.id, artwork.provenance_events || [])
+  const provenance = !printPage && getServerProvenance(artwork.id, null).then(async events=>events ?? (await getArtworkBySku(sku))?.provenance_events ?? [])
   const versions = !printPage && 'is_historical_version' in artwork ? await getPublicVersions(artwork.id) : []
   if (!printPage && artwork.is_historical_version && !versions.some(row => !row.is_historical_version)) notFound()
   artwork.version_family = versions.length > 1 ? versions : []
