@@ -34,9 +34,10 @@ import {
 import { supabase } from '@/lib/supabaseClient'
 import { getArtworks } from '@/lib/artworks'
 import { ARTWORK_PLACEHOLDER, handleArtworkImageError } from '@/lib/artworkPlaceholder'
+import dynamic from 'next/dynamic'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import ArtworkShare from '@/components/share/ArtworkShare'
-import { relatedPublicArtworkVersions, publicArtworkEvolution } from '@/lib/artworkDetailPresentation'
+import { publicArtworkEvolution } from '@/lib/artworkDetailPresentation'
 import BuyButton from '@/components/BuyButton'
 import AskForPriceButton from '@/components/AskForPriceButton'
 import { getArtworkCommercePresentation } from '@/lib/artworkCommerce'
@@ -83,6 +84,8 @@ interface ArtworkDetailClientProps {
   artist?: { profile_id: string; display_name: string; slug: string | null } | null
 }
 
+
+const Explorer = dynamic(() => import('./Explorer'))
 
 export default function ArtworkDetailClient({ artwork, siteSettings = null, social = null, printCountries = [], country = null, commentsEnabled = false, artist = null }: ArtworkDetailClientProps) {
   const market = useMarket()
@@ -183,7 +186,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
   const mediaItems = useMemo(() => buildArtworkMedia(artwork, mediaRows, t), [artwork, mediaRows, t])
 
   // Introducción cinemática: solo si la obra tiene un video de su galería elegido como intro.
-  const [showIntro, setShowIntro] = useState(Boolean(artwork?.intro_video_id))
+  const [showIntro, setShowIntro] = useState(Boolean(artwork?.intro_video_id && !artwork.version_family?.length))
   const [mediaLoaded, setMediaLoaded] = useState(false)
   const introVideo = useMemo(() => {
     if (!artwork?.intro_video_id) return null
@@ -194,7 +197,8 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
     async function fetchGalleryData() {
       if (!artwork?.id) return
 
-      const { data: imagesData } = await supabase
+      const { data: imagesData } = artwork.version_family?.length && artwork.original_media_rows?.length
+        ? {data:artwork.original_media_rows} : await supabase
         .from('artwork_images')
         .select('*')
         .eq('artwork_id', artwork.id)
@@ -212,7 +216,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
 
     }
     fetchGalleryData()
-  }, [artwork?.id, artwork?.series])
+  }, [artwork?.id, artwork?.series, artwork.original_media_rows, artwork.version_family])
 
   const currentStatus = getAvailability(artwork)
   const isSold = currentStatus === 'SOLD'
@@ -250,8 +254,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
   const soldUniqueOriginal = (isSold || isEarlierState) && !isPhysicalLimited
   const communityInActions = soldUniqueOriginal && desktopActions
   const variants = artwork.artwork_prints || []
-  const versions = relatedPublicArtworkVersions(artwork)
-  const evolution = publicArtworkEvolution(artwork)
+  const evolution = useMemo(()=>publicArtworkEvolution(artwork),[artwork])
   const finalWork = evolution.find((row: any) => !row.is_historical_version)
   const hasPublicPrints = printCountries.length > 0 && (!destination || printCountries.includes(destination))
   const secondaryActions = <div className={styles.secondaryActions}>
@@ -469,36 +472,6 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
       </section>
     </div>
   )
-  const artworkVersions = evolution.length > 1 ? (
-    <section id="artwork-versions" className={`${styles.block} ${styles.evolution}`} aria-labelledby="evolution-title">
-      <div className={styles.evolutionHead}>
-        <h2 id="evolution-title" className={styles.sectionLabel}>{t('Evolución de la obra', 'Evolution of the work')}</h2>
-        <p className={styles.evolutionIntro}>
-          {t('Esta pieza se publicó, se transformó y volvió a publicarse. Cada estado anterior queda como registro del proceso creativo; solo la obra final es el original físico.',
-            'This piece was published, transformed and published again. Each earlier state remains as a record of the creative process; only the final work is the physical original.')}
-        </p>
-      </div>
-      <ol className={styles.evolutionStrip}>
-        {evolution.map((row: any, index: number) => {
-          const label = t(row.title, row.title_en || row.title)
-          const current = row.id === artwork.id
-          const final = !row.is_historical_version
-          const body = <>
-            <span className={styles.evolutionThumb}>
-              <OptimizedImg src={formatImgSrc(row.primary_image_url)} alt={label} variant="thumbnail" sizes="160px" />
-            </span>
-            <span className={styles.evolutionStep}>{final ? t('Obra final', 'Final work') : t(`Estado ${index + 1} de ${evolution.length - 1}`, `State ${index + 1} of ${evolution.length - 1}`)}</span>
-            <span className={styles.evolutionTitle}>{label}</span>
-            {current && <span className={styles.evolutionHere}>{t('Estás viendo', 'Viewing')}</span>}
-          </>
-          return <li key={row.id} className={`${styles.evolutionItem} ${final ? styles.evolutionFinal : ''} ${current ? styles.evolutionCurrent : ''}`}>
-            {current ? <div aria-current="page">{body}</div> : <Link href={`/artwork/${encodeURIComponent(row.sku)}`}>{body}</Link>}
-            {row.allows_prints && <Link className={styles.evolutionPrints} href={artworkPrintHref(row.sku, { country: destination })}>{t('Ver prints', 'View prints')}</Link>}
-          </li>
-        })}
-      </ol>
-    </section>
-  ) : null
   const communityContent = (
     <>
       {/* Comunidad */}
@@ -591,7 +564,9 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
           </Breadcrumb>
         </div>
 
-        <div className={styles.layout}>
+        {finalWork && <Explorer key={artwork.id} rows={evolution} entry={artwork} media={mediaItems}
+          author={artist?.display_name} series={seriesName} country={destination} />}
+        <div id="artwork-record" className={styles.layout}>
 
           {/* ============ IZQUIERDA: galería y ficha ============ */}
           <div className={styles.heroGallery}>
@@ -648,8 +623,8 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
                 {isPhysicalLimited ? editionDesignation(artwork.physical_edition_size, t) : isEarlierState ? t('Estado anterior de una obra original', 'Earlier state of an original work') : t('Original única', 'One-of-a-kind original')}
               </span>
               {isEarlierState && !isPhysicalLimited && <p className={styles.priceNote}>
-                {t('Este estado ya no existe físicamente: la obra fue transformada. Se conserva como parte de su evolución y puede adquirirse como print.',
-                  'This state no longer exists physically: the work was transformed. It remains part of its evolution and can be acquired as a print.')}
+                {t('Estado artístico archivado. La obra se transformó y este registro conserva su historia.',
+                  'Archived artistic state. This record preserves the work before its transformation.')}
                 {finalWork && finalWork.id !== artwork.id && <> <Link href={`/artwork/${encodeURIComponent(finalWork.sku)}`}>{t('Ver obra final', 'See final work')} →</Link></>}
               </p>}
               {isPhysicalLimited && <PhysicalEditionAvailability counts={editionCounts}
@@ -732,7 +707,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
           </aside>
         </div>
         {artworkInformation}
-        {artworkVersions}
+
         {(seriesArtworks.length > 0 || !isPhysicalLimited) && <div className={styles.relatedOwnership}>
           {relatedArtworks}
           {ownershipContent}

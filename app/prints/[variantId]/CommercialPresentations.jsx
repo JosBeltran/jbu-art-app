@@ -40,7 +40,7 @@ const labels = {
   border:['Borde blanco','White margin'],
 }
 
-export default function CommercialPresentations({ variants, title, titleEn, initialId, country: initialCountry, historical, roomScenes, preview = false, partial = false }) {
+export default function CommercialPresentations({ hasEvolution=false, variants, title, titleEn, initialId, country: initialCountry, historical, roomScenes, preview = false, partial = false }) {
   const { t, locale } = useI18n()
   const { country, ready } = useMarket()
   const { globalCountries } = useShipping()
@@ -178,8 +178,8 @@ export default function CommercialPresentations({ variants, title, titleEn, init
         {preview && <h1 className={editorial.title}>{artworkTitle}</h1>}
         <p className={editorial.meta}>{[historical && t('Versión anterior','Previous version'),t('Edición abierta','Open edition')].filter(Boolean).join(' · ')}</p>
         {!preview && shown.artworkSku && <CarbonLink className={styles.originalLink} href={'/artwork/' + encodeURIComponent(shown.artworkSku) +
-          (activeCountry ? '?country=' + encodeURIComponent(activeCountry) : '')}>
-          {t('Ver obra original y su historia', 'See the original artwork and its story')}
+          (hasEvolution ? '?' + new URLSearchParams({fromPrint:shown.id,lang:locale.slice(0,2),...(activeCountry ? {country:activeCountry} : {})}) : activeCountry ? '?country=' + encodeURIComponent(activeCountry) : '')}>
+          {hasEvolution ? t('Explorar evolución de la obra','Explore Artwork Evolution') : t('Ver obra original y su historia', 'See the original artwork and its story')}
         </CarbonLink>}
       </header>
       <div className={styles.choices}>
