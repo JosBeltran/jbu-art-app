@@ -146,19 +146,20 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
     if (!catalog) notFound()
     const {variants:commercial,partial}=catalog
     if (commercial.length) {
+      const evolution = listedArtwork.is_historical_version || getPrintVersions(listedArtwork.id).then(rows=>rows.length>1).catch(()=>false)
       const roomScenes = await getPrintScenes(listedArtwork.id,commercial,listedArtwork.primary_image_url)
         .catch(error=>{
           if (!['42P01','PGRST205','PGRST202','42883'].includes(error?.code))
             console.error('[prints] Room scenes unavailable:',error?.code || 'unknown')
           return undefined
         })
-      return <CommercialPresentations key={listedArtwork.id} roomScenes={roomScenes} variants={commercial}
+      return <CommercialPresentations hasEvolution={await evolution} key={listedArtwork.id} roomScenes={roomScenes} variants={commercial}
         title={listedArtwork.title} titleEn={listedArtwork.title_en} historical={listedArtwork.is_historical_version}
         initialId={initialPrintId} country={country} partial={partial} />
     }
   } else country = await requestMarketCountry(country)
   let artwork
-  try { artwork = await (printPage ? getLegacyPrintArtwork(sku) : getArtworkBySku(sku)) }
+  try { artwork = await (printPage ? getLegacyPrintArtwork(sku) : getArtworkBySku(sku,{includeProvenance:false})) }
   catch (error) {
     if (!printPage) throw error
     console.error('[prints] Legacy artwork lookup failed:',error?.code || error?.message)
@@ -166,11 +167,12 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
   }
   if (!artwork || isVersionDraft(artwork)) notFound()
 
+  const provenance = !printPage && getServerProvenance(artwork.id, null).then(async events=>events ?? (await getArtworkBySku(sku))?.provenance_events ?? [])
   const versions = !printPage && 'is_historical_version' in artwork ? await getPublicVersions(artwork.id) : []
   if (!printPage && artwork.is_historical_version && !versions.some(row => !row.is_historical_version)) notFound()
   artwork.version_family = versions.length > 1 ? versions : []
 
-  if (!printPage) artwork.provenance_events = await getServerProvenance(artwork.id, artwork.provenance_events || [])
+  if (!printPage) artwork.provenance_events = await provenance
   // Resolve public image references once on the server, never from client URLs.
   let media
   try {
@@ -210,20 +212,24 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
     siteSettings = null
   }
 
-  const social = printPage ? null : await socialContext(artwork).catch(() => null)
+  const socialRead = printPage ? null : socialContext(artwork).catch(() => null)
   // Autor público de la obra: la propia política de artist_profiles decide si
   // el enlace aparece. Si no hay perfil visible, la ficha queda igual que antes.
-  const artist = printPage ? null : await loadArtistByProfileId(artwork.artist_profile_id)
+  const artistRead = printPage ? null : loadArtistByProfileId(artwork.artist_profile_id)
 
   const db = serviceClient()
-  const [shippingConfig, commentsEnabled] = await Promise.all([
+  const root = artwork.is_historical_version && versions.find(row=>!row.is_historical_version)
+  const [original, social, artist, shippingConfig, commentsEnabled] = await Promise.all([
+    root ? supabase.from('artworks_discoverable').select('year,status,availability_status,ownership_status').eq('id',root.id).maybeSingle() : null,
+    socialRead, artistRead,
     printPage ? getPrintShippingSettings() : loadShippingSettings(db).catch(() => ({ globalCountries: [] })),
     artworkDiscussionsEnabled(db, artwork.id).catch(() => false),
   ])
+  if(original?.data) artwork.evolution_original=original.data
   artwork.effective_shipping_countries=withShippingCountries(artwork,shippingConfig).effective_shipping_countries
   artwork.artwork_prints=(artwork.artwork_prints||[]).map(v=>withShippingCountries(v,shippingConfig,artwork))
 
-  const commercial = !printPage && artwork.allows_prints
+  const commercial = !printPage && !artwork.version_family.length && artwork.allows_prints
     ? await loadFineArtVariants(db,shippingConfig,{ artworkIds:[artwork.id] }).then(rows=>rows.map(fineArtPublic)).catch(()=>[])
     : []
   if (printPage && artwork.artwork_prints?.some(isShareablePrint)) {
@@ -235,7 +241,7 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
     }
     if (!eligible) notFound()
   }
-  if (printPage) return <PrintDetail artwork={{
+  if (printPage) return <PrintDetail hasEvolution={await getPrintVersions(artwork.id).then(rows=>rows.length>1).catch(()=>false)} artwork={{
     id: artwork.id, sku: artwork.sku, title: artwork.title, title_en: artwork.title_en,
     primary_image_url: artwork.original_image_url, print_media: artwork.print_media,
     artwork_prints: artwork.artwork_prints, allows_prints: artwork.allows_prints,

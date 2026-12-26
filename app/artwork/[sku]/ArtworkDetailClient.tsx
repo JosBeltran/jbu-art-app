@@ -34,9 +34,10 @@ import {
 import { supabase } from '@/lib/supabaseClient'
 import { getArtworks } from '@/lib/artworks'
 import { ARTWORK_PLACEHOLDER, handleArtworkImageError } from '@/lib/artworkPlaceholder'
+import dynamic from 'next/dynamic'
 import OptimizedImg from '@/components/media/OptimizedImg'
 import ArtworkShare from '@/components/share/ArtworkShare'
-import { relatedPublicArtworkVersions, publicArtworkEvolution } from '@/lib/artworkDetailPresentation'
+import { publicArtworkEvolution } from '@/lib/artworkDetailPresentation'
 import BuyButton from '@/components/BuyButton'
 import AskForPriceButton from '@/components/AskForPriceButton'
 import { getArtworkCommercePresentation } from '@/lib/artworkCommerce'
@@ -84,6 +85,8 @@ interface ArtworkDetailClientProps {
 }
 
 
+const Explorer = dynamic(() => import('./Explorer'))
+
 export default function ArtworkDetailClient({ artwork, siteSettings = null, social = null, printCountries = [], country = null, commentsEnabled = false, artist = null }: ArtworkDetailClientProps) {
   const market = useMarket()
   const params = useSearchParams()
@@ -124,11 +127,15 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
   // El primer render debe ser idéntico en servidor y navegador; el reloj empieza tras montar.
   const [now,setNow]=useState(0)
   const requestVersion=useRef(0)
-  useEffect(()=>{setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[])
+  useEffect(()=>{
+    if(payment?.payment_status!=='PENDING')return
+    const timer=setInterval(()=>setNow(Date.now()),1000)
+    return ()=>clearInterval(timer)
+  },[payment?.payment_status])
   useEffect(()=>{
     const version=++requestVersion.current;setPayment(null)
     if(!user?.id)return
-    const refresh=async()=>{try{const result=await fetchPayment(artwork.id);if(requestVersion.current===version){setPayment(result);setPaymentError('')}}catch(e:any){if(requestVersion.current===version)setPaymentError(e.message)}}
+    const refresh=async()=>{try{const result=await fetchPayment(artwork.id);if(requestVersion.current===version){setNow(Date.now());setPayment(result);setPaymentError('')}}catch(e:any){if(requestVersion.current===version)setPaymentError(e.message)}}
     refresh();const timer=setInterval(refresh,15000);window.addEventListener('focus',refresh)
     return()=>{requestVersion.current++;clearInterval(timer);window.removeEventListener('focus',refresh)}
   },[artwork.id,user?.id])
@@ -183,7 +190,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
   const mediaItems = useMemo(() => buildArtworkMedia(artwork, mediaRows, t), [artwork, mediaRows, t])
 
   // Introducción cinemática: solo si la obra tiene un video de su galería elegido como intro.
-  const [showIntro, setShowIntro] = useState(Boolean(artwork?.intro_video_id))
+  const [showIntro, setShowIntro] = useState(Boolean(artwork?.intro_video_id && !artwork.version_family?.length))
   const [mediaLoaded, setMediaLoaded] = useState(false)
   const introVideo = useMemo(() => {
     if (!artwork?.intro_video_id) return null
@@ -194,7 +201,8 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
     async function fetchGalleryData() {
       if (!artwork?.id) return
 
-      const { data: imagesData } = await supabase
+      const { data: imagesData } = artwork.version_family?.length && artwork.original_media_rows?.length
+        ? {data:artwork.original_media_rows} : await supabase
         .from('artwork_images')
         .select('*')
         .eq('artwork_id', artwork.id)
@@ -212,7 +220,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
 
     }
     fetchGalleryData()
-  }, [artwork?.id, artwork?.series])
+  }, [artwork?.id, artwork?.series, artwork.original_media_rows, artwork.version_family])
 
   const currentStatus = getAvailability(artwork)
   const isSold = currentStatus === 'SOLD'
@@ -250,11 +258,10 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
   const soldUniqueOriginal = (isSold || isEarlierState) && !isPhysicalLimited
   const communityInActions = soldUniqueOriginal && desktopActions
   const variants = artwork.artwork_prints || []
-  const versions = relatedPublicArtworkVersions(artwork)
-  const evolution = publicArtworkEvolution(artwork)
+  const evolution = useMemo(()=>publicArtworkEvolution(artwork),[artwork])
   const finalWork = evolution.find((row: any) => !row.is_historical_version)
   const hasPublicPrints = printCountries.length > 0 && (!destination || printCountries.includes(destination))
-  const secondaryActions = <div className={styles.secondaryActions}>
+  const secondaryActions = finalWork ? null : <div className={styles.secondaryActions}>
     <ArtworkShare artworkId={artwork.id} sku={artwork.sku} title={artwork.title} social={social} />
     {hasPublicPrints && <Button as={Link} kind="ghost" size="sm" renderIcon={ArrowRight}
       href={artworkPrintHref(artwork.sku,{country:destination})}>
@@ -469,37 +476,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
       </section>
     </div>
   )
-  const artworkVersions = evolution.length > 1 ? (
-    <section id="artwork-versions" className={`${styles.block} ${styles.evolution}`} aria-labelledby="evolution-title">
-      <div className={styles.evolutionHead}>
-        <h2 id="evolution-title" className={styles.sectionLabel}>{t('Evolución de la obra', 'Evolution of the work')}</h2>
-        <p className={styles.evolutionIntro}>
-          {t('Esta pieza se publicó, se transformó y volvió a publicarse. Cada estado anterior queda como registro del proceso creativo; solo la obra final es el original físico.',
-            'This piece was published, transformed and published again. Each earlier state remains as a record of the creative process; only the final work is the physical original.')}
-        </p>
-      </div>
-      <ol className={styles.evolutionStrip}>
-        {evolution.map((row: any, index: number) => {
-          const label = t(row.title, row.title_en || row.title)
-          const current = row.id === artwork.id
-          const final = !row.is_historical_version
-          const body = <>
-            <span className={styles.evolutionThumb}>
-              <OptimizedImg src={formatImgSrc(row.primary_image_url)} alt={label} variant="thumbnail" sizes="160px" />
-            </span>
-            <span className={styles.evolutionStep}>{final ? t('Obra final', 'Final work') : t(`Estado ${index + 1} de ${evolution.length - 1}`, `State ${index + 1} of ${evolution.length - 1}`)}</span>
-            <span className={styles.evolutionTitle}>{label}</span>
-            {current && <span className={styles.evolutionHere}>{t('Estás viendo', 'Viewing')}</span>}
-          </>
-          return <li key={row.id} className={`${styles.evolutionItem} ${final ? styles.evolutionFinal : ''} ${current ? styles.evolutionCurrent : ''}`}>
-            {current ? <div aria-current="page">{body}</div> : <Link href={`/artwork/${encodeURIComponent(row.sku)}`}>{body}</Link>}
-            {row.allows_prints && <Link className={styles.evolutionPrints} href={artworkPrintHref(row.sku, { country: destination })}>{t('Ver prints', 'View prints')}</Link>}
-          </li>
-        })}
-      </ol>
-    </section>
-  ) : null
-  const communityContent = (
+  const renderMomentum = (artwork: ArtworkDetailClientProps["artwork"]) => (
     <>
       {/* Comunidad */}
       <section className={styles.block}>
@@ -507,8 +484,8 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
           <div>
           <TierProgressBar
             impactScore={artwork?.artwork_metrics?.impact_score || artwork?.impact_score || 0}
-            calculatedPriceMxn={isSold ? undefined : artwork?.calculated_price_mxn}
-            basePriceMxn={isSold ? undefined : artwork?.base_price_mxn}
+            calculatedPriceMxn={isSold || artwork.is_historical_version ? undefined : artwork?.calculated_price_mxn}
+            basePriceMxn={isSold || artwork.is_historical_version ? undefined : artwork?.base_price_mxn}
           />
 
           </div>
@@ -530,6 +507,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
 
     </>
   )
+  const communityContent = finalWork ? null : renderMomentum(artwork)
   const ownershipContent = !isPhysicalLimited && (
       <Tile className={styles.claimBanner}>
         <div>
@@ -565,81 +543,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
       </Tile>
   )
 
-  const spaceGeometry = ['AVAILABLE','OWNED'].includes(artwork.status) && !artwork.is_historical_version &&
-    (artwork.version_kind !== 'SUCCESSOR' || artwork.version_published_at) ? originalWallGeometry(artwork.dimensions) : null
-  const spaceImage = artwork.original_image_url || artwork.primary_image_url
-  return (
-    <div className={styles.page}>
-      {showIntro && (
-        <ArtworkVideoReveal
-          src={introVideo?.image_url || null}
-          poster={introVideo?.poster_url || null}
-          title={artwork?.title || ''}
-          waiting={!mediaLoaded}
-          onDone={() => setShowIntro(false)}
-        />
-      )}
-      <div className={styles.inner}>
-
-        <div className={styles.backRow}>
-          <Breadcrumb noTrailingSlash>
-            <BreadcrumbItem href="/">{t('Inicio', 'Home')}</BreadcrumbItem>
-            <BreadcrumbItem href={`/catalog${destination ? '?country=' + encodeURIComponent(destination) : ''}`}>
-              {t('Obras', 'Artworks')}
-            </BreadcrumbItem>
-            <BreadcrumbItem isCurrentPage aria-current="page">{t(artwork.title, artwork.title_en || artwork.title)}</BreadcrumbItem>
-          </Breadcrumb>
-        </div>
-
-        <div className={styles.layout}>
-
-          {/* ============ IZQUIERDA: galería y ficha ============ */}
-          <div className={styles.heroGallery}>
-            <MediaGallery
-              items={mediaItems}
-              layout="editorial"
-              activeDiscussion={discussion}
-              onDiscuss={commentsEnabled ? selectDiscussion : undefined}
-              onOpen={(idx: number) => { setLightboxIndex(idx); setIsLightboxOpen(true) }}
-            />
-            {spaceGeometry && spaceImage && <WallSpaceLauncher country={destination}
-              initial={{artworkId:artwork.id,title:artwork.title,titleEn:artwork.title_en,image:formatImgSrc(spaceImage),geometry:spaceGeometry}} />}
-
-
-          </div>
-
-          {/* ============ DERECHA: compra y comunidad ============ */}
-          <aside className={styles.buyColumn}>
-
-            <div className={styles.titleBlock}>
-              <div className={styles.tagRow}>
-                <div className={styles.tags}>
-                  {artwork.series && <Tag type="purple" size="md">{t(`Colección ${seriesName}`, `${seriesName} Collection`)}</Tag>}
-                  <Tag type={isPhysicalLimited ? 'purple' : isOriginalAvailable ? 'green' : 'gray'} size="md">
-                    {isPhysicalLimited
-                      ? t('Edición física limitada', 'Physical Limited Edition')
-                      : isEarlierState ? t('Estado anterior', 'Earlier state') : isSold ? t('VENDIDO', 'SOLD') : publicStatusLabel(artwork, t)}
-                  </Tag>
-                </div>
-
-              </div>
-
-              <h1 className={styles.title}>{lang === 'en' ? artwork.title_en || artwork.title : artwork.title}</h1>
-              <p className={styles.meta}>
-                {[localized(artwork,'medium'), artwork.dimensions ? artwork.dimensions + (inches ? ` (${inches})` : '') : null, artwork.year].filter(Boolean).join(' · ')}
-              </p>
-
-              {/* Enlace al autor: solo cuando la plataforma ya lo declaró público. */}
-              {artist?.slug && (
-                <p className={styles.artistLine}>
-                  <Link href={`/artist/${artist.slug}`} className={styles.artistLink}>
-                    {artist.display_name}
-                  </Link>
-                </p>
-              )}
-
-            </div>
-
+  const purchase = <>
             {paymentError&&<InlineNotification kind="error" lowContrast hideCloseButton title={t('Pago pendiente','Payment pending')} subtitle={paymentError}/>}
             {payment?.source==='OFFER'&&<PendingPayment payment={payment} userId={user?.id} now={now} busy={paymentBusy} onPay={pay}/>}
             {showAuction ? <>{auctionPanel}{secondaryActions}</> : (
@@ -648,8 +552,8 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
                 {isPhysicalLimited ? editionDesignation(artwork.physical_edition_size, t) : isEarlierState ? t('Estado anterior de una obra original', 'Earlier state of an original work') : t('Original única', 'One-of-a-kind original')}
               </span>
               {isEarlierState && !isPhysicalLimited && <p className={styles.priceNote}>
-                {t('Este estado ya no existe físicamente: la obra fue transformada. Se conserva como parte de su evolución y puede adquirirse como print.',
-                  'This state no longer exists physically: the work was transformed. It remains part of its evolution and can be acquired as a print.')}
+                {t('Estado artístico archivado. La obra se transformó y este registro conserva su historia.',
+                  'Archived artistic state. This record preserves the work before its transformation.')}
                 {finalWork && finalWork.id !== artwork.id && <> <Link href={`/artwork/${encodeURIComponent(finalWork.sku)}`}>{t('Ver obra final', 'See final work')} →</Link></>}
               </p>}
               {isPhysicalLimited && <PhysicalEditionAvailability counts={editionCounts}
@@ -723,6 +627,90 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
             </section>
             )}
 
+  </>
+  const spaceGeometry = ['AVAILABLE','OWNED'].includes(artwork.status) && !artwork.is_historical_version &&
+    (artwork.version_kind !== 'SUCCESSOR' || artwork.version_published_at) ? originalWallGeometry(artwork.dimensions) : null
+  const spaceImage = artwork.original_image_url || artwork.primary_image_url
+  return (
+    <div className={styles.page}>
+      {showIntro && (
+        <ArtworkVideoReveal
+          src={introVideo?.image_url || null}
+          poster={introVideo?.poster_url || null}
+          title={artwork?.title || ''}
+          waiting={!mediaLoaded}
+          onDone={() => setShowIntro(false)}
+        />
+      )}
+      <div className={styles.inner}>
+
+        {finalWork ? <Explorer key={artwork.id} rows={evolution} entry={artwork} media={mediaItems}
+          artist={artist} series={seriesName} country={destination}
+          sharing={<ArtworkShare artworkId={artwork.id} sku={artwork.sku} title={artwork.title} social={social} />}
+          open={(idx:number)=>{ setLightboxIndex(idx); setIsLightboxOpen(true) }}
+          discuss={commentsEnabled ? selectDiscussion : undefined}
+          purchase={isSold && !isPhysicalLimited && !showAuction && !payment && !paymentError ? null : purchase} history={artworkHistory} ownership={ownershipContent}
+          momentum={renderMomentum} related={relatedArtworks} /> : <>
+        <div className={styles.backRow}>
+          <Breadcrumb noTrailingSlash>
+            <BreadcrumbItem href="/">{t('Inicio', 'Home')}</BreadcrumbItem>
+            <BreadcrumbItem href={`/catalog${destination ? '?country=' + encodeURIComponent(destination) : ''}`}>
+              {t('Obras', 'Artworks')}
+            </BreadcrumbItem>
+            <BreadcrumbItem isCurrentPage aria-current="page">{t(artwork.title, artwork.title_en || artwork.title)}</BreadcrumbItem>
+          </Breadcrumb>
+        </div>
+
+        <div id="artwork-record" className={styles.layout}>
+
+          {/* ============ IZQUIERDA: galería y ficha ============ */}
+          <div className={styles.heroGallery}>
+            <MediaGallery
+              items={mediaItems}
+              layout="editorial"
+              activeDiscussion={discussion}
+              onDiscuss={commentsEnabled ? selectDiscussion : undefined}
+              onOpen={(idx: number) => { setLightboxIndex(idx); setIsLightboxOpen(true) }}
+            />
+            {spaceGeometry && spaceImage && <WallSpaceLauncher country={destination}
+              initial={{artworkId:artwork.id,title:artwork.title,titleEn:artwork.title_en,image:formatImgSrc(spaceImage),geometry:spaceGeometry}} />}
+
+
+          </div>
+
+          {/* ============ DERECHA: compra y comunidad ============ */}
+          <aside className={styles.buyColumn}>
+
+            <div className={styles.titleBlock}>
+              <div className={styles.tagRow}>
+                <div className={styles.tags}>
+                  {artwork.series && <Tag type="purple" size="md">{t(`Colección ${seriesName}`, `${seriesName} Collection`)}</Tag>}
+                  <Tag type={isPhysicalLimited ? 'purple' : isOriginalAvailable ? 'green' : 'gray'} size="md">
+                    {isPhysicalLimited
+                      ? t('Edición física limitada', 'Physical Limited Edition')
+                      : isEarlierState ? t('Estado anterior', 'Earlier state') : isSold ? t('VENDIDO', 'SOLD') : publicStatusLabel(artwork, t)}
+                  </Tag>
+                </div>
+
+              </div>
+
+              <h1 className={styles.title}>{lang === 'en' ? artwork.title_en || artwork.title : artwork.title}</h1>
+              <p className={styles.meta}>
+                {[localized(artwork,'medium'), artwork.dimensions ? artwork.dimensions + (inches ? ` (${inches})` : '') : null, artwork.year].filter(Boolean).join(' · ')}
+              </p>
+
+              {/* Enlace al autor: solo cuando la plataforma ya lo declaró público. */}
+              {artist?.slug && (
+                <p className={styles.artistLine}>
+                  <Link href={`/artist/${artist.slug}`} className={styles.artistLink}>
+                    {artist.display_name}
+                  </Link>
+                </p>
+              )}
+
+            </div>
+
+            {purchase}
             {communityInActions && (
               <section id="community" className={styles.soldCommunity} aria-label={t('Impulso comunitario', 'Community Momentum')}>
                 <h2 className={styles.sectionLabel}>{t('Impulso comunitario', 'Community Momentum')}</h2>
@@ -732,7 +720,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
           </aside>
         </div>
         {artworkInformation}
-        {artworkVersions}
+
         {(seriesArtworks.length > 0 || !isPhysicalLimited) && <div className={styles.relatedOwnership}>
           {relatedArtworks}
           {ownershipContent}
@@ -740,6 +728,7 @@ export default function ArtworkDetailClient({ artwork, siteSettings = null, soci
         <ArtworkInformationTabs
           provenance={<div className={`${styles.provenanceGrid} ${styles.provenanceFull}`}>{artworkHistory}</div>}
           community={communityContent} communityInActions={communityInActions} />
+        </>}
       </div>
 
       <ArtworkLightbox watermark isOpen={Boolean(archiveImage)} onClose={() => setArchiveImage(null)}

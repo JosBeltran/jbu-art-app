@@ -29,7 +29,12 @@ export async function GET(request) {
         headers: { 'Cache-Control': 'no-store' },
       })
     }
-    if (!isAdmin && certificate.owner_id !== user.id) throw new HttpError(403, 'forbidden')
+    if (!isAdmin && certificate.owner_id !== user.id) {
+      if (!certificate.deferred_claim || certificate.status !== 'ISSUED') throw new HttpError(403,'forbidden')
+      const {data:owned}=await db.from('artworks').select('id').eq('id',certificate.artwork_id)
+        .eq('current_owner_id',user.id).eq('ownership_status','VERIFIED').maybeSingle()
+      if(!owned)throw new HttpError(403,'forbidden')
+    }
     // Auto-reparacion: si el archivo existe en Storage aunque la metadata este incompleta,
     // se adopta y se completa pdf_storage_path/pdf_hash sin regenerar ni reemitir.
     const resolved = await resolveStoredCertificatePdf(db, certificate)
