@@ -7,6 +7,14 @@ import {useI18n} from '@/components/I18nProvider'
 import PhysicalSurface from '@/components/prints/PhysicalSurface'
 import {mockupAppearance} from '@/lib/productCatalog/configuration'
 import styles from './WallArtStudio.module.css'
+import gallery from './GalleryFrame.module.css'
+
+function frameFinish(color) {
+  const value = String(color || '').trim().toLowerCase().replace(/[-_]+/g,' ')
+  if (['white','ivory','off white','bone','hueso','blanco'].includes(value)) return 'ivory'
+  if (['wood','natural','natural wood','oak','madera'].includes(value)) return 'wood'
+  return value
+}
 
 function MockupImage({image,alt,fit,sizes,onFailure,loading,allowRetry}) {
   const {t}=useI18n()
@@ -25,7 +33,7 @@ export default function WallArtMockup(props) {
   return <Mockup key={JSON.stringify([props.image,props.fallbackImage])} {...props} />
 }
 
-function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, previewWidth = 55, displayWidth, galleryBackground, backlight = false, fitStageToPrint = false, loading = "eager", allowRetry = true, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
+function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, borderMm = 0, scene = 'gallery', framed = false, galleryFrame = false, glass = false, previewWidth = 55, displayWidth, galleryBackground, backlight = false, fitStageToPrint = false, loading = "eager", allowRetry = true, imageSizes = "(max-width: 660px) 50vw, 230px" }) {
   const [primaryFailed,setPrimaryFailed]=useState(false)
   const useFallback=(!image || primaryFailed) && Boolean(fallbackImage)
   const source=useFallback ? fallbackImage : image
@@ -33,16 +41,20 @@ function Mockup({ image, fallbackImage, fallbackBorderMm, alt, variant, fit, bor
   if (!appearance) return <div className={styles.gallery}><span aria-hidden="true">—</span></div>
   const ratio=variant.visual ? surfaceBox(variant).ratio : appearance.ratio
   const {frameColor,frameWidth,insetX,insetY} = appearance
+  const sculpted = galleryFrame && framed && !variant.visual && scene === 'gallery'
+  const finish = sculpted ? frameFinish(variant.attributes?.frame_color) : undefined
   const frameShadow = frameColor && !variant.visual ? `0 0 0 ${frameWidth} ${frameColor}` : null
   const glow = scene==='gallery' && backlight
   const shadow = glow ? [frameShadow,'var(--jbu-print-backlight)'].filter(Boolean).join(', ')
     : frameShadow ? frameShadow + ', 4px 6px 10px #23211b55' : undefined
-  return <div className={scene === 'wall' ? styles.wall : styles.gallery}
-    style={scene === 'gallery' ? {background:galleryBackground,
+  return <div className={sculpted ? gallery.stage : scene === 'wall' ? styles.wall : styles.gallery}
+    style={!sculpted && scene === 'gallery' ? {background:galleryBackground,
       ...(fitStageToPrint ? {aspectRatio:ratio,padding:0,minHeight:0,overflow:'visible'} : {}),
     } : undefined}>
-    <div className={styles.print} style={{aspectRatio:ratio,width:`${displayWidth ?? previewWidth*Math.min(1,ratio)}%`,
-      boxShadow:variant.visual && !glow ? "none" : shadow}}>
+    <div className={sculpted ? gallery.frame : styles.print} data-finish={finish} data-glass={sculpted && glass ? true : undefined}
+      style={{aspectRatio:ratio,width:`${displayWidth ?? previewWidth*Math.min(1,ratio)}%`,
+        ...(sculpted ? {'--profile':frameWidth,'--profile-color':frameColor}
+          : {boxShadow:variant.visual && !glow ? "none" : shadow})}}>
       <PhysicalSurface print={variant} appearance={appearance}>
       <div className={styles.printImage} style={{inset:`${insetY}% ${insetX}%`}}>
         <MockupImage key={source || "missing"} image={source} alt={alt} sizes={imageSizes} fit={fit} loading={loading} allowRetry={allowRetry}

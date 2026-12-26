@@ -1,0 +1,81 @@
+.stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  background: linear-gradient(145deg, #f5f4f1, #ebeae6);
+}
+
+.frame {
+  --frame-base: var(--profile-color);
+  --frame-highlight: color-mix(in srgb, var(--frame-base), white 22%);
+  --frame-shadow: color-mix(in srgb, var(--frame-base), black 23%);
+  --frame-depth: color-mix(in srgb, var(--frame-base), black 42%);
+  --rim: min(var(--profile), 3cqi);
+  --lift: 1;
+  position: relative;
+  isolation: isolate;
+  background: white;
+}
+
+.frame[data-finish="black"] {
+  --frame-base: #252424;
+  --frame-highlight: #525150;
+  --frame-shadow: #171616;
+  --frame-depth: #0e0d0d;
+}
+
+.frame[data-finish="ivory"] {
+  --frame-base: #f6f4ed;
+  --frame-highlight: #fffefa;
+  --frame-shadow: #dbd7cd;
+  --frame-depth: #bbb6aa;
+}
+
+.frame[data-finish="wood"] {
+  --frame-base: #b68a60;
+  --frame-highlight: #d7b48e;
+  --frame-shadow: #926641;
+  --frame-depth: #724c30;
+}
+
+/* Four narrow strips outside the print keep the entire paper area clear. */
+.frame::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--rim));
+  pointer-events: none;
+  --bevel: var(--frame-highlight), var(--frame-base) 28%, var(--frame-base) 80%, var(--frame-shadow);
+  --lit: var(--frame-highlight), color-mix(in srgb, var(--frame-base), var(--frame-highlight) 18%) 35%, var(--frame-base) 85%, var(--frame-shadow);
+  background:
+    linear-gradient(to bottom, var(--lit)) top / 100% var(--rim),
+    linear-gradient(to right, var(--lit)) left / var(--rim) 100%,
+    linear-gradient(to bottom, var(--bevel)) bottom / 100% var(--rim),
+    linear-gradient(to right, var(--bevel)) right / var(--rim) 100%;
+  background-repeat: no-repeat;
+  box-shadow:
+    1px 2px 0 var(--frame-depth),
+    1px 3px 3px rgb(31 23 15 / 24%),
+    3px calc(6px * var(--lift)) calc(9px * var(--lift)) -2px rgb(33 24 15 / 20%),
+    6px calc(12px * var(--lift)) calc(18px * var(--lift)) -6px rgb(34 25 17 / 16%);
+  transition: box-shadow 220ms ease-out;
+}
+
+.frame[data-glass]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(128deg, transparent 12%, rgb(255 255 255 / 5%) 35%, transparent 36% 73%, rgb(255 255 255 / 3%));
+}
+
+@media (hover: hover) {
+  .stage:hover .frame { --lift: 1.25; }
+}
+
+:global(a:focus-visible) .stage .frame { --lift: 1.25; }
+
+@media (prefers-reduced-motion: reduce) {
+  .frame::before { transition: none; }
+}

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
@@ -114,6 +115,18 @@ export async function POST(req) {
           { message: 'Por favor ingresa un Claim Token válido.' },
           { status: 400 }
         )
+      }
+
+      if (!artwork.claim_token) {
+        const {data:accepted,error} = await supabaseAdmin.rpc('request_certificate_claim',{
+          _artwork:artwork.id,_user:user.id,
+          _digest:createHash('sha256').update(claimToken.toUpperCase()).digest('hex'),
+        })
+        if(error || !accepted)return Response.json({message:'El código no es válido o ya fue usado.'},{status:409})
+        try {
+          await sendClaimNotificationEmail(user.email,artwork.title_en || artwork.title,artwork.sku,{approved:false,hasToken:true})
+        } catch { console.error('[claim] notification unavailable') }
+        return Response.json({success:true,status:'CLAIM_PENDING',message:'Solicitud recibida. El estudio revisará la titularidad.'})
       }
 
       // Validar si la obra requiere token y si coincide exactamente

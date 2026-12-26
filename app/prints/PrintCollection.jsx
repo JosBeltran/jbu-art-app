@@ -167,7 +167,7 @@ export default function PrintCollection({ initial, cleared=false }) {
         const preview = filteredFrame && row.illustration && geometry?.widthMm > 0 && geometry?.heightMm > 0
           ? index>=visible ? <span aria-hidden="true" /> : <WallArtMockup image={row.image} alt={title} variant={{...geometry,attributes:{frame_color:row.frameColor}}}
               fit={geometry.fit} borderMm={geometry.borderMm} framed={row.framing === 'framed'}
-              previewWidth={72} galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
+              galleryFrame glass previewWidth={72} galleryBackground="transparent" loading="lazy" allowRetry={false} imageSizes="(max-width: 600px) 90vw, 30vw" />
           : null
         return <EditorialCard galleryPrint revealDetails preview={preview} previewNote={filteredFrame ? [frameLabel, row.illustration && t('Vista ilustrativa','Illustrative preview')].filter(Boolean).join(' · ') : null} key={row.artworkSku} href={href} image={row.image} sku={row.artworkSku} title={title}
           context={editions.join(' · ')} price={row.startingPrice == null ? t('Consultar por destino','Check by destination')
