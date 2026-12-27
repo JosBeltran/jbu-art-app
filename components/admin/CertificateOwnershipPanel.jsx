@@ -26,6 +26,8 @@ export default function CertificateOwnershipPanel({ artworkId }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [collector, setCollector] = useState(null)
+  const [english,setEnglish] = useState(false)
+  const [claimCode,setClaimCode] = useState('')
   const [ownerName, setOwnerName] = useState('')
   const [ownerEmail, setOwnerEmail] = useState('')
   const [reason, setReason] = useState('')
@@ -83,12 +85,12 @@ export default function CertificateOwnershipPanel({ artworkId }) {
   const sourceLabel = { DETAIL_CLAIM: t('Reclamación individual', 'Detail claim'), BATCH_CLAIM: t('Reclamación por lote', 'Batch claim'), ADMIN_MANUAL: t('Emisión manual Admin', 'Admin manual'), BACKFILL: t('Migración legacy', 'Legacy backfill') }
 
   function openIssue(asReissue) {
-    setReissue(asReissue); setMode('existing'); setQuery(''); setResults([]); setCollector(null)
+    setEnglish(active?.pdf_locale === 'en'); setReissue(asReissue); setMode('existing'); setQuery(''); setResults([]); setCollector(null)
     setOwnerName(''); setOwnerEmail(''); setReason(''); setConfirm(false); setError(''); setMessage(''); setOpen(true)
   }
 
   const needsConfirm = reissue || hasOwnerRisk
-  const canSubmit = !busy && (!needsConfirm || confirm) && (mode === 'existing' ? Boolean(collector) : ownerName.trim() && ownerEmail.trim()) && (!reissue || reason.trim())
+  const canSubmit = !busy && (!needsConfirm || confirm) && (mode === 'existing' ? Boolean(collector) : mode === 'later' ? !hasOwnerRisk && !reissue : ownerName.trim() && ownerEmail.trim()) && (!reissue || reason.trim())
 
   async function submit() {
     setBusy(true); setError('')
@@ -96,13 +98,14 @@ export default function CertificateOwnershipPanel({ artworkId }) {
       const res = await fetch('/api/admin/certificates', {
         method: 'POST', headers: await authHeaders(),
         body: JSON.stringify({
-          action: 'issue', artworkId, reissue, confirmOverride: confirm, expectedPreviousId: reissue ? active?.id : null, reason,
+          action: 'issue', deferredClaim: mode === 'later', pdfLocale: english ? 'en' : 'es', artworkId, reissue, confirmOverride: confirm, expectedPreviousId: reissue ? active?.id : null, reason,
           ownerId: mode === 'existing' ? collector?.id : null,
           ownerName: mode === 'new' ? ownerName : null, ownerEmail: mode === 'new' ? ownerEmail : null,
         }),
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) { setError(errorText(json.error)); return }
+      setClaimCode(json.claimCode || '')
       setOpen(false)
       setMessage(json.pdfReady
         ? t('Certificado emitido con su PDF oficial.', 'Certificate issued with its official PDF.')
@@ -132,6 +135,7 @@ export default function CertificateOwnershipPanel({ artworkId }) {
   return (
     <div className={styles.panel}>
       {error && !open && <InlineNotification lowContrast kind="error" title={error} onCloseButtonClick={() => setError('')} />}
+      {claimCode && <InlineNotification kind="warning" lowContrast title={t('Guarda este código privado. Solo se muestra una vez.', 'Save this private code. It is shown only once.')} subtitle={claimCode} onCloseButtonClick={()=>setClaimCode('')} />}
       {message && <InlineNotification lowContrast kind="success" title={message} onCloseButtonClick={() => setMessage('')} />}
 
       <dl className={styles.grid}>
@@ -187,11 +191,13 @@ export default function CertificateOwnershipPanel({ artworkId }) {
               title={t('Atención: la obra ya tiene propietario, solicitante o certificado vigente.', 'Warning: the artwork already has an owner, claimant or current certificate.')}
               subtitle={t('Continuar reemplaza la titularidad registrada. La versión anterior del certificado se conserva como reemplazada.', 'Continuing replaces the registered ownership. The previous certificate version is kept as superseded.')} />
           )}
+          <Checkbox id="certificate-english" labelText={t('Emitir en inglés','Issue in English')} checked={english} onChange={(_, {checked})=>setEnglish(checked)} />
           <RadioButtonGroup legendText={t('Coleccionista', 'Collector')} name="collector-mode" valueSelected={mode} onChange={(v) => { setMode(String(v)); setCollector(null) }}>
             <RadioButton id="collector-existing" labelText={t('Con cuenta', 'Existing account')} value="existing" />
             <RadioButton id="collector-new" labelText={t('Sin cuenta', 'No account yet')} value="new" />
+            {!hasOwnerRisk && !reissue && <RadioButton id="collector-later" labelText={t('Reclamar después','Claim later')} value="later" />}
           </RadioButtonGroup>
-          {mode === 'existing' ? (
+          {mode === 'later' ? <p>{t('Obra única vendida. El comprador podrá reclamarla con un código privado.', 'Sold original. The buyer can claim it with a private code.')}</p> : mode === 'existing' ? (
             <div>
               <Search size="md" labelText={t('Buscar por nombre o correo', 'Search by name or email')} placeholder={t('Nombre o correo', 'Name or email')} value={query} onChange={(e) => setQuery(e.target.value)} />
               <ul className={styles.results}>

@@ -373,3 +373,13 @@
   min-block-size:2.25rem;
   padding-inline:.5rem;
 }
+
+.wallDetail .evolutionLink {
+  position:absolute;
+  inset-block-start:.65rem;
+  inset-inline-end:var(--wall-margin);
+  z-index:2;
+  background:var(--cds-layer-01);
+  color:var(--cds-link-primary);
+  padding:.65rem .85rem;
+}

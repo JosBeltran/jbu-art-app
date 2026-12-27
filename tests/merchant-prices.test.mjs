@@ -11,20 +11,24 @@ function loader(file, name, dependencies) {
 
 test('Merchant requests prices in every compact batch and keeps ordinary reads lean', async () => {
   const ids = Array.from({length: 161}, (_, id) => ({id}))
+  const sizes=[]
   const readPublicPrintCatalog = loader('publicPrintCatalog.server.js', 'readPublicPrintCatalog', {
     cache: fn => fn, unstable_cache: fn => fn, cachePrintDetail: (_, fn) => fn,
     serviceClient: () => ({rpc: () => ({range: () => ids})}),
     checked: value => value, loadShippingSettings: () => ({globalCountries:['MX']}),
-    resolveMediaUrl: () => '', hydrateFineArtVariants: async (_, shipping, batch, options) =>
-      batch.map(id => ({id, artworkShipping:{}, gallery:[], entries:options.includePrices ? [id] : []})),
+    resolveMediaUrl: () => '', hydrateFineArtVariants: async (_, shipping, batch, options) => {
+      if(options.purchase)sizes.push(batch.length)
+      return batch.map(id => ({id, artworkShipping:{}, gallery:[], entries:options.includePrices ? [id] : []}))
+    },
   })
-  const merchant = loader('googleMerchant.data.js', 'getMerchantPrintFeedData', {
-    readPublicPrintCatalog, console,
-    buildPrintFeedData: rows => ({items:rows.filter(row => row.entries.length), excluded:[]}),
+  const merchant = loader('googleMerchant.data.js', 'loadInputs', {
+    FEED_ARTWORK_FIELDS:'id', readPublicPrintCatalog, serviceClient:()=>({}), loadShippingSettings:()=>({}),
+    supabase:{from:()=>({select:()=>({order:()=>({range:()=>({data:[]})})})})},
   })
-  const result = await merchant()
-  assert.equal(result.incomplete, false)
-  assert.deepEqual(Array.from(result.items, row => row.id), ids.map(row => row.id))
+  const {catalog}=await merchant()
+  assert.deepEqual(sizes,[100,61])
+  assert.equal(catalog.error, undefined)
+  assert.deepEqual(Array.from(catalog.rows.filter(row=>row.entries.length), row => row.id), ids.map(row => row.id))
   const ordinary = await readPublicPrintCatalog()
   assert.equal(ordinary.rows.length, ids.length)
   assert.ok(ordinary.rows.every(row => !row.entries.length))

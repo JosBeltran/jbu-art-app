@@ -69,7 +69,7 @@ export async function generateMetadata({ params }) {
 
 export default async function ArtworkPage({ params, searchParams }) {
   const { sku } = await params
-  const { print, country, discussion, lang } = await searchParams
+  const { print, country, discussion, lang, merchant, currency } = await searchParams
   if (!discussion && isPrintId(print)) redirect(artworkPrintHref(sku, { variant: print, country, lang }))
-  return <ArtworkDetailPage sku={sku} country={country} />
+  return <ArtworkDetailPage sku={sku} country={country} feedCurrency={merchant==="1" ? currency : null} />
 }

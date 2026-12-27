@@ -71,12 +71,12 @@ export async function POST(request) {
 
     if (body?.action !== 'issue') throw new HttpError(400, 'invalid_action')
     const result = await issueCertificate({
-      db, source: 'ADMIN_MANUAL', issuedBy: admin.id,
+      db, source: 'ADMIN_MANUAL', issuedBy: admin.id, deferredClaim: body.deferredClaim === true, pdfLocale: body.pdfLocale,
       artworkId: body.artworkId, ownerId: body.ownerId || null, ownerName: body.ownerName, ownerEmail: body.ownerEmail,
       confirmOverride: body.confirmOverride === true, reissue: body.reissue === true,
       expectedPreviousId: body.expectedPreviousId || null, reason: body.reason || null,
     })
-    return Response.json({ success: true, created: result.created, certificate: result.certificate, pdfReady: Boolean(result.pdf?.ready), pdfError: result.pdf?.ready ? null : result.pdf?.error || null, pdfDetail: result.pdf?.ready ? null : result.pdf?.detail || null })
+    return Response.json({ success: true, created: result.created, claimCode: result.claimCode, certificate: result.certificate, pdfReady: Boolean(result.pdf?.ready), pdfError: result.pdf?.ready ? null : result.pdf?.error || null, pdfDetail: result.pdf?.ready ? null : result.pdf?.detail || null }, {headers:{'Cache-Control':'private, no-store'}})
   } catch (err) {
     return errorResponse(err, 'admin-issue')
   }

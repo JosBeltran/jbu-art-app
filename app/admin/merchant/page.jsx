@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { authHeaders } from '@/lib/authHeaders'
-import { supabase } from '@/lib/supabaseClient'
 import {
   Button,
   InlineLoading,
@@ -16,12 +15,21 @@ import {
 } from '@carbon/react'
 import { Copy, Launch } from '@carbon/icons-react'
 import { useI18n } from '@/components/I18nProvider'
-import { FEED_URL, feedExclusionReason, FEED_ARTWORK_FIELDS } from '@/lib/googleMerchant'
+import { SITE_URL } from '@/lib/seo'
 import styles from '../artworks/[id]/edit/EditArtwork.module.css'
 
 const REASON_LABELS = {
+  PRINT_INACTIVE_SPECIFICATION: ['Especificación inactiva','Inactive specification'],
+  MARKET_UNAVAILABLE: ['Destino no habilitado','Unavailable destination'],
+  NO_SHIPPING: ['Sin envío válido','No valid shipping'],
+  HISTORICAL: ['Estado histórico','Historical state'],
+  RESERVED: ['Reservada o en subasta','Reserved or at auction'],
+  EDITION_UNAVAILABLE: ['Edición sin venta disponible','Edition unavailable'],
+  CURRENCY_MISMATCH: ['Moneda incorrecta','Currency mismatch'],
+  CHECKOUT_PRICE_MISMATCH: ['Precio de pago distinto','Checkout price mismatch'],
+  DUPLICATE_ID: ['Identificador repetido','Duplicate ID'],
   PRINT_NO_PUBLIC_PAGE: ['Sin ficha pública', 'No public print page'],
-  PRINT_MX_UNAVAILABLE: ['No disponible para México', 'Unavailable in Mexico'],
+  PRINT_MX_UNAVAILABLE: ['No disponible para México', 'Unavailable in this market'],
   PRINT_NO_MXN_PRICE: ['Sin precio vigente en MXN', 'No current MXN price'],
   PRINT_MISSING_IMAGE: ['Sin imagen pública', 'No public image'],
   DRAFT: ['Borrador', 'Draft'],
@@ -43,7 +51,10 @@ export default function AdminMerchantPage() {
   const { t } = useI18n()
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(null)
-  const [eligible, setEligible] = useState([])
+  const [eligible, setEligible] = useState(0)
+  const [page,setPage]=useState(0)
+  const [market,setMarket]=useState('MX')
+  const feedUrl=SITE_URL+'/api/feeds/google/'+market.toLowerCase()+'.xml'
   const [excluded, setExcluded] = useState([])
   const [copied, setCopied] = useState(false)
   const [prints, setPrints] = useState(null)
@@ -52,54 +63,30 @@ export default function AdminMerchantPage() {
     let cancelled = false
     async function load() {
       try {
-        const response = await fetch('/api/admin/merchant/prints', { headers: await authHeaders() })
+        const response = await fetch('/api/admin/merchant/prints?country='+market, { headers: await authHeaders() })
         if (!response.ok) throw new Error('merchant_print_diagnostic_failed')
         const data = await response.json()
-        if (!cancelled) setPrints(data)
+        if (!cancelled) {
+          setPrints(data)
+          setEligible(data.originalCount)
+          setExcluded(data.originals.map(row=>({artwork:row,reason:row.reason})))
+          setLoading(false)
+        }
       } catch {
-        if (!cancelled) setPrints({ failed: true })
+        if (!cancelled) {
+          setFailed({section:'artworks',code:'MERCHANT'})
+          setPrints({failed:true})
+          setLoading(false)
+        }
       }
     }
     load()
     return () => { cancelled = true }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      const [{ data: artworks, error: artworksError }, { data: seriesRows, error: seriesError }] =
-        await Promise.all([
-          supabase.from('artworks').select(FEED_ARTWORK_FIELDS),
-          supabase.from('series').select('id, title, editorial_status, auto_launch, launch_date'),
-        ])
-      if (cancelled) return
-      if (artworksError || seriesError || !artworks || !seriesRows) {
-        const error = artworksError || seriesError
-        console.error('Merchant diagnostic lookup failed:', artworksError || seriesError)
-        setFailed({ section: artworksError ? 'artworks' : 'series', code: error?.code || 'NO_DATA' })
-        setLoading(false)
-        return
-      }
-      const ok = []
-      const out = []
-      for (const artwork of artworks) {
-        const reason = feedExclusionReason(artwork, seriesRows)
-        if (reason) out.push({ artwork, reason })
-        else ok.push(artwork)
-      }
-      setEligible(ok)
-      setExcluded(out)
-      setLoading(false)
-    }
-    load()
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  }, [market])
 
   const copyFeedUrl = async () => {
     try {
-      await navigator.clipboard?.writeText(FEED_URL)
+      await navigator.clipboard?.writeText(feedUrl)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -117,24 +104,32 @@ export default function AdminMerchantPage() {
           </div>
         </header>
 
+        <label>{t('Mercado','Market')} <select value={market} onChange={event=>{
+          setLoading(true);setPrints(null);setPage(0);setFailed(null);setCopied(false);setMarket(event.target.value)
+        }}>{['MX','US','CA'].map(code=><option key={code}>{code}</option>)}</select></label>
+        {prints?.summary && <p>{market} · {prints.summary.currency} · {prints.summary.evaluated} {t('evaluados','evaluated')} · {prints.summary.included} {t('incluidos','included')} · {prints.summary.excluded} {t('excluidos','excluded')} · {prints.summary.durationMs} ms</p>}
+        {prints?.summary && <details><summary>{t('Exclusiones por motivo','Exclusions by reason')}</summary>
+          {Object.entries(prints.summary.reasons).map(([key,count])=><p key={key}>{t(...(REASON_LABELS[key] || [key,key]))} · {count}</p>)}
+        </details>}
+        {prints?.summary?.included===0 && <p role="alert">{t('Sin ofertas válidas. No registrar el feed.','No valid offers. Do not register this feed.')}</p>}
         <section className={styles.section}>
           <div className={styles.sectionHead}>
             <div>
               <h2 className={styles.sectionTitle}>{t('URL del feed', 'Feed URL')}</h2>
               <p className={styles.sectionHelp}>
                 {t(
-                  'Se genera dinámicamente desde obras publicadas y variantes de prints comprables en México. Google lo lee solo; aquí no se edita nada.',
-                  'Generated dynamically from published artworks and print variants available for purchase in Mexico. Google reads it; nothing is edited here.'
+                  'Se genera dinámicamente desde obras publicadas y variantes de prints comprables en este mercado. Google lo lee solo; aquí no se edita nada.',
+                  'Generated dynamically from published artworks and print variants available for purchase in this market. Google reads it; nothing is edited here.'
                 )}
               </p>
             </div>
           </div>
-          <p style={{ wordBreak: 'break-all', margin: '0 0 1rem' }}>{FEED_URL}</p>
+          <p style={{ wordBreak: 'break-all', margin: '0 0 1rem' }}>{feedUrl}</p>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <Button kind="primary" renderIcon={Copy} onClick={copyFeedUrl}>
               {copied ? t('Copiada', 'Copied') : t('Copiar URL', 'Copy URL')}
             </Button>
-            <Button kind="tertiary" renderIcon={Launch} href={FEED_URL} target="_blank">
+            <Button kind="tertiary" renderIcon={Launch} href={feedUrl} target="_blank">
               {t('Abrir feed', 'Open feed')}
             </Button>
           </div>
@@ -164,7 +159,7 @@ export default function AdminMerchantPage() {
           {!loading && !failed && (
             <>
               <p>
-                <Tag type="green">{t(`Originales elegibles: ${eligible.length}`, `Eligible originals: ${eligible.length}`)}</Tag>{' '}
+                <Tag type="green">{t(`Originales elegibles: ${eligible}`, `Eligible originals: ${eligible}`)}</Tag>{' '}
                 <Tag type="red">{t(`Originales excluidos: ${excluded.length}`, `Excluded originals: ${excluded.length}`)}</Tag>
               </p>
               {excluded.length > 0 && (
@@ -195,7 +190,7 @@ export default function AdminMerchantPage() {
         </section>
 
         <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>{t('Elegibilidad de prints en México', 'Print eligibility in Mexico')}</h2>
+          <h2 className={styles.sectionTitle}>{t('Elegibilidad de prints en este mercado', 'Print eligibility in this market')}</h2>
           <p className={styles.sectionHelp}>{t('Se evalúan las variantes candidatas del catálogo público.', 'Checks candidate variants from the public catalog.')}</p>
           {!prints && <InlineLoading description={t('Calculando…', 'Calculating…')} />}
           {(prints?.failed || prints?.incomplete) && (
@@ -209,9 +204,14 @@ export default function AdminMerchantPage() {
                 <Tag type="red">{t(`Variantes excluidas: ${prints.excluded.length}`, `Excluded variants: ${prints.excluded.length}`)}</Tag>
               </p>
               {!loading && !failed && !prints.incomplete && (
-                <p>{t(`Total elegible (originales y láminas): ${eligible.length + prints.eligible}`,
-                  `Total eligible (originals and prints): ${eligible.length + prints.eligible}`)}</p>
+                <p>{t(`Total elegible (originales y láminas): ${eligible + prints.eligible}`,
+                  `Total eligible (originals and prints): ${eligible + prints.eligible}`)}</p>
               )}
+              {prints.excluded.length>100 && <div>
+                <Button size="sm" kind="ghost" disabled={!page} onClick={()=>setPage(page-1)}>{t('Anterior','Previous')}</Button>
+                {page+1} / {Math.ceil(prints.excluded.length/100)}
+                <Button size="sm" kind="ghost" disabled={(page+1)*100>=prints.excluded.length} onClick={()=>setPage(page+1)}>{t('Siguiente','Next')}</Button>
+              </div>}
               {prints.excluded.length > 0 && (
                 <StructuredListWrapper>
                   <StructuredListHead>
@@ -222,7 +222,7 @@ export default function AdminMerchantPage() {
                     </StructuredListRow>
                   </StructuredListHead>
                   <StructuredListBody>
-                    {prints.excluded.map(({ id, sku, title, reason }) => (
+                    {prints.excluded.slice(page*100,page*100+100).map(({ id, sku, title, reason }) => (
                       <StructuredListRow key={id}>
                         <StructuredListCell>{id}</StructuredListCell>
                         <StructuredListCell>{[title, sku].filter(Boolean).join(' · ') || '—'}</StructuredListCell>

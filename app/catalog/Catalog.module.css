@@ -39,8 +39,26 @@
 .cardDetails { line-height: 1.5; }
 .cardLink { display: block; color: inherit; text-decoration: none; }
 .cardLink:focus-visible, .cardContext a:focus-visible, .filterDisclosure summary:focus-visible { outline: 2px solid var(--cds-focus); outline-offset: 4px; }
-.imageLink { position: relative; display: block; aspect-ratio: 1 / 1; padding: 1.25rem; overflow: hidden; background: var(--cds-layer-01); outline-offset: .25rem; }
-.image { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+.imageLink {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1;
+  padding: 1.25rem;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.55), transparent 70%),
+    var(--cds-layer-01);
+  box-shadow: inset 0 0 0 1px var(--cds-border-subtle);
+}
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  filter:
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.14))
+    drop-shadow(0 14px 24px rgba(0, 0, 0, 0.16));
+}
 .imageLink:focus-visible { outline: .125rem solid var(--cds-focus); }
 .caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; padding-top: .5rem; }
 .caption svg { flex: none; margin-inline-start: auto; color: var(--jbu-purple); align-self: center; }
@@ -81,8 +99,18 @@
   .filterDisclosure[open] { grid-column: auto; }
 }
 
-@media (prefers-reduced-motion: no-preference) { .image { transition: transform 240ms ease; } .cardLink:hover .image { transform: scale(1.025); } }
-
+@media (prefers-reduced-motion: no-preference) {
+  .image {
+    transition: transform 240ms ease, filter 240ms ease;
+  }
+  .cardLink:hover .image,
+  .cardLink:focus-visible .image {
+    transform: scale(1.015);
+    filter:
+      drop-shadow(0 4px 6px rgba(0, 0, 0, 0.16))
+      drop-shadow(0 20px 32px rgba(0, 0, 0, 0.2));
+  }
+}
 .disciplines { display: flex; flex-wrap: nowrap; overflow-x:auto; gap: .5rem; margin-block: 0 1rem; }
 .disciplines button:global(.cds--btn) {
   min-height: 2.75rem;
@@ -123,7 +151,13 @@
 .catalogReveal:has(> p:only-child) { margin-block-start:0; }
 
 .galleryPrint { min-inline-size:0; }
-.galleryPrint .imageLink { box-sizing:border-box; background:var(--cds-layer-01,#f4f4f4); padding:clamp(1.25rem,3vw,2.75rem); }
+.galleryPrint .imageLink {
+  box-sizing: border-box;
+  padding: clamp(1.25rem, 3vw, 2.75rem);
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.65), transparent 72%),
+    var(--cds-layer-01, #f4f4f4);
+}
 .galleryPrint .caption { padding-top:.875rem; flex-wrap:nowrap; }
 .galleryPrint .cardTitle { font-size:.9375rem; font-weight:400; line-height:1.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .galleryPrint .printPrice {
@@ -143,3 +177,4 @@
   .disciplines { flex-wrap:nowrap; overflow-x:auto; padding:2px; margin-inline:-2px; }
   .disciplines button:global(.cds--btn) { flex:none; white-space:nowrap; }
 }
+
