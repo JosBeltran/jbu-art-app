@@ -1,5 +1,8 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
+import { merchantContext, leaveMerchantContext } from '@/lib/market'
+
 import {
   createContext,
   useCallback,
@@ -55,7 +58,8 @@ export function CurrencyProvider({ children, initialCurrency = null }) {
   }, [])
 
   // A manual selection only applies to the current identity, never a different account.
-  const currency =
+  const merchant=merchantContext(useSearchParams())
+  const currency = merchant?.currency ||
     (saved?.userId === authUserId && saved?.market === country
       ? saved.currency
       : null) ||
@@ -93,6 +97,7 @@ export function CurrencyProvider({ children, initialCurrency = null }) {
   const setCurrency = useCallback(
     (next) => {
       if (!CURRENCIES.includes(next)) return
+      leaveMerchantContext()
       setSaved({ currency: next, userId: authUserId, market: country })
       document.cookie = `jbu-currency-market=${country || ''}; Path=/; Max-Age=31536000; SameSite=Lax`
       void savePreference('currency', next)

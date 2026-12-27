@@ -1,5 +1,8 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
+import { merchantContext, leaveMerchantContext } from '@/lib/market'
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 
@@ -73,9 +76,11 @@ export function I18nProvider({ children, initialLocales = [], initialLanguage = 
     return !error
   }, [authUser])
 
-  const lang = manualLang || userPreferences.language || (!preferencesReady && LANGUAGES.includes(initialLanguage) ? initialLanguage : browserPreference)
+  const merchant=merchantContext(useSearchParams())
+  const lang = merchant?.lang || manualLang || userPreferences.language || (!preferencesReady && LANGUAGES.includes(initialLanguage) ? initialLanguage : browserPreference)
   const setLang = useCallback((next) => {
     if (!LANGUAGES.includes(next)) return
+    leaveMerchantContext()
     setManualLang(next)
     setUserPreferences((current) => ({ ...current, language: next }))
     try { if (authUser) document.cookie = `jbu-lang=${next}; Path=/; Max-Age=31536000; SameSite=Lax` } catch { /* cookies unavailable */ }

@@ -1,4 +1,5 @@
 'use client'
+import {merchantContext} from '@/lib/market'
 import {printType,printTypeNames,printGroups,closestPrint} from '@/lib/productCatalog/printTypes'
 import {commercialLabel} from '@/lib/productCatalog/wallArtIdentity'
 
@@ -47,7 +48,9 @@ export default function CommercialPresentations({ hasEvolution=false, variants, 
   const { chargeCurrency, currency, setCurrency } = useCurrency()
   const { addToCart } = useCart()
   const params = useSearchParams()
-  const activeCountry = params.get('country')==='ALL' ? null : ready ? country : initialCountry ?? country
+  const merchant=merchantContext(params)
+  const displayCurrency=merchant?.currency || chargeCurrency
+  const activeCountry = merchant?.country || (params.get('country')==='ALL' ? null : ready ? country : initialCountry ?? country)
   const [selection,setSelection] = useState({requested:initialId,id:initialId})
   const id = selection.requested===initialId ? selection.id : initialId
   const [photo, setPhoto] = useState(null)
@@ -59,13 +62,13 @@ export default function CommercialPresentations({ hasEvolution=false, variants, 
   const controlId = useId()
   const dialog = useRef(null)
   const [galleryOpen,setGalleryOpen]=useState(false)
-  const { options:available, alternateCurrency } = printMarketOptions(variants,activeCountry,chargeCurrency,preview)
+  const { options:available, alternateCurrency } = printMarketOptions(variants,activeCountry,displayCurrency,preview)
   const preferred = variants.find(row=>row.id===id)
-  const selected = available.find(row=>row.id===id) || available[0]
+  const selected = available.find(row=>row.id===id) || (merchant ? null : available[0])
   const shown = selected || preferred || variants[0]
   if (!shown) return null
-  const price = selected && marketVariant(selected,activeCountry,chargeCurrency)
-  const displayPrice = price || (selected && alternateCurrency && marketVariant(selected,activeCountry,alternateCurrency))
+  const price = selected && chargeCurrency===displayCurrency && marketVariant(selected,activeCountry,chargeCurrency)
+  const displayPrice = price || (selected && marketVariant(selected,activeCountry,merchant ? displayCurrency : alternateCurrency))
   const groups=printGroups(available,shown)
   const type=printType(shown)
   const options=preview ? available : groups.get(type) || []
@@ -79,7 +82,7 @@ export default function CommercialPresentations({ hasEvolution=false, variants, 
   const artworkTitle = t(title,titleEn || title)
   const selectionKey = JSON.stringify([shown.id,activeCountry,chargeCurrency])
   const feedback = status?.key===selectionKey ? status.state : null
-  const priceText = displayPrice ? catalogMoney(displayPrice.amountMinor,displayPrice.currency,locale,{ compactMxn: !preview })
+  const priceText = displayPrice ? catalogMoney(displayPrice.amountMinor,displayPrice.currency,locale,{ compactMxn: !preview }) + (merchant ? ' '+displayCurrency : '')
     : activeCountry ? partial
         ? t('No se pudo confirmar la disponibilidad para este destino','Availability could not be confirmed for this destination')
         : t('Sin precio disponible para este mercado','Unavailable in this market')

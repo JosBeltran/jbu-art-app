@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>JBU — Josué Beltrán Uresti</title>
+    <link>https://www.josuebeltranuresti.com</link>
+    <description>Original contemporary artworks and fine art prints by Josué Beltrán Uresti</description>
+    <item>
+      <g:id>print-005e0fe4-4a3f-45f8-875f-5a3176d65371</g:id>
+      <g:size>A3</g:size>
+      <g:material>200 G/m² 80lb Enhanced Uncoated</g:material>
+      <g:color>Dark Wood</g:color>
+      <g:title>Artifact I — Signal Bear · V09 · A3 · 200 G/m² 80lb Enhanced Uncoated · Dark Wood · Wood · 12 × 22 mm · 10 %</g:title>
+      <g:description>Fine art print of Artifact I — Signal Bear · V09. A3 200 G/m² 80lb Enhanced Uncoated Dark Wood · Wood · 12 × 22 mm 10 %</g:description>
+      <g:link>https://www.josuebeltranuresti.com/prints/ver-2c9b9dc9af6309ff?variant=005e0fe4-4a3f-45f8-875f-5a3176d65371&amp;country=US&amp;lang=en&amp;merchant=1&amp;currency=USD</g:link>
+      <g:image_link>https://dngvxkdaudrknyyogwsd.supabase.co/storage/v1/object/public/artworks/print-previews/e269061f-ba20-47c1-9b72-3f57ffde7eaf/a3/2d46c14c-4849-49dc-be74-f87d555bab6d/81c910b3-efeb-47ce-ab04-4aac914535c0/preview.webp</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>106.29 USD</g:price>
+      <g:shipping>
+      <g:country>US</g:country>
+      <g:service>Shipping included</g:service>
+      <g:price>0.00 USD</g:price>
+      </g:shipping>
+      <g:condition>new</g:condition>
+      <g:brand>JBU</g:brand>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:product_type>Art &gt; Fine Art Prints</g:product_type>
+      <g:custom_label_0>Material Resonance</g:custom_label_0>
+      <g:custom_label_1>Fine Art Print</g:custom_label_1>
+    </item>
+    <item>
+      <g:id>print-0072b8d6-8990-4f80-bbe4-9e4c45990385</g:id>
+      <g:size>A3</g:size>
+      <g:material>80 Lb Cover Uncoated</g:material>
+      <g:title>Neon Idol · A3 · 80 Lb Cover Uncoated · No Frame · 10 %</g:title>
+      <g:description>Fine art print of Neon Idol. A3 80 Lb Cover Uncoated No Frame 10 %</g:description>
+      <g:link>https://www.josuebeltranuresti.com/prints/JBU-036?variant=0072b8d6-8990-4f80-bbe4-9e4c45990385&amp;country=US&amp;lang=en&amp;merchant=1&amp;currency=USD</g:link>
+      <g:image_link>https://dngvxkdaudrknyyogwsd.supabase.co/storage/v1/object/public/artworks/artwork-images/1792436526658-ind024.jpg</g:image_link>
+      <g:availability>in_stock</g:availability>
+      <g:price>22.40 USD</g:price>
+      <g:shipping>
+      <g:country>US</g:country>
+      <g:service>Shipping included</g:service>
+      <g:price>0.00 USD</g:price>
+      </g:shipping>
+      <g:condition>new</g:condition>
+      <g:brand>JBU</g:brand>
+      <g:identifier_exists>no</g:identifier_exists>
+      <g:product_type>Art &gt; Fine Art Prints</g:product_type>
+      <g:custom_label_0>Material Resonance</g:custom_label_0>
+      <g:custom_label_1>Fine Art Print</g:custom_label_1>
+    </item>
+  </channel>
+</rss>

@@ -46,7 +46,7 @@ export async function generateMetadata({ params, searchParams }) {
 export default async function PrintPage({ params, searchParams }) {
   const { variantId: identifier } = await params
   const query = await searchParams
-  if (!isPrintId(identifier)) return <ArtworkDetailPage sku={identifier} print={query.variant} country={query.country} printPage />
+  if (!isPrintId(identifier)) return <ArtworkDetailPage sku={identifier} feedCurrency={query.merchant==="1" ? query.currency : null} print={query.variant} country={query.country} printPage />
   let print
   try { print = await loadSharedPrint(identifier.toLowerCase()) }
   catch (error) {

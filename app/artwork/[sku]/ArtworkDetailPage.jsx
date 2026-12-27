@@ -1,3 +1,6 @@
+import { marketFor, merchantProduct, originalReason } from '@/lib/merchantMarkets'
+import { buildPrintFeedData, buildFeedItem } from '@/lib/googleMerchant'
+import { isPhysicalEdition } from '@/lib/physicalEdition'
 import { getPrintArtwork, getPrintCommercial, getPrintShippingSettings, getPrintScenes, getPrintVersions, getLegacyPrintArtwork, getLegacyPrintMedia, getLegacyPrintVisibility } from '@/lib/publicPrintDetail.server'
 import PrintLoadError from '@/app/prints/PrintLoadError'
 import { fineArtPublic, loadFineArtVariants } from '@/lib/productCatalog/commerce.server'
@@ -123,7 +126,8 @@ async function getServerProvenance(artworkId, fallback = []) {
   }
 }
 
-export default async function ArtworkDetailPage({ sku, print, printPage = false, legacyPrint = false, country = null }) {
+export default async function ArtworkDetailPage({ sku, print, feedCurrency=null, printPage = false, legacyPrint = false, country = null }) {
+  const feed=typeof country==='string' && marketFor(country)?.currency===feedCurrency ? marketFor(country) : null
   const initialPrintId = isPrintId(print) ? print.toLowerCase() : undefined
   if (printPage) {
     let listedArtwork
@@ -153,9 +157,14 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
             console.error('[prints] Room scenes unavailable:',error?.code || 'unknown')
           return undefined
         })
-      return <CommercialPresentations hasEvolution={await evolution} key={listedArtwork.id} roomScenes={roomScenes} variants={commercial}
+      const variant=feed && commercial.find(row=>row.id===initialPrintId)
+      const item=variant && buildPrintFeedData([variant],new Set(),feed).items[0]
+      return <>
+        {item && <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(merchantProduct(item)).replaceAll('<','\\u003c')}}/>}
+        <CommercialPresentations hasEvolution={await evolution} key={listedArtwork.id} roomScenes={roomScenes} variants={commercial}
         title={listedArtwork.title} titleEn={listedArtwork.title_en} historical={listedArtwork.is_historical_version}
         initialId={initialPrintId} country={country} partial={partial} />
+      </>
     }
   } else country = await requestMarketCountry(country)
   let artwork
@@ -259,8 +268,22 @@ export default async function ArtworkDetailPage({ sku, print, printPage = false,
     .then(rows=>rows.some(row=>row.id===artwork.id)).catch(()=>false) : false
   const printCountries=[...new Set([...commercialArtworkPrintCountries(commercial),...(legacyPublic ? legacyCountries : [])])]
 
+  const schemas=artworkJsonLd(artwork)
+  if(feed?.country==='MX'){
+    const [stock,{data:series,error}]=await Promise.all([
+      isPhysicalEdition(artwork) ? db.rpc('physical_edition_counts',{_artwork_id:artwork.id}) : null,
+      supabase.from('series').select('id,title,editorial_status,auto_launch,launch_date'),
+    ])
+    if(!error && !originalReason(artwork,series,feed,stock?.data)){
+      const item=buildFeedItem(artwork,series)
+      item.title=artwork.title || item.title
+      item.description=artwork.description || item.description
+      item.link+='?country=MX&lang=es&merchant=1&currency=MXN'
+      schemas.push(merchantProduct(item))
+    }
+  }
   return <>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(artworkJsonLd(artwork)).replace(/</g, '\\u003c') }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemas).replace(/</g, '\\u003c') }} />
     <ArtworkDetailClient key={sku} printCountries={printCountries} country={country} artwork={artwork} siteSettings={siteSettings} commentsEnabled={commentsEnabled}
       artist={artist}
       social={social ? { ...social, titleEn: artwork.title_en || '' } : null} />
