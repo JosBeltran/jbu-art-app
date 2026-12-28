@@ -63,7 +63,10 @@ function getStatusOptions(t: (es: string, en: string) => string) {
 
 function getSortOptions(t: (es: string, en: string) => string): Option[] {
   return [
-    { id: 'RECENT', text: t('Más recientes', 'Most recent') },
+    { id: 'CURATED', text: t('Orden curatorial', 'Curated order') },
+    { id: 'SERIES', text: t('Serie A–Z', 'Series A–Z') },
+    { id: 'RECENT', text: t('Más recientes', 'Newest') },
+    { id: 'OLDEST', text: t('Más antiguas', 'Oldest') },
     { id: 'PRICE_ASC', text: t('Precio: menor a mayor', 'Price: low to high') },
     { id: 'PRICE_DESC', text: t('Precio: mayor a menor', 'Price: high to low') },
     { id: 'TITLE', text: t('Título A–Z', 'Title A–Z') },
@@ -78,7 +81,7 @@ function artworkPrice(artwork: Artwork) {
   return Number(artwork.base_price_mxn || artwork.calculated_price_mxn || 0)
 }
 
-export default function CatalogClient({ initialArtworks = [], seriesNames = [], printArtworkIds = [], printImageMap = {}, countryOptions = [], landingSeries = null, landingPrints = false }: { initialArtworks?: Artwork[]; seriesNames?: { title?: string | null; name_es?: string | null; name_en?: string | null }[]; printArtworkIds?: string[]; countryOptions?: string[]; printImageMap?: Record<string, { general?: string | null; startingPriceMxn?: number | null }>; landingSeries?: string | null; landingPrints?: boolean }) {
+export default function CatalogClient({ orders, initialArtworks = [], seriesNames = [], printArtworkIds = [], printImageMap = {}, countryOptions = [], landingSeries = null, landingPrints = false }: { orders?: Record<string, number[]>; initialArtworks?: Artwork[]; seriesNames?: { title?: string | null; name_es?: string | null; name_en?: string | null }[]; printArtworkIds?: string[]; countryOptions?: string[]; printImageMap?: Record<string, { general?: string | null; startingPriceMxn?: number | null }>; landingSeries?: string | null; landingPrints?: boolean }) {
   const { t, locale, lang } = useI18n()
   const router = useRouter()
   const pathname = usePathname()
@@ -88,7 +91,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
   const seriesLabel = useCallback((name?: string) => localizedSeriesName(name, seriesNames, lang), [seriesNames, lang])
   const L = useLocalized()
   const STATUS_OPTIONS = useMemo(() => getStatusOptions(t), [t])
-  const SORT_OPTIONS = useMemo(() => getSortOptions(t), [t])
+  const SORT_OPTIONS = useMemo(() => getSortOptions(t).filter(option => !landingPrints || !['CURATED', 'SERIES', 'OLDEST'].includes(option.id)), [t, landingPrints])
   const searchQuery = searchParams.get('q') || ''
   const market = useMarket()
   const selectedCountryCode = searchParams.has('country') ? selectedCountry(searchParams.get('country')) : market.country
@@ -108,7 +111,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
   const selectedSeries = resolveSeriesValue(landingSeries || searchParams.get('series'), initialArtworks, seriesNames, lang)
   const statusFilter = STATUS_OPTIONS.find(option => option.id === searchParams.get('status'))?.id || 'ALL'
   const printsOnly = landingPrints || searchParams.get('prints') === 'true'
-  const sortOrder = SORT_OPTIONS.find(option => option.id === searchParams.get('sort'))?.id || 'RECENT'
+  const sortOrder = SORT_OPTIONS.find(option => option.id === searchParams.get('sort'))?.id || (printsOnly ? 'RECENT' : 'CURATED')
 
   function updateCatalogQuery(changes: { series?: string; prints?: boolean; country?: string; artworkType?: string; clear?: boolean }) {
     if (changes.country && changes.country !== 'ALL') market.setCountry(changes.country)
@@ -117,7 +120,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
     // silently restores the original selection on the next render.
     const query = new URLSearchParams(searchParams)
     query.delete('page')
-    if (changes.clear) for (const key of ['q', 'sort', 'status', 'kind']) query.delete(key)
+    if (changes.clear) for (const key of ['q', 'status', 'kind']) query.delete(key)
     const keepLanding = landingSeries && changes.series === undefined
     router.push(catalogQueryHref(keepLanding ? pathname : '/catalog', query.toString(), {
       ...(landingPrints ? { prints: true } : {}),
@@ -137,22 +140,26 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
 
   const filteredArtworks = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase(locale)
-    const matches = initialArtworks.filter((artwork) => {
-      const haystack = [L(artwork, 'title'), L(artwork, 'medium'), artwork.series, seriesLabel(artwork.series), artwork.sku].filter(Boolean).join(' ').toLocaleLowerCase(locale)
+    const orderKey = ['TITLE', 'SERIES'].includes(sortOrder) ? sortOrder + '_' + lang : sortOrder
+    const positions = !printsOnly && orders?.[orderKey]
+    const ordered = positions ? positions.map(index => initialArtworks[index]) : initialArtworks
+    const matches = ordered.filter((artwork) => {
+      const haystack = query && [L(artwork, 'title'), L(artwork, 'medium'), artwork.series, seriesLabel(artwork.series), artwork.sku].filter(Boolean).join(' ').toLocaleLowerCase(locale)
       const editionState = !printsOnly && isPhysicalEdition(artwork) ? editionAvailability(artwork.editionCounts) : null
       const status = editionState ? (['limited', 'available'].includes(editionState) && artworkStatus(artwork) === 'AVAILABLE' ? 'AVAILABLE' : 'SOLD') : artworkStatus(artwork)
       const matchesStatus = statusFilter === 'ALL' || (statusFilter === 'AVAILABLE' ? status === 'AVAILABLE' : status !== 'AVAILABLE')
       return matchesArtworkKind(artwork, kindFilter) && (!query || haystack.includes(query)) && (selectedSeries === 'ALL' || matchesSeriesFilter(artwork.series, selectedSeries, seriesNames, lang)) && matchesStatus && (printsOnly ? hasPrints.has(String(artwork.id)) : itemAvailableInCountry(artwork, selectedCountryCode))
     })
 
+    if (!printsOnly) return matches
     const priceForSort = (artwork: Artwork) => printsOnly ? printImageMap[artwork.id]?.startingPriceMxn || 0 : artworkPrice(artwork)
-    return [...matches].sort((a, b) => {
-      if (sortOrder === 'PRICE_ASC') return priceForSort(a) - priceForSort(b)
-      if (sortOrder === 'PRICE_DESC') return priceForSort(b) - priceForSort(a)
-      if (sortOrder === 'TITLE') return String(L(a, 'title') || '').localeCompare(String(L(b, 'title') || ''), locale)
-      return String(b.created_at || '').localeCompare(String(a.created_at || ''))
+    return matches.sort((a, b) => {
+      if (sortOrder === 'RECENT') return String(b.created_at || '').localeCompare(String(a.created_at || ''))
+      if (sortOrder === 'PRICE_ASC') return priceForSort(a) - priceForSort(b) || a.id.localeCompare(b.id)
+      if (sortOrder === 'PRICE_DESC') return priceForSort(b) - priceForSort(a) || a.id.localeCompare(b.id)
+      return String(L(a, 'title') || '').localeCompare(String(L(b, 'title') || ''), locale) || a.id.localeCompare(b.id)
     })
-  }, [initialArtworks, searchQuery, selectedSeries, statusFilter, sortOrder, printsOnly, hasPrints, L, locale, seriesNames, lang, selectedCountryCode, printImageMap, kindFilter, seriesLabel])
+  }, [orders, initialArtworks, searchQuery, selectedSeries, statusFilter, sortOrder, printsOnly, hasPrints, L, locale, seriesNames, lang, selectedCountryCode, printImageMap, kindFilter, seriesLabel])
 
   const reveal = useCatalogReveal(filteredArtworks.length,searchParams.toString())
   const displayedArtworks = filteredArtworks.slice(0,reveal.shown)
@@ -190,7 +197,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
         canClear={activeFilterCount>0} clearLabel={t('Restablecer','Reset')} onClear={clearFilters}
         results={filteredArtworks.length+' '+(filteredArtworks.length===1 ? t('obra','artwork') : t('obras','artworks'))}
         sort={<Select id="catalog-sort" size="sm" labelText={t('Ordenar','Sort')} value={sortOrder}
-          onChange={event=>updateLocalFilter('sort',event.target.value==='RECENT' ? undefined : event.target.value)}>
+          onChange={event=>updateLocalFilter('sort',event.target.value===(printsOnly ? 'RECENT' : 'CURATED') ? undefined : event.target.value)}>
           {SORT_OPTIONS.map(option=><SelectItem key={option.id} value={option.id} text={option.text} />)}
         </Select>}
         destination={<Dropdown
@@ -265,7 +272,7 @@ export default function CatalogClient({ initialArtworks = [], seriesNames = [], 
                 const originalHref = '/artwork/' + encodeURIComponent(artwork.sku || '') +
                   (country ? '?' + new URLSearchParams({ country }) : '')
                 const availability=publicStatusLabel(artwork,t)
-                return <EditorialCard galleryPrint revealDetails key={artwork.id} heading="h2" title={title} sku={artwork.sku}
+                return <EditorialCard originalPhoto={!printsOnly} galleryPrint={printsOnly} revealDetails key={artwork.id} heading="h2" title={title} sku={artwork.sku}
                   href={originalHref} image={printsOnly ? printInfo?.general : originalArtworkImage(artwork)}
                   price={printsOnly && printInfo?.startingPriceMxn ? t('Desde ', 'From ') + displayPrice(printInfo.startingPriceMxn).text
                     : availability || artworkKindLabel(artwork.artwork_kind,t)}

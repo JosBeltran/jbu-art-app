@@ -126,7 +126,7 @@ export default function SeriesEditorPage() {
             <SelectItem value="outlet" text={t('Selección especial (outlet)', 'Special selection (outlet)')} />
             <SelectItem value="archived" text={t('Archivada', 'Archived')} />
           </Select>
-          <TextInput id="home_order" type="number" labelText={t('Orden en portada', 'Home order')} value={String(form.home_order)} onChange={(e) => set('home_order', e.target.value)} />
+          <TextInput id="home_order" type="number" helperText={t('En el catálogo, 0 deja la serie sin prioridad. Los números menores aparecen primero.', 'In the catalog, 0 leaves the series unranked. Lower numbers appear first.')} labelText={t('Orden en portada y catálogo', 'Home and catalog order')} value={String(form.home_order)} onChange={(e) => set('home_order', e.target.value)} />
           <Toggle id="home_featured" labelText={t('Mostrar en portada', 'Show on home')} labelA={t('No', 'No')} labelB={t('Sí', 'Yes')} toggled={form.home_featured} onToggle={(v) => set('home_featured', v)} />
         </div>
         {form.editorial_status === 'outlet' && <p style={help}>{t('Sus obras disponibles se muestran en la sección "Selección especial" de la portada; no incluye vendidas.', 'Its available artworks appear in the home "Special selection" section; sold works are excluded.')}</p>}

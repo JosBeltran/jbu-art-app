@@ -25,12 +25,21 @@
 }
 .grid { grid-template-columns: 1.25fr repeat(3,1fr) minmax(14rem,1.2fr); }
 .grid > *, .address { display: flex; flex-direction: column; align-items: flex-start; font-style: normal; overflow-wrap: anywhere; }
-.grid h2, .brand strong { font-size: 1.08rem; font-weight: 600; margin-bottom: .7rem; }
+.grid h2 {
+  font-family: var(--font-plex-mono), "IBM Plex Mono", monospace;
+  font-size: .8125rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin-bottom: .7rem;
+}
+.brand strong { font-size: 1.08rem; font-weight: 600; margin-bottom: .7rem; }
 .brand strong { margin: .9rem 0 .15rem; }
 .brand p, .address span { color: var(--cds-text-secondary); font-size: .94rem; margin: .6rem 0; }
 .address a:first-child, .production a { color: var(--jbu-purple); font-weight: 600; }
 .production { grid-template-columns: 5fr 6fr; padding-block: 2rem; }
-.production h2 { font-size: clamp(1.55rem,2.2vw,2.2rem); max-width: 21ch; line-height: 1.14; }
+.production h2 { font-weight: 300; font-size: clamp(1.55rem,2.2vw,2.2rem); max-width: 21ch; line-height: 1.14; }
 .production p { max-width: 70ch; margin-bottom: .8rem; line-height: 1.55; }
 .base { justify-content: space-between; padding: 1.2rem var(--gutter); background: #18171b; color: #fafafa; }
 .base small { font-size: .9rem; }
