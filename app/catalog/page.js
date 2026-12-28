@@ -31,14 +31,14 @@ export async function generateMetadata({ searchParams }) {
 export default async function CatalogPage({ searchParams }) {
   const params = await searchParams
   if(params?.prints==='true')return PrintsPage({searchParams:Promise.resolve(params)})
-  const { artworks, seriesNames, printArtworkIds, printImageMap, countryOptions } =
+  const { orders, artworks, seriesNames, printArtworkIds, printImageMap, countryOptions } =
     await getCatalogData({ country: params?.country, printsOnly: params?.prints === 'true', artworkType: params?.type })
 
   return (
     <main className={styles.shell}>
       <Suspense><CatalogHero /></Suspense>
       <div className={styles.content}>
-        <CatalogClient initialArtworks={artworks} seriesNames={seriesNames} printArtworkIds={printArtworkIds} printImageMap={printImageMap} countryOptions={countryOptions} />
+        <CatalogClient orders={orders} initialArtworks={artworks} seriesNames={seriesNames} printArtworkIds={printArtworkIds} printImageMap={printImageMap} countryOptions={countryOptions} />
       </div>
     </main>
   )
