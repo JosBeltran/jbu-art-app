@@ -83,6 +83,14 @@ export default function ProductOverview({detail,books=[],families=[],requirement
     }
   }
   const currentQuotes=marketQuotes[marketBook?.id] || {}
+  const complete=additional.filter(row=>currentQuotes[row.id]?.status==='quoted' && Date.parse(currentQuotes[row.id].expiresAt)>clock).length
+  const issueLabel=issue=>({
+    limited:t('Límite de solicitudes. Reintenta más tarde.','Rate limit reached. Retry later.'),
+    access:t('Gelato denegó el acceso','Gelato denied access'),
+    product:t('Gelato no reconoció el producto','Gelato did not recognize the product'),
+    destination:t('Destino no admitido','Unsupported destination'),
+    failed:t('Falló la consulta. Reintenta.','Request failed. Retry.'),
+  })[issue]
   const amountFor=quote=>quote?.status==='quoted' && Date.parse(quote.expiresAt)>clock && appliedMargin!=null
     ? proposedWallArtPrice(Number(quote.manufacturingMinor)+Number(quote.shippingMinor),appliedMargin) : null
   const money=amount=>new Intl.NumberFormat(lang,{style:'currency',currency:marketBook.currency}).format(Number(amount)/100)
@@ -176,10 +184,14 @@ export default function ProductOverview({detail,books=[],families=[],requirement
         {marketPrice!=null && <p>{t('Precio propuesto','Proposed price')}: {money(marketPrice)}</p>}
         {marketQuote.saveError && <p role="status">{errorLabel(marketQuote.saveError)}</p>}
         {Date.parse(marketQuote.expiresAt)<=clock && <p>{t('Cotización vencida','Quote expired')}</p>}
-      </> : marketQuote?.status==='unavailable' ? <p>{t('Producto no disponible con Gelato para el destino','Product unavailable from Gelato for this destination')}</p>
-        : marketQuote?.status==='unconfigured' ? <p>{t('Asignación de Gelato sin configurar','Gelato mapping is not configured')}</p>
-        : marketQuote?.status==='quote_failed' ? <p>{t('Fallo temporal de cotización. Reintenta.','Temporary quote failure. Retry.')}</p> : null,
-      production:<>{detail.productionAssets?.[row.id] === 'linked' && <p>{t(...productionAssetLabels.linked)}</p>}<p>{quote?.manufacturingMinor!=null ? t('Fabricación','Manufacturing')+': '+new Intl.NumberFormat(lang,{style:'currency',currency:quote.currency}).format(quote.manufacturingMinor/10**new Intl.NumberFormat(lang,{style:'currency',currency:quote.currency}).resolvedOptions().maximumFractionDigits) : quote?.error ? t('No se pudo confirmar la cotización. Puedes reintentar.','Quotation could not be confirmed. You can retry.') : t('Cotización pendiente','Quotation pending')}</p>
+      </> : marketQuote?.status==='unconfigured' ? <p>{t('Asignación de Gelato sin configurar','Gelato mapping is not configured')}</p>
+        : marketQuote ? <>
+          <p>{t('Fabricación','Manufacturing')}: {marketQuote.manufacturingMinor!=null ? money(marketQuote.manufacturingMinor)
+            : issueLabel(marketQuote.manufacturingIssue) || t('Sin precio unitario confirmado','No confirmed unit price')}</p>
+          <p>{t('Envío','Shipping')}: {marketQuote.shippingMinor!=null ? money(marketQuote.shippingMinor)
+            : issueLabel(marketQuote.shippingIssue) || t('Sin tarifa estándar confirmada','No confirmed standard rate')}</p>
+        </> : null,
+      production:<>{detail.productionAssets?.[row.id] === 'linked' && <p>{t(...productionAssetLabels.linked)}</p>}<p>{quote?.manufacturingMinor!=null ? t('Fabricación','Manufacturing')+': '+new Intl.NumberFormat(lang,{style:'currency',currency:quote.currency}).format(quote.manufacturingMinor/10**new Intl.NumberFormat(lang,{style:'currency',currency:quote.currency}).resolvedOptions().maximumFractionDigits) : quote?.error ? t('No se pudo confirmar la cotización. Puedes reintentar.','Quotation could not be confirmed. You can retry.') : quote && !quote.loading ? t('Sin precio unitario confirmado','No confirmed unit price') : marketQuote && !quote ? null : t('Cotización pendiente','Quotation pending')}</p>
         {mapping && <Button kind="ghost" size="sm" disabled={!country || !currency || quote?.loading} onClick={()=>quoteCost(row,mapping)}>{t('Consultar fabricación','Request manufacturing cost')}</Button>}
         <p>{row.provider_product_mappings?.some(mapping=>mapping.enabled && mapping.validation_status==='validated') ? t('Asignación validada','Mapping validated') : t('Validación de producción pendiente; no impide publicar si cumple los requisitos comerciales.','Production validation pending; publication is allowed when commercial requirements are met.')}</p>
         {row.artwork_print_id && <Link href={'/admin/prints?variant='+encodeURIComponent(row.artwork_print_id)}>
@@ -239,6 +251,10 @@ export default function ProductOverview({detail,books=[],families=[],requirement
       {Object.entries(saveReport.failures).map(([reason,count])=><p key={reason}>{count} · {errorLabel(reason)}</p>)}
     </div>}
     {!saveReport && progress && <p role="status">{progress.join(' / ')} {t('variantes procesadas','variants processed')}</p>}
+    {!saveReport && additional.some(row=>currentQuotes[row.id]) && <p role="status">
+      {complete} {t('cotizaciones completas','complete quotes')} · {additional.length-complete} {t('pendientes','pending')}
+      {!marketBusy && complete<additional.length && t(' · Repite la cotización para consultar solo las pendientes.',' · Quote again to retry only pending variants.')}
+    </p>}
     {marketError && <p role="alert">{errorLabel(marketError)}</p>}
     <div className={layout.table}><table><caption>{t('Variantes comerciales y requisitos','Commercial variants and requirements')}</caption><thead><tr>{[t('Configuración','Configuration'),'SKU',t('Proveedor','Provider'),t('Precio por destino','Destination price'),t('Producción','Production'),t('Publicación','Publication')].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
       <tbody>{rows.map(row=><tr key={row.id}><th scope="row">{row.title}</th><td>{row.sku}</td><td>{row.provider}</td><td>{row.price}{row.marketCost}</td><td>{row.production}</td><td>{row.readiness}</td></tr>)}</tbody></table></div>
@@ -247,5 +263,3 @@ export default function ProductOverview({detail,books=[],families=[],requirement
     <details><summary>{t('Proveniencia y relaciones técnicas','Provenance and technical relationships')}</summary><pre className={layout.technical}>{JSON.stringify({issues,studio:detail.studioSaves,selections:detail.selections,mappings:detail.variants.flatMap(row=>row.provider_product_mappings || [])},null,2)}</pre></details>
   </section>
 }
-
-
