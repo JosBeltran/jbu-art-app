@@ -17,6 +17,8 @@ import CookieConsent from '@/components/consent/CookieConsent';
 import PublicBottomNav from '@/components/nav/PublicBottomNav';
 import { usesCatalogHeader } from '@/lib/publicNavigation';
 
+import GlobalFooter from './GlobalFooter'
+
 function ThemedShell({ children }) {
   const pathname = usePathname();
   const { dark } = useAppTheme();
@@ -57,6 +59,7 @@ function ThemedShell({ children }) {
         >
           {children}
         </main>
+        {(showPublicHeader || isCurationPage) && <GlobalFooter />}
 
         {showPublicBottomNav && <PublicBottomNav />}
 

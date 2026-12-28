@@ -2,8 +2,6 @@
 
 import EditorialCard from '@/components/catalog/EditorialCard'
 
-import { CookiePreferencesLink } from '@/components/consent/CookieConsent'
-import LogoJBU from '@/components/jbu/LogoJBU'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from '@carbon/icons-react'
@@ -17,37 +15,26 @@ import { useAppTheme } from '@/components/AppThemeProvider'
 import { supabase } from '@/lib/supabaseClient'
 import { useI18n, useLocalized } from '@/components/I18nProvider'
 import CollectorGalleryInvitation from '@/components/collector-gallery/CollectorGalleryInvitation'
-import LanguageToggle from '@/components/LanguageToggle'
-import MarketSelector from '@/components/market/MarketSelector'
-import CurrencyToggle from '@/components/CurrencyToggle'
 
 
 /**
  * @param {{ heroSlides: any[], artworks: any[], sections?: any[], siteSettings?: object|null }} props
  */
-export default function LandingClient({ heroSlides = [], artworks, sections = [], siteSettings = null }) {
+export default function LandingClient({ heroSlides = [], artworks, sections = [] }) {
   const { dark } = useAppTheme()
   const [session, setSession] = useState(null)
-  const [isAdmin, setIsAdmin] = useState(false)
   const { t } = useI18n()
   const L = useLocalized()
 
   useEffect(() => {
     let active = true
 
-    const checkRole = async (user) => {
-      if (!user) { if (active) setIsAdmin(false); return }
-      const { data } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-      if (active) setIsAdmin(['ADMIN', 'ADMINISTRADOR'].includes(String(data?.role || '').toUpperCase()) || user.email === 'josue.beltran.u@gmail.com')
-    }
     supabase.auth.getSession().then(({ data }) => {
       if (active) setSession(data.session || null)
-      void checkRole(data.session?.user)
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (active) setSession(nextSession || null)
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') void checkRole(nextSession?.user)
     })
 
     return () => {
@@ -56,10 +43,6 @@ export default function LandingClient({ heroSlides = [], artworks, sections = []
     }
   }, [])
 
-  async function handleSignOut() {
-    await supabase.auth.signOut()
-    setSession(null)
-  }
 
   return (
     <div className={`${styles.page} ${jbu.page} ${dark ? `${styles.dark} ${jbu.dark}` : ''}`}>
@@ -67,7 +50,7 @@ export default function LandingClient({ heroSlides = [], artworks, sections = []
 
       <HomeAuctions />
 
-      {sections.length > 0 && <SeriesSections sections={sections} dark={dark} />}
+      <div id="series">{sections.length > 0 && <SeriesSections sections={sections} dark={dark} />}</div>
 
       {sections.length === 0 && artworks.length > 0 && (
         <section className={`${styles.featured} ${jbu.featured}`} aria-labelledby="featured-title">
@@ -143,32 +126,6 @@ export default function LandingClient({ heroSlides = [], artworks, sections = []
 
       <CollectorGalleryInvitation />
 
-      <footer className={styles.footer}>
-        <div className={styles.footerBrand}>
-          <LogoJBU variant="current" size={24} decorative className={styles.footerLogo} />
-          <span className={styles.footerCopy}>© 2026 JBU · Monterrey, N.L.</span>
-        </div>
-        <nav className={styles.footerLinks} aria-label={t('Accesos de cuenta', 'Account links')}>
-          {session ? (
-            <button type="button" onClick={handleSignOut} className={styles.navButton}>
-              {t('Cerrar sesión', 'Sign out')}
-            </button>
-          ) : (
-            <Link href="/login">{t('Iniciar sesión', 'Sign in')}</Link>
-          )}
-          <Link href="/profile">{t('Coleccionista', 'Collector')}</Link>
-          <Link href="/admin">{t('Admin', 'Admin')}</Link>
-          <Link href="/info/soporte">{t('Soporte', 'Support')}</Link>
-          <Link href="/collectors-gallery">{t('En su nuevo espacio', 'In Their New Home')}</Link>
-          <Link href="/about">{t('Acerca de', 'About')}</Link>
-          <Link href="/info/tracking">{t('Rastrear envío', 'Track order')}</Link>
-          <Link href="/terms">{t('Términos', 'Terms')}</Link>
-          <Link href="/privacy">{t('Privacidad', 'Privacy')}</Link>
-          <Link href="/cookies">{t('Cookies', 'Cookies')}</Link>
-          <CookiePreferencesLink />
-          <MarketSelector />{isAdmin && <><LanguageToggle /><CurrencyToggle /></>}
-        </nav>
-      </footer>
       <WelcomePromoModal session={session} />
     </div>
   )
