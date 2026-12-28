@@ -81,6 +81,7 @@ export default function ArtistAbout({ artist }) {
               </dl>
             )}
 
+            <Link href="/production" prefetch={false} className={styles.cta}>{t('Producción de prints', 'Print production')}</Link>
             <Link href="/catalog" className={styles.cta}>
               {t('Explorar las obras', 'Explore the work')}
               <ArrowRight size={16} aria-hidden />

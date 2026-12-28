@@ -14,7 +14,8 @@ export default function MarketSelector() {
     id = useId()
   const [open, setOpen] = useState(false),
     [choice, setChoice] = useState(null)
-  const items = globalCountries
+  const [visited, setVisited] = useState(false)
+  const items = !visited ? [] : globalCountries
     .map((code) => ({
       code,
       label: `${countryNames([code], locale)} (${code})`,
@@ -25,12 +26,13 @@ export default function MarketSelector() {
       <button
         className={styles.trigger}
         type="button"
-        disabled={!ready || !items.length}
+        disabled={!ready || !globalCountries.length}
         aria-label={
           t('País de compra', 'Shopping country') +
           (country ? `: ${countryNames([country], locale)}` : '')
         }
         onClick={() => {
+          setVisited(true)
           setChoice(country)
           setOpen(true)
         }}
@@ -38,7 +40,7 @@ export default function MarketSelector() {
         <Earth size={20} />
         <span>{country || t('Destino', 'Ship to')}</span>
       </button>
-      <Modal
+      {visited && <Modal
         open={open}
         modalHeading={t('Tu país de compra', 'Your shopping country')}
         primaryButtonText={t('Guardar destino', 'Save destination')}
@@ -78,7 +80,7 @@ export default function MarketSelector() {
             'Browse without a selected destination'
           )}
         </Button>
-      </Modal>
+      </Modal>}
     </>
   )
 }

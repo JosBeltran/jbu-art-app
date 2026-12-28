@@ -220,6 +220,9 @@ export default function CommercialPresentations({ hasEvolution=false, variants, 
       {alternateCurrency && currency===alternateCurrency && <p className={styles.caption} role="status">
         {t('La moneda de pago aún no está disponible.','The payment currency is not yet available.')}
       </p>}
+      {!preview && shown.productionProvider === 'gelato' && <a href="/production">
+        {t('Impresión bajo demanda con Gelato', 'Printed on demand with Gelato')} →
+      </a>}
       {alternateCurrency && currency!==alternateCurrency && <Button kind="tertiary" size="sm"
         onClick={()=>setCurrency(alternateCurrency)}>{t('Cambiar moneda a','Switch currency to')} {alternateCurrency}</Button>}
       {preview && <div className={styles.purchase}>

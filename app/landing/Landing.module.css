@@ -21,11 +21,11 @@
 .page * { box-sizing: border-box; }
 .page a { color: inherit; text-decoration: none; }
 
-.footerBrand, .footerLinks, .price, .catalogLink {
+.price, .catalogLink {
   display: flex;
   align-items: center;
 }
-.eyebrow, .hint, .meta, .price, .footerCopy, .footerLinks {
+.eyebrow, .hint, .meta, .price {
   font-family: var(--font-plex-mono), "IBM Plex Mono", monospace;
   text-transform: uppercase;
 }
@@ -74,7 +74,7 @@
 .card:hover .cardImage, .card:focus-visible .cardImage { transform: scale(1.035); }
 .cardTitle { margin: 0; font-size: 1.2rem; font-weight: 300; line-height: 1.15; }
 
-.catalog, .manifesto, .footer { border-top: 1px solid var(--landing-line); }
+.catalog, .manifesto { border-top: 1px solid var(--landing-line); }
 .catalog { padding: 4rem 1.5rem; }
 .catalogLink { width: 100%; justify-content: space-between; gap: 1rem; font-size: clamp(1.4rem, 3vw, 2.4rem); font-weight: 300; }
 .catalogLink svg { transition: transform 220ms ease; }
@@ -85,12 +85,6 @@
 .manifestoLink { display: inline-flex; align-items: center; gap: .5rem; margin-top: 2rem; font-size: .625rem; letter-spacing: .25em; text-transform: uppercase; color: var(--landing-muted); }
 .manifestoLink svg { transition: transform 220ms ease; }
 .manifesto:hover .manifestoLink svg { transform: translateX(.35rem); }
-.footer { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 2.5rem 1.5rem; }
-.footerBrand { flex-shrink: 0; gap: .75rem; }
-.footerLogo { width: 1.5rem; height: 1.5rem; }
-.footerCopy, .footerLinks { font-size: .625rem; letter-spacing: .2em; color: var(--landing-muted); }
-.footerLinks { flex-wrap: wrap; min-inline-size: 0; gap: 1.5rem; }
-.footerLinks a:hover { color: var(--landing-fg); }
 
 @media (min-width: 672px) {
   .heroArtwork { inset: 0 0 0 26%; padding: 2rem 3rem; }
@@ -101,13 +95,10 @@
   .card { flex-basis: min(30vw, 28rem); }
   .catalog { padding: 5rem 3rem; }
   .manifesto { padding: 10rem 3rem; }
-  .footer { padding: 2.5rem 3rem; }
 }
 
 @media (max-width: 671px) {
   .hero { min-height: 38rem; }
-  .footer { align-items: flex-start; flex-direction: column; }
-  .footerLinks { gap: 1rem 1.5rem; }
 }
 
 @media (hover: none) {

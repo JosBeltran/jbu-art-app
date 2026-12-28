@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { CookiePreferencesLink } from '@/components/consent/CookieConsent'
 import { ArrowLeft, ArrowRight } from '@carbon/icons-react'
 import { useI18n } from '@/components/I18nProvider'
 import { JBUPageHeader, JBUSection } from '@/components/jbu/JBUEditorial'
@@ -11,24 +10,6 @@ import styles from './InfoPage.module.css'
 export function useBi() {
   const { t } = useI18n()
   return (pair) => (Array.isArray(pair) ? t(pair[0], pair[1]) : pair)
-}
-
-export const INFO_LINKS = [
-  { href: '/info/soporte', label: ['Soporte', 'Support'] },
-  { href: '/info/tracking', label: ['Rastrear envío', 'Track order'] },
-  { href: '/terms', label: ['Términos', 'Terms'] },
-  { href: '/privacy', label: ['Privacidad', 'Privacy'] },
-  { href: '/cookies', label: ['Cookies', 'Cookies'] },
-]
-
-export function InfoNav() {
-  const b = useBi()
-  return (
-    <nav className={styles.infoNav} aria-label={b(['Información', 'Information'])}>
-      {INFO_LINKS.map((l) => <Link key={l.href} href={l.href}>{b(l.label)}</Link>)}
-      <CookiePreferencesLink />
-    </nav>
-  )
 }
 
 export function InfoShell({ label, title, intro, updated, children }) {
@@ -41,7 +22,6 @@ export function InfoShell({ label, title, intro, updated, children }) {
       <JBUPageHeader label={b(label)} title={b(title)} intro={intro ? b(intro) : undefined} />
       {updated && <p className={styles.updated}>{b(updated)}</p>}
       {children}
-      <footer className={styles.footer}><InfoNav /></footer>
     </div>
   )
 }
